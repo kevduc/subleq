@@ -1,0 +1,733 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Play,
+  Pause,
+  SkipForward,
+  FastForward,
+  RotateCcw,
+  FolderOpen,
+  Save,
+  Upload,
+  Download,
+  Sliders,
+  Cpu,
+} from 'lucide-react';
+import { AssembleResult, assemble } from './core/assembler';
+import { InputState, SubleqCPU } from './core/cpu';
+import { formatHexAddr } from './core/memoryMap';
+import { BUILTIN_PROGRAMS, DEFAULT_PROGRAM_ID, ProgramEntry } from './programs/presets';
+import {
+  ACCEPTED_IMPORT_EXTENSIONS,
+  ExportBundleJson,
+  formatRawWords,
+  parseImportedFile,
+  slugifyFilename,
+  triggerDownload,
+} from './storage/importExport';
+import {
+  ClockSpeedId,
+  EmulatorSettings,
+  deleteUserProgram,
+  listSavedPrograms,
+  loadSettings,
+  saveSettings,
+  saveUserProgram,
+} from './storage/programStore';
+import { AdvancedSettingsModal } from './components/AdvancedSettingsModal';
+import { CodeEditorPanel } from './components/CodeEditorPanel';
+import { FaultBanner } from './components/FaultBanner';
+import { MemoryInspector } from './components/MemoryInspector';
+import { ProgramLibraryModal } from './components/ProgramLibraryModal';
+import { RetroDisplay } from './components/RetroDisplay';
+
+const CLOCK_OPTIONS: Array<{ id: ClockSpeedId; label: string }> = [
+  { id: '1hz', label: '1 Hz (Watch Step)' },
+  { id: '10hz', label: '10 Hz (Slow)' },
+  { id: '250hz', label: '250 Hz' },
+  { id: '5khz', label: '5 kHz' },
+  { id: 'vblank60', label: '60 Hz VSync (Arcade)' },
+  { id: 'turbo', label: 'Turbo (4×)' },
+];
+
+function isTextInputFocused(): boolean {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || (el as HTMLElement).isContentEditable;
+}
+
+export const App: React.FC = () => {
+  const initialSettings = useMemo(() => loadSettings(), []);
+  const defaultProgram = useMemo(
+    () => BUILTIN_PROGRAMS.find((p) => p.id === DEFAULT_PROGRAM_ID) ?? BUILTIN_PROGRAMS[0],
+    []
+  );
+
+  const [settings, setSettings] = useState<EmulatorSettings>(initialSettings);
+  const [activeProgram, setActiveProgram] = useState<ProgramEntry>(defaultProgram);
+  const [programTitle, setProgramTitle] = useState<string>(defaultProgram.name);
+  const [editorSource, setEditorSource] = useState<string>(defaultProgram.source);
+  const [loadedSource, setLoadedSource] = useState<string>(defaultProgram.source);
+  const [savedPrograms, setSavedPrograms] = useState<ProgramEntry[]>([]);
+
+  // Initialize CPU & assemble Breakout synchronously so first paint is ready
+  const initialBoot = useMemo(() => {
+    const cpu = new SubleqCPU({
+      memSize: initialSettings.memSize,
+      strictReadOnlyMmio: initialSettings.strictReadOnlyMmio,
+      watchdogCycles: initialSettings.watchdogCycles,
+    });
+    const asm = assemble(defaultProgram.source, initialSettings.memSize);
+    if (asm.ok) {
+      cpu.loadProgram(asm.words, true);
+      // Execute initial frame up to first VBlank so bricks, paddle & ball appear on frame 0
+      cpu.runSlice(150_000);
+    }
+    return { cpu, asm };
+  }, [defaultProgram.source, initialSettings]);
+
+  const cpuRef = useRef<SubleqCPU>(initialBoot.cpu);
+  const [asmResult, setAsmResult] = useState<AssembleResult>(initialBoot.asm);
+  const [renderTick, setRenderTick] = useState(1);
+
+  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
+  const [focusLineReq, setFocusLineReq] = useState<{ line: number; nonce: number } | null>(null);
+  const [jumpMemReq, setJumpMemReq] = useState<{ addr: number; nonce: number } | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const showNotice = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
+    setToast({ text, kind });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3400);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  // Load saved programs from IndexedDB on mount
+  useEffect(() => {
+    listSavedPrograms().then(setSavedPrograms).catch(() => {});
+  }, []);
+
+  // Keyboard Arcade Controls (disabled while typing in editor/inputs)
+  useEffect(() => {
+    const mapKey = (code: string, key: string): keyof InputState | null => {
+      if (code === 'ArrowLeft' || code === 'KeyA' || key === 'a' || key === 'A') return 'left';
+      if (code === 'ArrowRight' || code === 'KeyD' || key === 'd' || key === 'D') return 'right';
+      if (
+        code === 'Space' ||
+        code === 'ArrowUp' ||
+        code === 'KeyW' ||
+        key === ' ' ||
+        key === 'w' ||
+        key === 'W'
+      ) {
+        return 'action';
+      }
+      return null;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTextInputFocused()) return;
+      const mapped = mapKey(e.code, e.key);
+      if (mapped) {
+        e.preventDefault();
+        cpuRef.current.setInputs({ [mapped]: true });
+        setRenderTick((t) => t + 1);
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const mapped = mapKey(e.code, e.key);
+      if (mapped) {
+        cpuRef.current.setInputs({ [mapped]: false });
+        setRenderTick((t) => t + 1);
+      }
+    };
+
+    const onBlur = () => {
+      cpuRef.current.setInputs({ left: false, right: false, action: false });
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  // Main Emulator Execution Loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+    let subStepAccumulator = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+      const cpu = cpuRef.current;
+
+      if (cpu.status === 'RUNNING') {
+        const speed = settings.clockSpeed;
+        if (speed === '1hz' || speed === '10hz' || speed === '250hz' || speed === '5khz') {
+          const rate =
+            speed === '1hz' ? 1 : speed === '10hz' ? 10 : speed === '250hz' ? 250 : 5000;
+          subStepAccumulator += dt * rate;
+          const stepsToRun = Math.floor(subStepAccumulator);
+          if (stepsToRun > 0) {
+            subStepAccumulator -= stepsToRun;
+            for (let i = 0; i < stepsToRun; i++) {
+              const out = cpu.step();
+              if (out === 'HALTED' || out === 'FAULT') break;
+            }
+            setRenderTick((t) => t + 1);
+          }
+        } else if (speed === 'vblank60') {
+          cpu.runSlice(150_000);
+          setRenderTick((t) => t + 1);
+        } else if (speed === 'turbo') {
+          for (let f = 0; f < 4; f++) {
+            const res = cpu.runSlice(150_000);
+            if (res.outcome === 'HALTED' || res.outcome === 'FAULT') break;
+          }
+          setRenderTick((t) => t + 1);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [settings.clockSpeed]);
+
+  const updateSettings = useCallback((patch: Partial<EmulatorSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
+
+  const compileAndLoad = useCallback(
+    (sourceText: string, autoStart: boolean, targetMemSize = settings.memSize): number | null => {
+      const res = assemble(sourceText, targetMemSize);
+      setAsmResult(res);
+      if (!res.ok) {
+        cpuRef.current.status = 'PAUSED';
+        setRenderTick((t) => t + 1);
+        showNotice(`Assembly failed with ${res.errors.length} error(s).`, 'err');
+        return null;
+      }
+      const cpu = cpuRef.current;
+      if (cpu.layout.memSize !== targetMemSize) {
+        cpu.resizeMemory(targetMemSize, res.words);
+      }
+      cpu.loadProgram(res.words, autoStart);
+      setLoadedSource(sourceText);
+      setRenderTick((t) => t + 1);
+      return res.words.length;
+    },
+    [settings.memSize, showNotice]
+  );
+
+  const handleSelectProgram = (prog: ProgramEntry) => {
+    const nextMem = prog.preferredMemSize ?? settings.memSize;
+    if (nextMem !== settings.memSize) {
+      updateSettings({ memSize: nextMem });
+    }
+    setActiveProgram(prog);
+    setProgramTitle(prog.name);
+    setEditorSource(prog.source);
+    const count = compileAndLoad(prog.source, prog.autoRun ?? true, nextMem);
+    if (count !== null) {
+      showNotice(`Loaded "${prog.name}" (${count.toLocaleString()} words)`);
+    }
+  };
+
+  const handleSaveLocal = async () => {
+    const cleanTitle = programTitle.trim() || 'Untitled SUBLEQ Program';
+    const isExistingUserProg = !activeProgram.builtIn;
+    const id = isExistingUserProg ? activeProgram.id : `user:${Date.now()}`;
+    const saved = await saveUserProgram({
+      id,
+      name: cleanTitle,
+      description: `Custom SUBLEQ program`,
+      source: editorSource,
+      builtIn: false,
+      autoRun: true,
+      preferredMemSize: settings.memSize,
+      updatedAt: Date.now(),
+    });
+    setActiveProgram(saved);
+    setProgramTitle(saved.name);
+    const all = await listSavedPrograms();
+    setSavedPrograms(all);
+    showNotice(`Saved "${saved.name}" to local IndexedDB`);
+  };
+
+  const handleSaveCopyLocal = async () => {
+    const cleanTitle = `${programTitle.trim() || 'Program'} (Copy)`;
+    const saved = await saveUserProgram({
+      id: `user:${Date.now()}`,
+      name: cleanTitle,
+      description: 'Saved copy',
+      source: editorSource,
+      builtIn: false,
+      autoRun: true,
+      preferredMemSize: settings.memSize,
+      updatedAt: Date.now(),
+    });
+    setActiveProgram(saved);
+    setProgramTitle(saved.name);
+    const all = await listSavedPrograms();
+    setSavedPrograms(all);
+    showNotice(`Saved new copy "${saved.name}"`);
+  };
+
+  const handleDeleteSaved = async (id: string) => {
+    await deleteUserProgram(id);
+    const all = await listSavedPrograms();
+    setSavedPrograms(all);
+    showNotice('Deleted saved program');
+  };
+
+  const handleImportFileObject = async (file: File) => {
+    try {
+      const text = await file.text();
+      const imported = parseImportedFile(file.name, text);
+      const nextMem = imported.preferredMemSize ?? settings.memSize;
+      if (nextMem !== settings.memSize) {
+        updateSettings({ memSize: nextMem });
+      }
+      const newProg: ProgramEntry = {
+        id: `imported:${Date.now()}`,
+        name: imported.name,
+        description: imported.description,
+        source: imported.source,
+        builtIn: false,
+        autoRun: true,
+        preferredMemSize: nextMem,
+        updatedAt: Date.now(),
+      };
+      setActiveProgram(newProg);
+      setProgramTitle(newProg.name);
+      setEditorSource(newProg.source);
+      const count = compileAndLoad(newProg.source, true, nextMem);
+      if (count !== null) {
+        showNotice(`Imported "${file.name}" (${count.toLocaleString()} words)`);
+      }
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : String(err), 'err');
+    }
+  };
+
+  const handleExport = (kind: 'asm' | 'subleq' | 'json') => {
+    setExportMenuOpen(false);
+    const slug = slugifyFilename(programTitle);
+    if (kind === 'asm') {
+      triggerDownload(`${slug}.asm`, editorSource, 'text/plain');
+      showNotice(`Exported ${slug}.asm`);
+      return;
+    }
+    const compiled = assemble(editorSource, settings.memSize);
+    if (!compiled.ok) {
+      setAsmResult(compiled);
+      showNotice('Cannot export raw words while assembly has errors. Export as .asm instead.', 'err');
+      return;
+    }
+    if (kind === 'subleq') {
+      triggerDownload(`${slug}.subleq`, formatRawWords(compiled.words), 'text/plain');
+      showNotice(`Exported ${slug}.subleq (${compiled.words.length} raw words)`);
+      return;
+    }
+    const bundle: ExportBundleJson = {
+      format: 'subleq-program-v1',
+      name: programTitle.trim() || 'SUBLEQ Program',
+      description: activeProgram.description,
+      memSize: settings.memSize,
+      source: editorSource,
+      words: Array.from(compiled.words),
+      exportedAt: new Date().toISOString(),
+    };
+    triggerDownload(`${slug}.json`, JSON.stringify(bundle, null, 2), 'application/json');
+    showNotice(`Exported ${slug}.json`);
+  };
+
+  const handleApplyAdvanced = (next: EmulatorSettings): string | null => {
+    const compiled = assemble(editorSource, next.memSize);
+    if (!compiled.ok) {
+      setAsmResult(compiled);
+      return `Cannot resize memory: ${compiled.errors[0]?.message ?? 'Assembler error'}`;
+    }
+    try {
+      const cpu = cpuRef.current;
+      const wasRunning = cpu.status === 'RUNNING';
+      cpu.strictReadOnlyMmio = next.strictReadOnlyMmio;
+      cpu.watchdogCycles = next.watchdogCycles;
+      cpu.resizeMemory(next.memSize, compiled.words);
+      cpu.loadProgram(compiled.words, wasRunning);
+      setAsmResult(compiled);
+      setLoadedSource(editorSource);
+      setSettings(next);
+      saveSettings(next);
+      setRenderTick((t) => t + 1);
+      showNotice(`Memory configured to ${next.memSize.toLocaleString()} words`);
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  };
+
+  const cpu = cpuRef.current;
+  const isDirty = editorSource !== loadedSource;
+
+  const toggleRunPause = () => {
+    if (cpu.status === 'RUNNING') {
+      cpu.status = 'PAUSED';
+    } else if (cpu.status === 'FAULT' || cpu.status === 'HALTED') {
+      cpu.reset(true);
+    } else {
+      cpu.status = 'RUNNING';
+    }
+    setRenderTick((t) => t + 1);
+  };
+
+  const handleStepInstruction = () => {
+    if (cpu.status === 'RUNNING') {
+      cpu.status = 'PAUSED';
+    }
+    cpu.step();
+    setRenderTick((t) => t + 1);
+  };
+
+  const handleStepFrame = () => {
+    cpu.status = 'PAUSED';
+    cpu.runSlice(150_000);
+    setRenderTick((t) => t + 1);
+  };
+
+  const handleReset = () => {
+    const shouldKeepRunning = cpu.status === 'RUNNING';
+    cpu.reset(shouldKeepRunning);
+    if (shouldKeepRunning) {
+      cpu.runSlice(150_000);
+    }
+    setRenderTick((t) => t + 1);
+  };
+
+  const activeExecLine =
+    cpu.pc >= 0 && cpu.pc < asmResult.addressToLine.length
+      ? asmResult.addressToLine[cpu.pc] || null
+      : null;
+
+  const faultLine =
+    cpu.fault && cpu.fault.pc >= 0 && cpu.fault.pc < asmResult.addressToLine.length
+      ? asmResult.addressToLine[cpu.fault.pc] || null
+      : null;
+
+  return (
+    <div
+      className={`app-shell ${isDragOver ? 'drag-over' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragOver(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragOver(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) handleImportFileObject(file);
+      }}
+    >
+      {/* Top Bar */}
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-logo">
+            <Cpu size={20} />
+          </div>
+          <div>
+            <h1>SUBLEQ-1</h1>
+            <p className="brand-sub">One-Instruction Set Computer Emulator</p>
+          </div>
+        </div>
+
+        <div className="program-bar">
+          <input
+            type="text"
+            className="program-title-input"
+            value={programTitle}
+            onChange={(e) => setProgramTitle(e.target.value)}
+            aria-label="Program Title"
+            title="Click to rename program before saving/exporting"
+          />
+
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setIsLibraryOpen(true)}
+          >
+            <FolderOpen size={14} /> Load ({BUILTIN_PROGRAMS.length + savedPrograms.length})
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={handleSaveLocal}
+            title="Save locally in browser IndexedDB"
+          >
+            <Save size={14} /> Save
+          </button>
+
+          {!activeProgram.builtIn && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={handleSaveCopyLocal}
+              title="Save as a new local copy"
+            >
+              Save Copy
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => fileInputRef.current?.click()}
+            title="Import .asm, .subleq, .sq, .txt, or .json"
+          >
+            <Upload size={14} /> Import .asm
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept={ACCEPTED_IMPORT_EXTENSIONS}
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleImportFileObject(f);
+              e.target.value = '';
+            }}
+          />
+
+          <div className="dropdown-wrap">
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => setExportMenuOpen((v) => !v)}
+            >
+              <Download size={14} /> Export ▾
+            </button>
+            {exportMenuOpen && (
+              <div className="dropdown-menu" onMouseLeave={() => setExportMenuOpen(false)}>
+                <button type="button" onClick={() => handleExport('asm')}>
+                  Export Assembly (<code>.asm</code>)
+                </button>
+                <button type="button" onClick={() => handleExport('subleq')}>
+                  Export Raw Integers (<code>.subleq</code>)
+                </button>
+                <button type="button" onClick={() => handleExport('json')}>
+                  Export Full Bundle (<code>.json</code>)
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="btn-advanced btn-sm"
+            onClick={() => setIsAdvancedOpen(true)}
+            title="Configure custom memory word size & hardware options"
+          >
+            <Sliders size={14} /> Advanced ({(settings.memSize / 1024).toFixed(0)}K Words)
+          </button>
+        </div>
+      </header>
+
+      {/* Emulator Transport & CPU Registers Strip */}
+      <section className="transport-bar" aria-label="Emulator Controls">
+        <div className="transport-buttons">
+          <button
+            type="button"
+            className={`btn-transport ${cpu.status === 'RUNNING' ? 'active-run' : 'primary-run'}`}
+            onClick={toggleRunPause}
+          >
+            {cpu.status === 'RUNNING' ? (
+              <>
+                <Pause size={15} /> Pause
+              </>
+            ) : (
+              <>
+                <Play size={15} /> {cpu.status === 'PAUSED' ? 'Run' : 'Restart'}
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="btn-transport"
+            onClick={handleStepInstruction}
+            title="Execute 1 SUBLEQ instruction"
+          >
+            <SkipForward size={15} /> Step Instr
+          </button>
+
+          <button
+            type="button"
+            className="btn-transport"
+            onClick={handleStepFrame}
+            title="Run until next VBlank frame sync"
+          >
+            <FastForward size={15} /> Step Frame
+          </button>
+
+          <button
+            type="button"
+            className="btn-transport"
+            onClick={handleReset}
+            title="Reset CPU registers, clear VRAM & reload initial RAM image"
+          >
+            <RotateCcw size={15} /> Reset
+          </button>
+        </div>
+
+        <div className="speed-selector">
+          <label htmlFor="clock-select">Clock:</label>
+          <select
+            id="clock-select"
+            value={settings.clockSpeed}
+            onChange={(e) => updateSettings({ clockSpeed: e.target.value as ClockSpeedId })}
+          >
+            {CLOCK_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="cpu-telemetry mono">
+          <span>
+            PC:{' '}
+            <strong>
+              {cpu.pc >= 0 ? `${cpu.pc} (${formatHexAddr(cpu.pc, cpu.layout.memSize)})` : cpu.pc}
+            </strong>
+          </span>
+          {cpu.pc >= 0 && cpu.pc <= cpu.layout.memSize - 3 && (
+            <span>
+              [A={cpu.mem[cpu.pc]}, B={cpu.mem[cpu.pc + 1]}, C={cpu.mem[cpu.pc + 2]}]
+            </span>
+          )}
+          <span>
+            Cycles: <strong>{cpu.cycles.toLocaleString()}</strong>
+          </span>
+          <span>
+            RAM: <strong>{asmResult.words.length.toLocaleString()}</strong> /{' '}
+            {cpu.layout.programCapacity.toLocaleString()} w
+          </span>
+        </div>
+      </section>
+
+      {/* Hardware Fault & Assembler Diagnostics Banner */}
+      <FaultBanner
+        cpuFault={cpu.fault}
+        asmErrors={asmResult.errors}
+        memSize={cpu.layout.memSize}
+        faultSourceLine={faultLine}
+        onJumpToLine={(line) => setFocusLineReq({ line, nonce: Date.now() })}
+        onJumpToAddress={(addr) => setJumpMemReq({ addr, nonce: Date.now() })}
+        onResetCpu={() => {
+          cpu.reset(false);
+          setRenderTick((t) => t + 1);
+        }}
+      />
+
+      {/* Main Split Workbench */}
+      <main className="workbench">
+        <div className="left-column">
+          <RetroDisplay
+            cpu={cpu}
+            renderTick={renderTick}
+            showPixelGrid={settings.showPixelGrid}
+            onToggleGrid={() => updateSettings({ showPixelGrid: !settings.showPixelGrid })}
+            onInputChange={(patch) => {
+              cpu.setInputs(patch);
+              setRenderTick((t) => t + 1);
+            }}
+          />
+        </div>
+
+        <div className="right-column">
+          <CodeEditorPanel
+            source={editorSource}
+            isDirty={isDirty}
+            activeExecLine={activeExecLine}
+            faultLine={faultLine}
+            errors={asmResult.errors}
+            focusLineRequest={focusLineReq}
+            onChangeSource={setEditorSource}
+            onAssembleAndRun={() => {
+              const count = compileAndLoad(editorSource, true);
+              if (count !== null) {
+                showNotice(`Assembled & running (${count.toLocaleString()} words)`);
+              }
+            }}
+            onAssemblePaused={() => {
+              const count = compileAndLoad(editorSource, false);
+              if (count !== null) {
+                showNotice(`Assembled ${count.toLocaleString()} words (Paused at PC=0)`);
+              }
+            }}
+          />
+
+          <MemoryInspector
+            cpu={cpu}
+            renderTick={renderTick}
+            addressToLabels={asmResult.addressToLabels}
+            jumpTarget={jumpMemReq}
+            onPokeMemory={(addr, val) => {
+              cpu.poke(addr, val);
+              setRenderTick((t) => t + 1);
+            }}
+          />
+        </div>
+      </main>
+
+      {toast && (
+        <div className={`toast toast-${toast.kind}`} role="status">
+          {toast.text}
+        </div>
+      )}
+
+      <ProgramLibraryModal
+        isOpen={isLibraryOpen}
+        builtInPrograms={BUILTIN_PROGRAMS}
+        savedPrograms={savedPrograms}
+        activeProgramId={activeProgram.id}
+        onClose={() => setIsLibraryOpen(false)}
+        onSelectProgram={handleSelectProgram}
+        onDeleteSavedProgram={handleDeleteSaved}
+      />
+
+      <AdvancedSettingsModal
+        isOpen={isAdvancedOpen}
+        settings={settings}
+        activeProgramWords={asmResult.words.length}
+        onClose={() => setIsAdvancedOpen(false)}
+        onApply={handleApplyAdvanced}
+      />
+    </div>
+  );
+};

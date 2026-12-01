@@ -1,0 +1,184 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Play, HelpCircle } from 'lucide-react';
+import { AssemblerDiagnostic } from '../core/assembler';
+
+interface CodeEditorPanelProps {
+  source: string;
+  isDirty: boolean;
+  activeExecLine: number | null;
+  faultLine: number | null;
+  errors: AssemblerDiagnostic[];
+  focusLineRequest: { line: number; nonce: number } | null;
+  onChangeSource: (next: string) => void;
+  onAssembleAndRun: () => void;
+  onAssemblePaused: () => void;
+}
+
+export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
+  source,
+  isDirty,
+  activeExecLine,
+  faultLine,
+  errors,
+  focusLineRequest,
+  onChangeSource,
+  onAssembleAndRun,
+  onAssemblePaused,
+}) => {
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
+  const [showSyntaxHelp, setShowSyntaxHelp] = useState(false);
+
+  const lineCount = useMemo(() => source.split(/\r?\n/).length, [source]);
+
+  const errorMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const err of errors) {
+      if (!map.has(err.line)) {
+        map.set(err.line, err.message);
+      }
+    }
+    return map;
+  }, [errors]);
+
+  useEffect(() => {
+    if (!focusLineRequest || !textareaRef.current) return;
+    const ta = textareaRef.current;
+    const lines = source.split(/\r?\n/);
+    const targetIdx = Math.max(0, Math.min(lines.length - 1, focusLineRequest.line - 1));
+    let charOffset = 0;
+    for (let i = 0; i < targetIdx; i++) {
+      charOffset += lines[i].length + 1;
+    }
+    ta.focus();
+    ta.setSelectionRange(charOffset, charOffset + (lines[targetIdx]?.length ?? 0));
+    const lineHeight = 20;
+    ta.scrollTop = Math.max(0, targetIdx * lineHeight - 100);
+    if (gutterRef.current) {
+      gutterRef.current.scrollTop = ta.scrollTop;
+    }
+  }, [focusLineRequest, source]);
+
+  const handleScroll = () => {
+    if (textareaRef.current && gutterRef.current) {
+      gutterRef.current.scrollTop = textareaRef.current.scrollTop;
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      onAssembleAndRun();
+      return;
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const ta = e.currentTarget;
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const next = source.slice(0, start) + '  ' + source.slice(end);
+      onChangeSource(next);
+      requestAnimationFrame(() => {
+        ta.selectionStart = ta.selectionEnd = start + 2;
+      });
+    }
+  };
+
+  return (
+    <div className="editor-card">
+      <div className="editor-toolbar">
+        <div className="editor-title-group">
+          <span className="panel-heading">SUBLEQ .ASM / RAW INSTRUCTION EDITOR</span>
+          {isDirty && <span className="dirty-pill">Unassembled edits</span>}
+        </div>
+        <div className="editor-actions">
+          <button
+            type="button"
+            className={`btn-chip ${showSyntaxHelp ? 'active' : ''}`}
+            onClick={() => setShowSyntaxHelp((v) => !v)}
+            title="Show SUBLEQ .asm syntax & MMIO reference"
+          >
+            <HelpCircle size={13} /> ISA &amp; .asm Guide
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={onAssemblePaused}
+            title="Assemble into RAM and pause at PC=0"
+          >
+            Assemble Only
+          </button>
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            onClick={onAssembleAndRun}
+            title="Assemble into RAM and run immediately (Ctrl+Enter)"
+          >
+            <Play size={13} /> Assemble &amp; Run
+          </button>
+        </div>
+      </div>
+
+      {showSyntaxHelp && (
+        <div className="syntax-help-drawer">
+          <div>
+            <strong>1 Instruction Only:</strong> <code>subleq A, B, C</code> computes{' '}
+            <code>mem[B] = mem[B] - mem[A]</code>; if <code>mem[B] &lt;= 0</code> jumps to{' '}
+            <code>C</code>, else advances <code>PC + 3</code>. Omitting <code>C</code> (
+            <code>subleq A, B</code>) falls through to <code>PC + 3</code>. Jump to{' '}
+            <code>HALT</code> (<code>-1</code>) to stop cleanly.
+          </div>
+          <div>
+            <strong>Raw or Assembly:</strong> Paste raw space-separated integers (
+            <code>9 10 3 ...</code>) OR use labels (<code>loop:</code>), expressions (
+            <code>VRAM + 64</code>, <code>op + 1</code>), <code>.const</code>, <code>.word</code>,{' '}
+            <code>.fill</code>, <code>.org</code>.
+          </div>
+          <div>
+            <strong>Built-in Symbols:</strong> <code>VRAM</code> (32×32 colors 0..15),{' '}
+            <code>IN_LEFT</code>, <code>IN_RIGHT</code>, <code>IN_ACTION</code>,{' '}
+            <code>IN_RANDOM</code>, <code>SYNC_VBLANK</code>, <code>MEM_SIZE</code>,{' '}
+            <code>HALT</code>.
+          </div>
+        </div>
+      )}
+
+      <div className="editor-surface">
+        <div ref={gutterRef} className="editor-gutter" aria-hidden="true">
+          {Array.from({ length: lineCount }).map((_, idx) => {
+            const lineNum = idx + 1;
+            const errMsg = errorMap.get(lineNum);
+            const isExec = activeExecLine === lineNum;
+            const isFault = faultLine === lineNum;
+            return (
+              <div
+                key={lineNum}
+                className={`gutter-line ${isExec ? 'gutter-exec' : ''} ${
+                  isFault || errMsg ? 'gutter-err' : ''
+                }`}
+                title={errMsg}
+              >
+                <span className="gutter-marker">
+                  {isFault || errMsg ? '!' : isExec ? '▶' : ''}
+                </span>
+                <span>{lineNum}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <textarea
+          ref={textareaRef}
+          className="editor-textarea mono"
+          value={source}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          onScroll={handleScroll}
+          onChange={(e) => onChangeSource(e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,194 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { CpuStatus, InputState, SubleqCPU } from '../core/cpu';
+import { DISPLAY_HEIGHT, DISPLAY_WIDTH, formatHexAddr } from '../core/memoryMap';
+import { RETRO_PALETTE } from '../core/palette';
+
+interface RetroDisplayProps {
+  cpu: SubleqCPU;
+  renderTick: number;
+  showPixelGrid: boolean;
+  onToggleGrid: () => void;
+  onInputChange: (patch: Partial<InputState>) => void;
+}
+
+const CELL_PX = 16;
+const CANVAS_W = DISPLAY_WIDTH * CELL_PX; // 512
+const CANVAS_H = DISPLAY_HEIGHT * CELL_PX; // 512
+
+export const RetroDisplay: React.FC<RetroDisplayProps> = ({
+  cpu,
+  renderTick,
+  showPixelGrid,
+  onToggleGrid,
+  onInputChange,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [hoverCell, setHoverCell] = useState<{
+    x: number;
+    y: number;
+    addr: number;
+    rawVal: number;
+    colorIdx: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const vramBase = cpu.layout.vramBase;
+    const mem = cpu.mem;
+
+    for (let y = 0; y < DISPLAY_HEIGHT; y++) {
+      const rowOffset = vramBase + y * DISPLAY_WIDTH;
+      const py = y * CELL_PX;
+      for (let x = 0; x < DISPLAY_WIDTH; x++) {
+        const raw = mem[rowOffset + x];
+        const colorIdx = raw & 0xf;
+        ctx.fillStyle = RETRO_PALETTE[colorIdx].hex;
+        ctx.fillRect(x * CELL_PX, py, CELL_PX, CELL_PX);
+      }
+    }
+
+    if (showPixelGrid) {
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 1; i < DISPLAY_WIDTH; i++) {
+        const p = i * CELL_PX + 0.5;
+        ctx.moveTo(p, 0);
+        ctx.lineTo(p, CANVAS_H);
+        ctx.moveTo(0, p);
+        ctx.lineTo(CANVAS_W, p);
+      }
+      ctx.stroke();
+    }
+  }, [cpu, renderTick, showPixelGrid]);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scaleX = DISPLAY_WIDTH / rect.width;
+    const scaleY = DISPLAY_HEIGHT / rect.height;
+    const x = Math.floor((e.clientX - rect.left) * scaleX);
+    const y = Math.floor((e.clientY - rect.top) * scaleY);
+    if (x >= 0 && x < DISPLAY_WIDTH && y >= 0 && y < DISPLAY_HEIGHT) {
+      const addr = cpu.layout.vramBase + y * DISPLAY_WIDTH + x;
+      const rawVal = cpu.mem[addr];
+      setHoverCell({ x, y, addr, rawVal, colorIdx: rawVal & 0xf });
+    } else {
+      setHoverCell(null);
+    }
+  };
+
+  const statusLabel: Record<CpuStatus, { text: string; cls: string }> = {
+    RUNNING: { text: 'LIVE 60Hz', cls: 'badge-running' },
+    PAUSED: { text: 'PAUSED', cls: 'badge-paused' },
+    HALTED: { text: 'HALTED (PC = -1)', cls: 'badge-halted' },
+    FAULT: { text: 'CPU FAULT', cls: 'badge-fault' },
+  };
+
+  const badge = statusLabel[cpu.status];
+  const inputs = cpu.getInputs();
+
+  return (
+    <div className="display-card">
+      <div className="display-header">
+        <div className="display-title-group">
+          <span className="crt-dot" />
+          <span className="panel-heading">VRAM MONITOR // 32×32 (16-COLOR)</span>
+        </div>
+        <div className="display-meta">
+          <button
+            type="button"
+            className={`btn-chip ${showPixelGrid ? 'active' : ''}`}
+            onClick={onToggleGrid}
+            title="Toggle retro pixel grid overlay"
+          >
+            Grid
+          </button>
+          <span className={`status-badge ${badge.cls}`}>{badge.text}</span>
+        </div>
+      </div>
+
+      <div className="crt-bezel">
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          className="retro-canvas"
+          onMouseMove={handleMouseMove}
+          onMouseLeave={() => setHoverCell(null)}
+        />
+        {cpu.status === 'FAULT' && (
+          <div className="canvas-fault-overlay">
+            <span>HARDWARE FAULT: {cpu.fault?.code}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="display-telemetry">
+        {hoverCell ? (
+          <span>
+            Pixel ({hoverCell.x}, {hoverCell.y}) · VRAM{' '}
+            <code>{formatHexAddr(hoverCell.addr, cpu.layout.memSize)}</code> ({hoverCell.addr}) ={' '}
+            <strong>{hoverCell.rawVal}</strong> · Palette #{hoverCell.colorIdx} (
+            {RETRO_PALETTE[hoverCell.colorIdx].name})
+          </span>
+        ) : (
+          <span>
+            VRAM <code>{formatHexAddr(cpu.layout.vramBase, cpu.layout.memSize)}</code>..
+            <code>{formatHexAddr(cpu.layout.vramEnd, cpu.layout.memSize)}</code> · Hover pixels to
+            inspect
+          </span>
+        )}
+      </div>
+
+      <div className="arcade-pad" aria-label="Arcade Input Controls">
+        <button
+          type="button"
+          className={`pad-btn ${inputs.left ? 'pressed' : ''}`}
+          onPointerDown={() => onInputChange({ left: true })}
+          onPointerUp={() => onInputChange({ left: false })}
+          onPointerLeave={() => onInputChange({ left: false })}
+          onPointerCancel={() => onInputChange({ left: false })}
+        >
+          ◀ LEFT <kbd>A</kbd> / <kbd>←</kbd>
+        </button>
+        <button
+          type="button"
+          className={`pad-btn pad-action ${inputs.action ? 'pressed' : ''}`}
+          onPointerDown={() => onInputChange({ action: true })}
+          onPointerUp={() => onInputChange({ action: false })}
+          onPointerLeave={() => onInputChange({ action: false })}
+          onPointerCancel={() => onInputChange({ action: false })}
+        >
+          ACTION <kbd>Space</kbd>
+        </button>
+        <button
+          type="button"
+          className={`pad-btn ${inputs.right ? 'pressed' : ''}`}
+          onPointerDown={() => onInputChange({ right: true })}
+          onPointerUp={() => onInputChange({ right: false })}
+          onPointerLeave={() => onInputChange({ right: false })}
+          onPointerCancel={() => onInputChange({ right: false })}
+        >
+          RIGHT ▶ <kbd>D</kbd> / <kbd>→</kbd>
+        </button>
+      </div>
+
+      <div className="palette-strip" title="16-Color Retro Hardware Palette (0..15)">
+        {RETRO_PALETTE.map((entry) => (
+          <div
+            key={entry.index}
+            className="palette-swatch"
+            style={{ backgroundColor: entry.hex }}
+            title={`Color ${entry.index}: ${entry.name} (${entry.hex})`}
+          >
+            <span>{entry.index.toString(16).toUpperCase()}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

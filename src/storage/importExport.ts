@@ -1,0 +1,120 @@
+import { validateMemSize } from '../core/memoryMap';
+
+export const ACCEPTED_IMPORT_EXTENSIONS = '.asm,.s,.subleq,.sq,.txt,.json';
+
+export interface ImportedProgramData {
+  name: string;
+  description: string;
+  source: string;
+  preferredMemSize?: number;
+}
+
+export interface ExportBundleJson {
+  format: 'subleq-program-v1';
+  name: string;
+  description: string;
+  memSize: number;
+  source: string;
+  words: number[];
+  exportedAt: string;
+}
+
+export function slugifyFilename(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'subleq-program';
+}
+
+export function formatRawWords(words: ArrayLike<number>): string {
+  const lines: string[] = [
+    '; Raw SUBLEQ word image (3 words per line: A B C)',
+  ];
+  for (let i = 0; i < words.length; i += 3) {
+    const chunk: number[] = [];
+    for (let k = i; k < Math.min(i + 3, words.length); k++) {
+      chunk.push(words[k]);
+    }
+    lines.push(chunk.map((n) => String(n).padStart(7, ' ')).join(' ').trimStart());
+  }
+  return lines.join('\n') + '\n';
+}
+
+export function parseImportedFile(filename: string, content: string): ImportedProgramData {
+  const baseName = filename.replace(/\.[^.]+$/, '').trim() || 'Imported Program';
+  const ext = (filename.split('.').pop() ?? '').toLowerCase();
+
+  if (ext === 'json') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch (err) {
+      throw new Error(
+        `Invalid JSON file "${filename}": ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+
+    if (Array.isArray(parsed)) {
+      if (!parsed.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+        throw new Error(`JSON array in "${filename}" must contain only finite numbers.`);
+      }
+      return {
+        name: baseName,
+        description: `Imported raw word array (${parsed.length} words) from ${filename}`,
+        source: formatRawWords(parsed.map((n) => n | 0)),
+      };
+    }
+
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as Record<string, unknown>;
+      const name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : baseName;
+      const description =
+        typeof obj.description === 'string'
+          ? obj.description
+          : `Imported from ${filename}`;
+      const rawMem = typeof obj.memSize === 'number' ? obj.memSize : obj.preferredMemSize;
+      const preferredMemSize =
+        typeof rawMem === 'number' && validateMemSize(rawMem).valid ? rawMem : undefined;
+
+      if (typeof obj.source === 'string') {
+        return { name, description, source: obj.source, preferredMemSize };
+      }
+      if (Array.isArray(obj.words) && obj.words.every((n) => typeof n === 'number')) {
+        return {
+          name,
+          description,
+          source: formatRawWords((obj.words as number[]).map((n) => n | 0)),
+          preferredMemSize,
+        };
+      }
+    }
+
+    throw new Error(
+      `Unsupported JSON structure in "${filename}". Expected { source } or { words } or a numeric array.`
+    );
+  }
+
+  // Plain-text assembly / SUBLEQ files (.asm, .s, .subleq, .sq, .txt, etc.)
+  if (!content.trim()) {
+    throw new Error(`File "${filename}" is empty.`);
+  }
+
+  return {
+    name: baseName,
+    description: `Imported from ${filename}`,
+    source: content,
+  };
+}
+
+export function triggerDownload(filename: string, content: string, mime = 'text/plain'): void {
+  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
