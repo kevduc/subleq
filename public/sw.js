@@ -8,10 +8,12 @@ const urls = new Set(PRECACHE.files.map((file) => new URL(file, scope).href));
 const entry = new URL('index.html', scope).href;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(
-    [...urls].map((url) => new Request(url, { cache: 'reload' }))
-  )));
-  // Leave this worker waiting while a previous build is open in another window.
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll([...urls].map((url) => new Request(url, { cache: 'reload' })));
+    // Use the new build on the next navigation without reloading open editors.
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {

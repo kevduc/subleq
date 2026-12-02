@@ -1756,7 +1756,7 @@ textarea {
   min-width: 0;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 560px), (max-width: 1023px) and (pointer: coarse) {
   .library-toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
