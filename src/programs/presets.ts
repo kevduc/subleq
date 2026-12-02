@@ -10,6 +10,7 @@ import beeGardenAsm from './beeGarden.asm?raw';
 import snakeAsm from './snake.asm?raw';
 import droneSiegeAsm from './droneSiege.asm?raw';
 import riftRelayAsm from './riftRelay.asm?raw';
+import lanternLodeAsm from './lanternLode.asm?raw';
 import { romDescription, romTitle } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -92,6 +93,17 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     minMemSize: 8192,
     description: romDescription(droneSiegeAsm),
     source: droneSiegeAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:lantern-lode',
+    name: romTitle(lanternLodeAsm),
+    category: 'Games',
+    minMemSize: 4096,
+    description: romDescription(lanternLodeAsm),
+    source: lanternLodeAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
