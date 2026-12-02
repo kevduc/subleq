@@ -44,7 +44,10 @@ describe('Maze Runner ROM', () => {
     const { cpu, v } = boot();
     expect(cpu.mem[v + 2 * 32 + 1]).toBe(10); // runner
     expect(cpu.mem[v + 30 * 32 + 29]).toBe(11); // exit
-    expect(Array.from(cpu.mem.slice(v + 32, v + 64)).every((c) => c === 13)).toBe(true); // top wall
+    expect(Array.from(cpu.mem.slice(v + 32, v + 63)).every((c) => c === 13)).toBe(true); // top wall
+    expect(cpu.mem[v + 32 + 31]).toBe(0); // column 31 is empty
+    // level pips, bottom-right, level 1 at the bottom: magenta reached, navy ahead
+    expect([27, 28, 29, 30, 31].map((y) => cpu.mem[v + y * 32 + 31])).toEqual([1, 1, 1, 1, 14]);
     expect(Array.from(cpu.mem.slice(v, v + 12)).every((c) => c === 12)).toBe(true); // 12 s bar
     expect(cpu.mem[v + 12]).toBe(0);
   });

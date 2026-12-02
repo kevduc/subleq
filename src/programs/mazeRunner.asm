@@ -113,14 +113,7 @@ next_col:
   =1, cols, row_end
   Z, Z, col_loop
 row_end:
-  ; column 31 is wall too
-  w_c31 + 1, w_c31 + 1
-  Z, Z
-  ptr, Z
-  Z, w_c31 + 1
-w_c31:
-  =-WALL, 0
-  =-1, ptr
+  =-1, ptr                         ; column 31 stays empty (the level pips live there)
   =-1, src
   =1, rows, maze_done
   Z, Z, row_loop
@@ -508,29 +501,43 @@ hud_draw:
   =-hud_pips, ret_fill + 2
   Z, Z, fill
 hud_pips:
-  ; 5 slate pips, then the first level+1 in yellow
-  f_ptr, f_ptr
-  =-(VRAM + 27), f_ptr
-  f_len, f_len
-  =-5, f_len
-  f_neg, f_neg
-  =5, f_neg
-  ret_fill + 2, ret_fill + 2
-  =-hud_lit, ret_fill + 2
-  Z, Z, fill
-hud_lit:
-  f_ptr, f_ptr
-  =-(VRAM + 27), f_ptr
-  f_len, f_len
+  ; level pips, vertical in the bottom-right corner (column 31, rows 27..31, level 1 at
+  ; the bottom): magenta up to the current level, deep navy for the levels still ahead
+  pp, pp
+  =-(VRAM + 31 * 32 + 31), pp
+  pi, pi
+pip_loop:
+  pip_c, pip_c
+  pip_c + 1, pip_c + 1
   Z, Z
-  level, Z
-  Z, f_len
-  =-1, f_len
-  f_neg, f_neg
-  =10, f_neg
-  ret_fill + 2, ret_fill + 2
-  =-ret_hud, ret_fill + 2
-  Z, Z, fill
+  pp, Z
+  Z, pip_c
+  Z, pip_c + 1
+pip_c:
+  0, 0
+  pip_w + 1, pip_w + 1
+  Z, Z
+  pp, Z
+  Z, pip_w + 1
+  ; color: magenta if pi <= level, else navy
+  pip_col, pip_col
+  =14, pip_col                     ; -14
+  T, T
+  Z, Z
+  pi, Z
+  Z, T
+  level, T, pip_write              ; pi - level <= 0 -> reached
+  pip_col, pip_col
+  =1, pip_col                      ; -1
+pip_write:
+pip_w:
+  pip_col, 0
+  =32, pp                          ; one row up
+  =-1, pi
+  T, T
+  =-5, T
+  pi, T, ret_hud                   ; 5 - pi <= 0 -> all 5 drawn
+  Z, Z, pip_loop
 ret_hud:
   Z, Z, 0
 
@@ -589,6 +596,9 @@ death_n:   .word 0
 mi:        .word 0
 d:         .word 0
 slot:      .word 0
+pp:        .word 0
+pi:        .word 0
+pip_col:   .word 0
 deaths:    .fill 16, 0
 wf_cnt:    .word 0
 src:       .word 0
