@@ -204,7 +204,7 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
           <span>
             Pixel ({hoverCell.x}, {hoverCell.y}) · VRAM{' '}
             <code>{formatHexAddr(hoverCell.addr, cpu.layout.memSize)}</code> ({hoverCell.addr}) ={' '}
-            <strong>{hoverCell.rawVal}</strong> · Palette #{hoverCell.colorIdx} (
+            <strong>{hoverCell.rawVal}</strong> · Color {hoverCell.colorIdx.toString(16).toUpperCase()} (
             {RETRO_PALETTE[hoverCell.colorIdx].name})
           </span>
         ) : (
