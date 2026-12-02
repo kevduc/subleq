@@ -17,6 +17,7 @@
 .const TRAIL = 1                  ; deep navy
 .const EXIT = 11                  ; lime
 .const PLAYER = 10                ; yellow
+.const DEATH = 8                  ; crimson: where earlier attempts ran out of time
 .const START = VRAM + 2 * 32 + 1  ; maze cell (1,1)
 .const GOAL = VRAM + 30 * 32 + 29 ; maze cell (29,29)
 .const STEP_FRAMES = 3            ; one pixel every 3 frames while held
@@ -24,6 +25,7 @@
 
 start:
   level, level
+  death_n, death_n
 
 ; ---------------------------------------------------------------------------
 ; Load the current level: decode its maze into VRAM and reset the clock
@@ -307,6 +309,59 @@ footstep:
   v, T, escaped                    ; 10 - v <= 0 -> exit tile
 
 sync:
+  ; redraw the death marks every frame (walking over them must not erase them),
+  ; except under the runner
+  mi, mi
+mark_loop:
+  T, T
+  Z, Z
+  death_n, Z
+  Z, T
+  mi, T                            ; T = death_n - mi
+  =0, T, mark_done                 ; no marks left
+  ; d = deaths[mi]
+  md_rd, md_rd
+  =-deaths, md_rd
+  Z, Z
+  mi, Z
+  Z, md_rd
+  T, T
+md_rd:
+  0, T                             ; T = -d
+  d, d
+  T, d                             ; d = deaths[mi]
+  ; skip it if d == p
+  T, T
+  Z, Z
+  d, Z
+  Z, T
+  p, T, mark_le                    ; d - p <= 0 ?
+  Z, Z, mark_draw
+mark_le:
+  T, T
+  Z, Z
+  p, Z
+  Z, T
+  d, T, mark_next                  ; p - d <= 0 too -> runner is on it
+mark_draw:
+  mk_c, mk_c
+  mk_c + 1, mk_c + 1
+  Z, Z
+  d, Z
+  Z, mk_c
+  Z, mk_c + 1
+mk_c:
+  0, 0
+  mk_w + 1, mk_w + 1
+  Z, Z
+  d, Z
+  Z, mk_w + 1
+mk_w:
+  =-DEATH, 0
+mark_next:
+  =-1, mi
+  Z, Z, mark_loop
+mark_done:
   =1, SYNC_VBLANK, frame
 
 ; ---------------------------------------------------------------------------
@@ -326,12 +381,41 @@ escaped:
   Z, Z, wait_frames
 after_escape_wait:
   =-1, level
+  death_n, death_n                 ; a new maze starts with no death marks
   T, T
   =-5, T
   level, T, all_done               ; 5 - level <= 0 -> every maze cleared
   Z, Z, load_level
 
 timeout:
+  ; remember where the runner was (up to 16 per level) to mark it on the next attempts
+  T, T
+  =-16, T
+  death_n, T, death_full           ; 16 - death_n <= 0 -> list full
+  ; slot = deaths + death_n: clear it, then store p
+  slot, slot
+  =-deaths, slot
+  Z, Z
+  death_n, Z
+  Z, slot
+  dc_op, dc_op
+  dc_op + 1, dc_op + 1
+  Z, Z
+  slot, Z
+  Z, dc_op
+  Z, dc_op + 1
+dc_op:
+  0, 0                             ; deaths[death_n] = 0
+  dw_op + 1, dw_op + 1
+  Z, Z
+  slot, Z
+  Z, dw_op + 1
+  T, T
+  p, T                             ; T = -p
+dw_op:
+  T, 0                             ; deaths[death_n] = p
+  =-1, death_n
+death_full:
   ; buzz and flash the time row crimson, then retry the level
   SND2_NOTE, SND2_NOTE
   =-20, SND2_NOTE
@@ -364,6 +448,7 @@ all_done:
   SND2_LEN, SND2_LEN
   =-45, SND2_LEN
   level, level
+  death_n, death_n
   f_ptr, f_ptr
   =-VRAM, f_ptr
   f_len, f_len
@@ -500,6 +585,11 @@ move_wait: .word 0
 tick:      .word 0
 time_left: .word 0
 started:   .word 0
+death_n:   .word 0
+mi:        .word 0
+d:         .word 0
+slot:      .word 0
+deaths:    .fill 16, 0
 wf_cnt:    .word 0
 src:       .word 0
 ptr:       .word 0

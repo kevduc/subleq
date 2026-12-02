@@ -93,6 +93,31 @@ describe('Maze Runner ROM', () => {
     expect(ticks).toBe(3);
   });
 
+  it('marks where earlier attempts ran out of time, and keeps the marks visible', () => {
+    const { cpu, v, sym } = boot();
+    const path = solve(cpu, v);
+    // walk 4 steps along the path, then let the clock run out
+    for (const key of path.slice(0, 4)) {
+      const before = sym('p');
+      cpu.setInputs({ [key]: true });
+      for (let f = 0; f < 6 && sym('p') === before; f++) cpu.runSlice(200_000);
+      cpu.setInputs({ [key]: false });
+    }
+    const deathAt = sym('p');
+    for (let f = 0; f < 13 * 60; f++) cpu.runSlice(200_000);
+    expect(sym('death_n')).toBe(1);
+    expect(cpu.mem[deathAt]).toBe(8); // crimson mark on the new attempt
+    // walking over the mark and away does not erase it
+    for (const key of path.slice(0, 6)) {
+      const before = sym('p');
+      cpu.setInputs({ [key]: true });
+      for (let f = 0; f < 6 && sym('p') === before; f++) cpu.runSlice(200_000);
+      cpu.setInputs({ [key]: false });
+    }
+    cpu.runSlice(200_000);
+    expect(cpu.mem[deathAt]).toBe(8);
+  });
+
   it('running out of time restarts the level', () => {
     const { cpu, v, sym } = boot();
     const firstMove = solve(cpu, v)[0];
