@@ -7,6 +7,7 @@ import circuitRoverAsm from './circuitRover.asm?raw';
 import sokobanAsm from './sokoban.asm?raw';
 import mazeRunnerAsm from './mazeRunner.asm?raw';
 import beeGardenAsm from './beeGarden.asm?raw';
+import snakeAsm from './snake.asm?raw';
 import { romDescription } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -78,6 +79,16 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     category: 'Games',
     description: romDescription(sokobanAsm),
     source: sokobanAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:snake',
+    name: 'Snake',
+    category: 'Games',
+    description: romDescription(snakeAsm),
+    source: snakeAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,

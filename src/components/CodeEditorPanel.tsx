@@ -118,16 +118,34 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     }
     if (e.key === 'Tab') {
       e.preventDefault();
+      insertAtCursor(e.currentTarget, '  ');
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+      // Auto-indent: keep the current line's indentation; after a bare label (`loop:`) indent by 2
+      e.preventDefault();
       const ta = e.currentTarget;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const next = source.slice(0, start) + '  ' + source.slice(end);
-      onChangeSource(next);
-      requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = start + 2;
-      });
+      const lineStart = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+      const before = ta.value.slice(lineStart, ta.selectionStart);
+      let indent = before.match(/^[ \t]*/)![0];
+      const code = before.replace(/\s*(;|#|\/\/).*$/, '').trim();
+      if (/^[A-Za-z_.][A-Za-z0-9_.]*:$/.test(code)) indent += '  ';
+      insertAtCursor(ta, '\n' + indent);
     }
   };
+
+  /** Inserts text at the cursor like typing does, so the browser's undo (Ctrl+Z) still works. */
+  function insertAtCursor(ta: HTMLTextAreaElement, text: string) {
+    ta.focus();
+    const inserted = typeof document.execCommand === 'function' && document.execCommand('insertText', false, text);
+    if (!inserted) {
+      const { selectionStart: start, selectionEnd: end, value } = ta;
+      onChangeSource(value.slice(0, start) + text + value.slice(end));
+      requestAnimationFrame(() => {
+        ta.selectionStart = ta.selectionEnd = start + text.length;
+      });
+    }
+  }
 
   return (
     <div className="editor-card">
