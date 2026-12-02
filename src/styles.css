@@ -504,10 +504,8 @@ textarea {
   min-width: 0;
 }
 
-.display-title-group .panel-heading {
+.nowrap {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .crt-dot {
