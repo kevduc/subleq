@@ -6,6 +6,7 @@ import faultDemoAsm from './faultDemo.asm?raw';
 import circuitRoverAsm from './circuitRover.asm?raw';
 import sokobanAsm from './sokoban.asm?raw';
 import mazeRunnerAsm from './mazeRunner.asm?raw';
+import beeGardenAsm from './beeGarden.asm?raw';
 import { romDescription } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -34,12 +35,22 @@ export function smallestMemSizeFor(prog: ProgramEntry): number {
   return Math.max(4096, prog.minMemSize ?? 0);
 }
 
-export type RomCategory = 'Games' | 'Demos' | 'Diagnostics';
-export const ROM_CATEGORIES: readonly RomCategory[] = ['Games', 'Demos', 'Diagnostics'];
+export type RomCategory = 'Tutorials' | 'Games' | 'Demos' | 'Diagnostics';
+export const ROM_CATEGORIES: readonly RomCategory[] = ['Tutorials', 'Games', 'Demos', 'Diagnostics'];
 
 export const DEFAULT_PROGRAM_ID = 'preset:breakout';
 
 export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
+  {
+    id: 'preset:bee-garden',
+    name: 'Bee Garden',
+    category: 'Tutorials',
+    description: romDescription(beeGardenAsm),
+    source: beeGardenAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
   {
     id: 'preset:breakout',
     name: 'Breakout',
