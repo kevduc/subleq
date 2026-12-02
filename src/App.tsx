@@ -102,7 +102,12 @@ export const App: React.FC = () => {
   );
   const [savedPrograms, setSavedPrograms] = useState<ProgramEntry[]>([]);
   const activeIcon = useMemo(
-    () => resolveRomIcon(editorSource, activeProgram.id),
+    () =>
+      resolveRomIcon(
+        editorSource,
+        activeProgram.id,
+        BUILTIN_PROGRAMS.find((p) => p.id === activeProgram.id)?.source
+      ),
     [editorSource, activeProgram.id]
   );
 

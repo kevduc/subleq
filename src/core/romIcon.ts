@@ -93,7 +93,11 @@ function seededRng(seed: string): () => number {
   };
 }
 
-/** Icon declared in the source's `; @icon:` comment, else a stable icon derived from `fallbackSeed`. */
-export function resolveRomIcon(source: string, fallbackSeed: string): string {
-  return extractRomIcon(source) ?? generateRandomRomIcon(seededRng(fallbackSeed));
+/** Icon from the source's `; @icon:` comment, else from `fallbackSource` (e.g. the built-in ROM), else a stable icon derived from `fallbackSeed`. */
+export function resolveRomIcon(source: string, fallbackSeed: string, fallbackSource?: string): string {
+  return (
+    extractRomIcon(source) ??
+    (fallbackSource ? extractRomIcon(fallbackSource) : null) ??
+    generateRandomRomIcon(seededRng(fallbackSeed))
+  );
 }
