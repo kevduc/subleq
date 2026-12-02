@@ -9,6 +9,7 @@ import mazeRunnerAsm from './mazeRunner.asm?raw';
 import beeGardenAsm from './beeGarden.asm?raw';
 import snakeAsm from './snake.asm?raw';
 import droneSiegeAsm from './droneSiege.asm?raw';
+import signalStepsAsm from './signalSteps.asm?raw';
 import { romDescription } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -91,6 +92,16 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     minMemSize: 8192,
     description: romDescription(droneSiegeAsm),
     source: droneSiegeAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:signal-steps',
+    name: 'Signal Steps',
+    category: 'Games',
+    description: romDescription(signalStepsAsm),
+    source: signalStepsAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
