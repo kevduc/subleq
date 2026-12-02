@@ -283,7 +283,18 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     const wrong = play(['left', 'right', 'right', 'left', 'up', 'up']);
     expect(wrong.sym('bot')).toBe(0);
 
-    const { cpu, sym } = play(['left', 'right', 'left', 'right', 'up', 'up']);
+    const combo = ['left', 'right', 'left', 'right', 'up', 'up'] as const;
+    const takeover = play([...combo]);
+    const paddle = takeover.sym('paddle_x');
+    const bricks = takeover.sym('bricks_left');
+    takeover.cpu.mem[asm.symbols.get('AUTOPLAY_STATE')!] = 2;
+    takeover.cpu.setInputs({ right: true });
+    expect(takeover.cpu.runSlice(100_000).outcome).toBe('VBLANK');
+    expect(takeover.sym('bot')).toBe(0);
+    expect(takeover.sym('paddle_x')).toBe(paddle + 1);
+    expect(takeover.sym('bricks_left')).toBe(bricks);
+
+    const { cpu, sym } = play([...combo]);
     expect(sym('bot')).toBe(1);
     let frames = 0;
     while (sym('bricks_left') > 0 && frames < 20_000) {

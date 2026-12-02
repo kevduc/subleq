@@ -490,6 +490,27 @@ describe('Crate Pusher ROM (sokoban.asm)', () => {
     expect(r.board()).toEqual(decode(LEVELS[0].rows).board);
   });
 
+  it('hands over an in-progress solution without restarting, even on Space', () => {
+    const r = boot(4096);
+    r.frame();
+    for (const move of 'LRLRUU') r.tap(KEY[move as Dir]);
+    r.tap('action');
+    const board = r.board();
+    const keeper = r.keeper();
+    expect(board).not.toEqual(decode(LEVELS[0].rows).board);
+
+    r.cpu.mem[r.asm.symbols.get('AUTOPLAY_STATE')!] = 2;
+    r.tap('action');
+    expect(r.sym('bot')).toBe(0);
+    expect(r.sym('mode')).toBe(0);
+    expect(r.board()).toEqual(board);
+    expect(r.keeper()).toBe(keeper);
+    r.tap('up');
+    expect(r.keeper()).toBe(keeper - 10);
+    r.tap('action');
+    expect(r.board()).toEqual(decode(LEVELS[0].rows).board);
+  });
+
   it('plays sounds: footstep tick, push thud, goal chime', () => {
     const r = boot();
     r.frame();

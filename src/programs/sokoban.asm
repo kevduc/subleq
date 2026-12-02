@@ -151,6 +151,14 @@ frame:
   prev_a, aedge              ; aedge = action - prev_a
   prev_a, prev_a
   cur, prev_a                ; prev_a = action
+  T, T
+  NEG_TWO, T
+  bot, T, takeover           ; state 2: keyboard or arcade takeover requested
+  Z, Z, read_dpad
+takeover:
+  bot, bot
+  aedge, aedge               ; Space cancels autoplay without restarting the board
+read_dpad:
 
   ; --- D-pad: dir id (1 L, 2 R, 3 U, 4 D; priority in that order), offset ---
   dir, dir
@@ -871,6 +879,7 @@ levels:
 ; ============================================================================
 ; CHEAT MODE: Left, Right, Left, Right, Up, Up, then Space.
 ; Restart the current level and play its route, then each remaining level.
+; Any key press during autoplay returns control to the player.
 ; ============================================================================
 
 .const BOT_STEP_FRAMES = 4
@@ -977,6 +986,7 @@ bot_exhausted:
   bot, bot
   Z, Z, load_cur
 
+AUTOPLAY_STATE:              ; host interface: 0 off, 1 on, 2 takeover requested
 bot:         .word 0
 cheat_idx:   .word 0
 bot_ptr:     .word 0

@@ -149,6 +149,26 @@ describe('top bar ROM icon', () => {
 });
 
 describe('keyboard focus', () => {
+  it('lets a key outside the arcade controls request autoplay takeover', () => {
+    cleanup();
+    localStorage.clear();
+    const { container, getByRole, unmount } = render(<App />);
+    try {
+      const editor = container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
+      fireEvent.change(editor, {
+        target: { value: 'Z, Z, 0\nAUTOPLAY_STATE: .word 1\nZ: .word 0' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Assemble' }));
+      expect(container.querySelector('button[title^="mem[3]"]')?.textContent).toContain('1');
+      fireEvent.keyDown(window, { code: 'KeyQ', key: 'q' });
+      fireEvent.click(getByRole('button', { name: 'Step' }));
+      expect(container.querySelector('button[title^="mem[3]"]')?.textContent).toContain('2');
+    } finally {
+      unmount();
+      localStorage.clear();
+    }
+  });
+
   it('pressing Enter to confirm a memory cell edit does not press Action', async () => {
     localStorage.clear();
     const { container } = render(<App />);

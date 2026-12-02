@@ -142,6 +142,9 @@ export const App: React.FC = () => {
   }, [defaultProgram.source, initialSettings, restoredSession]);
 
   const cpuRef = useRef<SubleqCPU>(initialBoot.cpu);
+  const autoplayStateAddress = useRef(
+    initialBoot.asm.ok ? initialBoot.asm.symbols.get('AUTOPLAY_STATE') : undefined
+  );
   const [asmResult, setAsmResult] = useState<AssembleResult>(initialBoot.asm);
   const [renderTick, setRenderTick] = useState(1);
 
@@ -159,6 +162,17 @@ export const App: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const soundRef = useRef<SoundOutput>(new SoundOutput());
   const resetRef = useRef<() => void>(() => {});
+
+  // ROMs that expose AUTOPLAY_STATE let the host request takeover even for
+  // keyboard keys that have no corresponding arcade input register.
+  const requestAutoplayTakeover = () => {
+    const address = autoplayStateAddress.current;
+    if (address === undefined) return false;
+    const { mem } = cpuRef.current;
+    if (mem[address] !== 1 && mem[address] !== 2) return false;
+    mem[address] = 2;
+    return true;
+  };
 
   // Browsers only start audio after a user gesture
   useEffect(() => {
@@ -216,9 +230,10 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       soundRef.current.unlock();
       if (isTypingKey(e)) return;
+      const takesOver = !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && requestAutoplayTakeover();
       if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
         e.preventDefault();
-        resetRef.current();
+        if (!takesOver) resetRef.current();
         return;
       }
       const mapped = mapKey(e.code);
@@ -326,6 +341,7 @@ export const App: React.FC = () => {
         cpu.resizeMemory(targetMemSize, res.words);
       }
       cpu.loadProgram(res.words, autoStart);
+      autoplayStateAddress.current = res.symbols.get('AUTOPLAY_STATE');
       setLoadedSource(sourceText);
       setRenderTick((t) => t + 1);
       return res.words.length;
@@ -506,6 +522,7 @@ ${formatRawWords(compiled.words)}`,
       cpu.watchdogCycles = next.watchdogCycles;
       cpu.resizeMemory(next.memSize, compiled.words);
       cpu.loadProgram(compiled.words, wasRunning);
+      autoplayStateAddress.current = compiled.symbols.get('AUTOPLAY_STATE');
       setAsmResult(compiled);
       setLoadedSource(editorSource);
       setSettings(next);
@@ -849,6 +866,7 @@ ${formatRawWords(compiled.words)}`,
             updateSettings({ soundMuted: !settings.soundMuted });
           }}
           onInputChange={(patch) => {
+            if (Object.values(patch).some(Boolean)) requestAutoplayTakeover();
             cpu.setInputs(patch);
             setRenderTick((t) => t + 1);
           }}

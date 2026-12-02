@@ -9,7 +9,7 @@
 ;   Right (ArrowRight / D) -> MMIO IN_RIGHT
 ;   Serve / Restart (Space)     -> MMIO IN_ACTION (the ball rests on the paddle until served)
 ;   Cheat: while the ball waits on the paddle, press Left Right Left Right Up Up,
-;          then Space: a bot steers the paddle for the rest of that game
+;          then Space: a bot steers the paddle until you press any key
 ;
 ; Every single operation in this game — loops, paddle input, 2D physics,
 ; self-modifying VRAM pointers, brick alignment, lives, and score HUD —
@@ -281,6 +281,10 @@ after_erase_ball:
   bot, Z
   Z, T1
   =0, T1, manual_input
+  =1, T1, bot_steer
+  bot, bot                   ; state 2: keyboard or arcade takeover requested
+  Z, Z, manual_input
+bot_steer:
   T1, T1
   Z, Z
   ball_x, Z
@@ -507,7 +511,7 @@ check_cheat:
   Z, Z, do_serve
 cheat_on:
   bot, bot
-  =-1, bot                   ; the paddle plays by itself for the rest of this game
+  =-1, bot                   ; the paddle plays by itself until takeover
   cheat_idx, cheat_idx
   SND2_NOTE, SND2_NOTE
   =-76, SND2_NOTE
@@ -1747,6 +1751,7 @@ pow2_tab: .word 16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 
 T2:         .word 0
 T3:         .word 0
 stuck:      .word 0
+AUTOPLAY_STATE:              ; host interface: 0 off, 1 on, 2 takeover requested
 bot:        .word 0
 cheat_idx:  .word 0
 cur_dir:    .word 0
