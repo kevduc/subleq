@@ -1,5 +1,5 @@
 ; @icon: DDD-0AD-DDB
-; @desc: Race through 5 mazes to the lime exit before time runs out. Arrows run; Space restarts the level.
+; @desc: Race through 5 mazes to the lime exit; the clock starts on your first move. Arrows run; Space restarts the level.
 ; ============================================================================
 ; MAZE RUNNER
 ; ============================================================================
@@ -143,6 +143,7 @@ rd_t:
   tick, tick
   =-TICK_FRAMES, tick
   move_wait, move_wait
+  started, started                 ; the clock waits for the first move
   ret_hud + 2, ret_hud + 2
   =-sync, ret_hud + 2              ; finish the frame (Space may still be held)
   Z, Z, draw_hud
@@ -155,13 +156,35 @@ frame:
   T, T
   =-1, T
   IN_ACTION, T, load_level
-  ; clock
+  ; clock (only once the runner has moved)
+  T, T
+  Z, Z
+  started, Z
+  Z, T
+  =0, T, move
   =1, tick, second
   Z, Z, move
 second:
   tick, tick
   =-TICK_FRAMES, tick
   =1, time_left, timeout
+  ; tick sound: a low tock, a higher one in the last 5 seconds
+  SND1_NOTE, SND1_NOTE
+  =-40, SND1_NOTE
+  T, T
+  Z, Z
+  time_left, Z
+  Z, T
+  =5, T, tick_urgent               ; time_left - 5 <= 0
+  Z, Z, tick_sound
+tick_urgent:
+  SND1_NOTE, SND1_NOTE
+  =-64, SND1_NOTE
+tick_sound:
+  SND1_VOL, SND1_VOL
+  =-6, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-3, SND1_LEN
   ret_hud + 2, ret_hud + 2
   =-move, ret_hud + 2
   Z, Z, draw_hud
@@ -252,6 +275,25 @@ pl_w:
   =-PLAYER, 0
   move_wait, move_wait
   =-STEP_FRAMES, move_wait
+  ; first move of the level starts the clock, with a "go" note
+  T, T
+  Z, Z
+  started, Z
+  Z, T
+  =0, T, start_clock
+  Z, Z, footstep
+start_clock:
+  started, started
+  =-1, started
+  tick, tick
+  =-TICK_FRAMES, tick
+  SND2_NOTE, SND2_NOTE
+  =-59, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  =-9, SND2_VOL
+  SND2_LEN, SND2_LEN
+  =-10, SND2_LEN
+footstep:
   ; soft footstep
   SND0_NOTE, SND0_NOTE
   =-64, SND0_NOTE
@@ -457,6 +499,7 @@ v:         .word 0
 move_wait: .word 0
 tick:      .word 0
 time_left: .word 0
+started:   .word 0
 wf_cnt:    .word 0
 src:       .word 0
 ptr:       .word 0

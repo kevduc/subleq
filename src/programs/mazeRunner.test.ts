@@ -69,11 +69,40 @@ describe('Maze Runner ROM', () => {
     expect(cpu.mem[v + 2 * 32 + 1]).toBe(10); // level 2 loaded, runner back at the start
   });
 
+  it('the clock waits for the first move, starts with a sound, and ticks audibly', () => {
+    const { cpu, v, sym } = boot();
+    for (let f = 0; f < 5 * 60; f++) cpu.runSlice(200_000);
+    expect(sym('time_left')).toBe(12); // untouched while idle
+
+    const firstMove = solve(cpu, v)[0];
+    cpu.setInputs({ [firstMove]: true });
+    cpu.runSlice(200_000);
+    cpu.setInputs({ [firstMove]: false });
+    expect(sym('SND2_NOTE')).toBe(59); // "go" note
+    expect(sym('SND2_VOL')).toBeGreaterThan(0);
+
+    let ticks = 0;
+    for (let f = 0; f < 3 * 60 + 5; f++) {
+      const before = sym('time_left');
+      cpu.runSlice(200_000);
+      if (sym('time_left') === before - 1) {
+        ticks++;
+        expect(sym('SND1_VOL')).toBeGreaterThan(0); // tick sound
+      }
+    }
+    expect(ticks).toBe(3);
+  });
+
   it('running out of time restarts the level', () => {
-    const { cpu, sym } = boot();
+    const { cpu, v, sym } = boot();
+    const firstMove = solve(cpu, v)[0];
+    cpu.setInputs({ [firstMove]: true });
+    cpu.runSlice(200_000);
+    cpu.setInputs({ [firstMove]: false });
     for (let f = 0; f < 13 * 60; f++) cpu.runSlice(200_000);
     expect(cpu.fault).toBeNull();
     expect(sym('level')).toBe(0);
-    expect(sym('time_left')).toBeGreaterThan(0);
+    expect(sym('time_left')).toBe(12); // reloaded, clock waiting again
+    expect(sym('started')).toBe(0);
   });
 });
