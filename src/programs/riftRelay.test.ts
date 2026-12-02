@@ -41,12 +41,16 @@ describe('Rift Relay ROM', () => {
     frame({ action: true });
   };
 
-  it('renders the four hitbox pixels and advances a jump every two frames', () => {
-    const { get, pixel, frame } = boot();
+  it('turns the robot in its four-pixel hitbox and advances a jump every two frames', () => {
+    const { get, pixel, move, frame } = boot();
     expect([pixel(3, 24), pixel(4, 24), pixel(3, 25), pixel(4, 25)]).toEqual([12, 15, 12, 12]);
     expect(pixel(2, 25)).toBe(1);
     expect(pixel(5, 25)).toBe(1);
-    frame({ action: true });
+    move('L');
+    expect([pixel(2, 24), pixel(3, 24), pixel(2, 25), pixel(3, 25)]).toEqual([15, 12, 12, 12]);
+    move('R');
+    expect([pixel(3, 24), pixel(4, 24)]).toEqual([12, 15]);
+    move('U');
     expect(get('py')).toBe(56);
     frame();
     expect(get('py')).toBe(56);
@@ -73,22 +77,27 @@ describe('Rift Relay ROM', () => {
   });
 
   it('scrolls in all four directions and completes all six stations with distinct music', () => {
-    const { cpu, get, pixel, frame, move } = boot();
+    const { cpu, address, get, pixel, frame, move } = boot();
     // J and K jump right and left. U jumps in place. A dot waits one tick.
     const routes = [
       'RRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRRRR',
       'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRR.R.JRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRR',
-      'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRLLLLLLLLLLKLLLLLLRRR.KLLLLLLLLLLLLLLLLLLLLKLLLLLLLRLLLLLLLLLLLKLLLLLLLLLLLLR.KLLLLLLLLLLLLLLLLLLLLL',
-      'RRRRRRRRRRRRRRRRRRRRRJRRRR.LL.RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRLLRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRLLLLKLLLLLL.RRRJRRRLLLL.L.LJ.LR..RRRRRRRJRR.RRRRRRR',
-      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRRR.JRRRRRRRRRRRRRJRRRRRRRRRRRRJRRRRRRRRRRRRRURRRLLLLLRRRRRRRLLRULLLLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLKLLLLLR..LLLLL',
-      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRL.JRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRRLLLLLLKLLLLLLLLLLR.JLLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLL.KLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLKLLLLLLLRLLLRRRRRRRRRRRRRRRRRRRJRRRR..RRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRL.JRRRRRRRRRRRRRRRRR',
+      'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRLLLLLLLLLLKLLLLLL.RRRKLLLLLLLLLLLLLLLLLLLLKLLLLLLLRLLLLLLLLLLLKLLLLLLLLLLL.R.KLLLLLLLLLLLLLLLLLLLLLL',
+      'RRRRRRRRRRRRRRRRRRRRRJRRR.L...RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRLLRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRLLLLKLLLLLL.RRRJRRRRLLLLLLLU..RRRRRRRRRRJRR.RRRRRRR',
+      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRR..JRRRRRRRRRRRRRRJRRRRRRRRRRR.JRRRRRRRRRRLLL..JRRRRRRRRRRRRLULLLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLKLLLLLL..RLLLL',
+      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRR.L.JRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRR..RRRLLLLLKLLLLLLLLL..RULLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLL.KLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLKLLLLLLLRLLLRRRRRRRRRRRRRRRRRRRJRRRR.RRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRR.L.JRRRRRRRRRRL.LJRRRRRRRRRRRL',
     ];
     const firstNotes = [40, 33, 37, 30, 35, 33];
     const tempos = [22, 18, 16, 25, 12, 14];
     const scrolling = new Set<string>();
+    let checkedLiftColors = false;
     for (const [room, route] of routes.entries()) {
       expect(get('room')).toBe(room);
       const startEnemy = get('enemy_state');
+      if (room === 2) {
+        const spike = address('world') + 45 * 96 + 61;
+        expect([-96, -1, 0, 1].map((offset) => cpu.mem[spike + offset])).toEqual([8, 8, 8, 8]);
+      }
       for (const [step, command] of [...route].entries()) {
         const x = get('cam_x');
         const y = get('cam_y');
@@ -107,6 +116,16 @@ describe('Rift Relay ROM', () => {
             expect([0, 1, -96, -95].map((offset) => cpu.mem[patrol + offset])).toEqual([8, 8, 9, 9]);
           }
         }
+        if (room === 2 && !checkedLiftColors) {
+          const lift = cpu.mem[address('enemy_state') + 4] - address('world');
+          const liftX = lift % 96 - get('cam_x');
+          const liftY = Math.floor(lift / 96) - get('cam_y');
+          if (liftX >= 0 && liftX < 31 && liftY > 1 && liftY < 32) {
+            expect([pixel(liftX, liftY), pixel(liftX + 1, liftY)]).toEqual([3, 3]);
+            expect([pixel(liftX, liftY - 1), pixel(liftX + 1, liftY - 1)]).toEqual([11, 11]);
+            checkedLiftColors = true;
+          }
+        }
         if (get('cam_x') > x) scrolling.add('right');
         if (get('cam_x') < x) scrolling.add('left');
         if (get('cam_y') > y) scrolling.add('down');
@@ -115,6 +134,7 @@ describe('Rift Relay ROM', () => {
       expect(get('room'), `station ${room + 1}, ended at (${get('px')}, ${get('py')}) with ${get('cells')} cells`).toBe(room + 1);
     }
     expect(scrolling).toEqual(new Set(['left', 'right', 'up', 'down']));
+    expect(checkedLiftColors).toBe(true);
     expect([pixel(29, 0), pixel(30, 0), pixel(31, 0)]).toEqual([11, 11, 11]);
     expect(pixel(1, 6)).toBe(11); // WIN banner
     expect(pixel(16, 21)).toBe(15); // starting pose
