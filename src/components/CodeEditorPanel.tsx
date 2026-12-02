@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, HelpCircle, Hammer } from 'lucide-react';
 import { AssemblerDiagnostic } from '../core/assembler';
+import { highlightLine } from '../core/highlight';
 
 interface CodeEditorPanelProps {
   source: string;
@@ -49,7 +50,10 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     };
   }, [showSyntaxHelp]);
 
-  const lineCount = useMemo(() => source.split(/\r?\n/).length, [source]);
+  const highlightRef = useRef<HTMLPreElement | null>(null);
+  const sourceLines = useMemo(() => source.split(/\r?\n/), [source]);
+  const lineCount = sourceLines.length;
+  const highlighted = useMemo(() => sourceLines.map(highlightLine), [sourceLines]);
 
   const errorMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -74,16 +78,23 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     ta.setSelectionRange(charOffset, charOffset + (lines[targetIdx]?.length ?? 0));
     const lineHeight = 20;
     ta.scrollTop = Math.max(0, targetIdx * lineHeight - 100);
-    if (gutterRef.current) {
-      gutterRef.current.scrollTop = ta.scrollTop;
-    }
+    syncScroll();
   }, [focusLineRequest, source]);
 
-  const handleScroll = () => {
-    if (textareaRef.current && gutterRef.current) {
-      gutterRef.current.scrollTop = textareaRef.current.scrollTop;
+  function syncScroll() {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (gutterRef.current) gutterRef.current.scrollTop = ta.scrollTop;
+    if (highlightRef.current) {
+      highlightRef.current.scrollTop = ta.scrollTop;
+      highlightRef.current.scrollLeft = ta.scrollLeft;
     }
-  };
+  }
+
+  // Keep the colored layer aligned after edits (typing can scroll the textarea)
+  useEffect(() => {
+    syncScroll();
+  }, [highlighted]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -200,17 +211,42 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
           })}
         </div>
 
-        <textarea
-          ref={textareaRef}
-          className="editor-textarea mono"
-          value={source}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          onScroll={handleScroll}
-          onChange={(e) => onChangeSource(e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
+        <div className="editor-code">
+          <pre ref={highlightRef} className="editor-highlight mono" aria-hidden="true">
+            {highlighted.map((tokens, idx) => {
+              const lineNum = idx + 1;
+              const isErr = faultLine === lineNum || errorMap.has(lineNum);
+              const isExec = activeExecLine === lineNum;
+              return (
+                <div
+                  key={idx}
+                  className={`hl-line ${isErr ? 'hl-line-err' : isExec ? 'hl-line-exec' : ''}`}
+                >
+                  {tokens.map((tok, k) =>
+                    tok.kind === 'plain' ? (
+                      tok.text
+                    ) : (
+                      <span key={k} className={`tok-${tok.kind}`}>
+                        {tok.text}
+                      </span>
+                    )
+                  )}
+                </div>
+              );
+            })}
+          </pre>
+          <textarea
+            ref={textareaRef}
+            className="editor-textarea mono"
+            value={source}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            onScroll={syncScroll}
+            onChange={(e) => onChangeSource(e.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
       </div>
     </div>
   );
