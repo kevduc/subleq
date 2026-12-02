@@ -8,6 +8,7 @@ interface AiAssistPanelProps {
   apiKey: string;
   model: string;
   source: string;
+  errorDraft: { text: string } | null;
   onUseCode: (code: string) => void;
   onOpenSettings: () => void;
 }
@@ -29,6 +30,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
   apiKey,
   model,
   source,
+  errorDraft,
   onUseCode,
   onOpenSettings,
 }) => {
@@ -38,6 +40,16 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!errorDraft) return;
+    setDraft((current) => {
+      if (current.includes(errorDraft.text)) return current;
+      return current.trim() ? `${current.trimEnd()}\n\n${errorDraft.text}` : errorDraft.text;
+    });
+    inputRef.current?.focus();
+  }, [errorDraft]);
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -154,6 +166,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
         }}
       >
         <textarea
+          ref={inputRef}
           className="input-text ai-input"
           rows={2}
           aria-label="Message for Ask AI"

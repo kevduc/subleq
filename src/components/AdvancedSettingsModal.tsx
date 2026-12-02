@@ -23,7 +23,7 @@ import {
   validateMemSize,
 } from '../core/memoryMap';
 import { EmulatorSettings } from '../storage/programStore';
-import { DEFAULT_GEMINI_MODEL, GEMINI_KEY_URL, GeminiModel, listGeminiModels } from '../ai/gemini';
+import { DEFAULT_GEMINI_MODEL, GEMINI_KEY_URL, GeminiModel, isMediaModel, listGeminiModels } from '../ai/gemini';
 
 interface AdvancedSettingsModalProps {
   isOpen: boolean;
@@ -120,7 +120,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     Number.isFinite(parsedWatchdog) && Number.isInteger(parsedWatchdog) && parsedWatchdog >= 0;
 
   const fitsCurrentProgram =
-    previewLayout !== null && activeProgramWords <= previewLayout.programCapacity;
+    memWords === settings.memSize || (previewLayout !== null && activeProgramWords <= previewLayout.programCapacity);
+  const invalidAiModel = keyStatus.state === 'valid' && isMediaModel(aiModel.trim());
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,6 +133,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       setApplyError('Watchdog limit must be 0 (off) or a positive whole number.');
       return;
     }
+    if (invalidAiModel) return;
     const err = onApply({
       ...settings,
       memSize: memWords,
@@ -368,6 +370,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                   value={aiModel}
                   onChange={(e) => setAiModel(e.target.value)}
                   placeholder={DEFAULT_GEMINI_MODEL}
+                  aria-invalid={invalidAiModel || undefined}
                 />
                 <datalist id="ai-model-options">
                   {keyStatus.models.map((m) => (
@@ -377,8 +380,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                   ))}
                 </datalist>
                 <p className="form-hint">
-                  Pick from the {keyStatus.models.length} models your key can use, or type one.
-                  {aiModel.trim() && !keyStatus.models.some((m) => m.id === aiModel.trim()) && (
+                  Pick a text model available to your key, or type its model ID.
+                  {invalidAiModel && <span className="field-error"> Choose a text chat model.</span>}
+                  {!invalidAiModel && aiModel.trim() && !keyStatus.models.some((m) => m.id === aiModel.trim()) && (
                     <span className="field-warning"> “{aiModel.trim()}” is not in that list.</span>
                   )}
                 </p>
@@ -395,7 +399,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <button
               type="submit"
               className="btn-primary"
-              disabled={!memValidation.valid || !watchdogValid || !fitsCurrentProgram}
+              disabled={!memValidation.valid || !watchdogValid || !fitsCurrentProgram || invalidAiModel}
             >
               Apply
             </button>

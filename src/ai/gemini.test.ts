@@ -35,6 +35,11 @@ describe('Gemini client', () => {
               { name: 'models/gemini-b', displayName: 'B', supportedGenerationMethods: ['generateContent'] },
               { name: 'models/embed-x', displayName: 'Embed', supportedGenerationMethods: ['embedContent'] },
               { name: 'models/gemini-a', displayName: 'A', supportedGenerationMethods: ['generateContent', 'countTokens'] },
+              { name: 'models/gemini-3.1-flash-image', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/nano-banana-pro-preview', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/gemini-a-tts', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/gemini-omni-flash', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/gemini-media-test', displayName: 'Nano Banana', supportedGenerationMethods: ['generateContent'] },
             ],
           })
         )
@@ -49,6 +54,14 @@ describe('Gemini client', () => {
       vi.fn(async () => new Response(JSON.stringify({ error: { message: 'API key not valid.' } }), { status: 400 }))
     );
     await expect(listGeminiModels('bad')).rejects.toThrow(/rejected/);
+  });
+
+  it('rejects a saved image model before sending a chat request', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(askGemini({ apiKey: 'k', model: 'gemini-nano-banana-2.1', system: '', turns: [] }))
+      .rejects.toThrow(/text chat model/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('splits replies into text and code blocks', () => {

@@ -146,6 +146,8 @@ export const App: React.FC = () => {
     initialBoot.asm.ok ? initialBoot.asm.symbols.get('AUTOPLAY_STATE') : undefined
   );
   const [asmResult, setAsmResult] = useState<AssembleResult>(initialBoot.asm);
+  const loadedAddressToLine = useRef(initialBoot.asm.addressToLine);
+  const diagnosticSource = useRef(loadedSource);
   const [renderTick, setRenderTick] = useState(1);
   const [backgroundPaused, setBackgroundPaused] = useState(
     () => !initialSettings.keepRunningInBackground && (document.hidden || !document.hasFocus())
@@ -154,6 +156,7 @@ export const App: React.FC = () => {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [settingsView, setSettingsView] = useState<'general' | 'ask-ai' | null>(null);
   const [isAiOpen, setIsAiOpen] = useState(false);
+  const [aiErrorDraft, setAiErrorDraft] = useState<{ text: string } | null>(null);
   const [isIconEditorOpen, setIsIconEditorOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
@@ -382,6 +385,7 @@ export const App: React.FC = () => {
   const compileAndLoad = useCallback(
     (sourceText: string, autoStart: boolean, targetMemSize = settings.memSize): number | null => {
       const res = assemble(sourceText, targetMemSize);
+      diagnosticSource.current = sourceText;
       setAsmResult(res);
       if (!res.ok) {
         cpuRef.current.status = 'PAUSED';
@@ -394,6 +398,7 @@ export const App: React.FC = () => {
         cpu.resizeMemory(targetMemSize, res.words);
       }
       cpu.loadProgram(res.words, autoStart);
+      loadedAddressToLine.current = res.addressToLine;
       autoplayStateAddress.current = res.symbols.get('AUTOPLAY_STATE');
       setLoadedSource(sourceText);
       setRenderTick((t) => t + 1);
@@ -534,6 +539,7 @@ export const App: React.FC = () => {
     }
     const compiled = assemble(editorSource, settings.memSize);
     if (!compiled.ok) {
+      diagnosticSource.current = editorSource;
       setAsmResult(compiled);
       showNotice('Cannot export raw words while assembly has errors. Export as .asm instead.', 'err');
       return;
@@ -563,19 +569,15 @@ ${formatRawWords(compiled.words)}`,
   };
 
   const handleApplyAdvanced = (next: EmulatorSettings): string | null => {
-    if (
-      next.keepRunningInBackground !== settings.keepRunningInBackground &&
-      next.memSize === settings.memSize &&
-      next.strictReadOnlyMmio === settings.strictReadOnlyMmio &&
-      next.watchdogCycles === settings.watchdogCycles &&
-      next.aiApiKey === settings.aiApiKey &&
-      next.aiModel === settings.aiModel
-    ) {
-      updateSettings({ keepRunningInBackground: next.keepRunningInBackground });
+    if (next.memSize === settings.memSize) {
+      cpuRef.current.strictReadOnlyMmio = next.strictReadOnlyMmio;
+      cpuRef.current.watchdogCycles = next.watchdogCycles;
+      updateSettings(next);
       return null;
     }
 
     const compiled = assemble(editorSource, next.memSize);
+    diagnosticSource.current = editorSource;
     if (!compiled.ok) {
       setAsmResult(compiled);
       return `Cannot resize memory: ${compiled.errors[0]?.message ?? 'Assembler error'}`;
@@ -587,6 +589,7 @@ ${formatRawWords(compiled.words)}`,
       cpu.watchdogCycles = next.watchdogCycles;
       cpu.resizeMemory(next.memSize, compiled.words);
       cpu.loadProgram(compiled.words, wasRunning);
+      loadedAddressToLine.current = compiled.addressToLine;
       autoplayStateAddress.current = compiled.symbols.get('AUTOPLAY_STATE');
       setAsmResult(compiled);
       setLoadedSource(editorSource);
@@ -660,9 +663,61 @@ ${formatRawWords(compiled.words)}`,
       : null;
 
   const faultLine =
-    cpu.fault && cpu.fault.pc >= 0 && cpu.fault.pc < asmResult.addressToLine.length
-      ? asmResult.addressToLine[cpu.fault.pc] || null
+    cpu.fault && cpu.fault.pc >= 0
+      ? loadedAddressToLine.current[cpu.fault.pc] || null
       : null;
+
+  const errorReport = () => {
+    const memSize = cpu.layout.memSize;
+    const report = [`Program: ${programTitle}`, `RAM: ${formatBytes(memSize)} (${memSize} words)`];
+    const fault = cpu.fault;
+    if (fault) {
+      report.push(
+        '',
+        `CPU fault: ${fault.title} (${fault.code})`,
+        fault.message,
+        `Cycle: ${fault.cycle}`,
+        `PC: ${fault.pc} (${formatHexAddr(fault.pc, memSize)})`
+      );
+      if (fault.instruction) {
+        const [a, b, c] = fault.instruction;
+        report.push(`Instruction: A=${a}, B=${b}, C=${c}`);
+      }
+      if (fault.operandName) report.push(`Faulting operand: ${fault.operandName}`);
+      if (fault.badAddress !== undefined) {
+        report.push(`Invalid target: ${fault.badAddress} (${formatHexAddr(fault.badAddress, memSize)})`);
+      }
+      if (faultLine) {
+        const line = loadedSource.split(/\r?\n/)[faultLine - 1];
+        report.push(`Loaded source line ${faultLine}:${line === undefined ? '' : ` ${line.trim()}`}`);
+      }
+    }
+    if (asmResult.errors.length) {
+      const sourceLines = diagnosticSource.current.split(/\r?\n/);
+      report.push('', `Assembler errors (${asmResult.errors.length}):`);
+      for (const { line, column, message } of asmResult.errors) {
+        report.push(`Line ${line}:${column}: ${message}`);
+        if (sourceLines[line - 1]?.trim()) report.push(`  ${sourceLines[line - 1].trim()}`);
+      }
+    }
+    return report.join('\n');
+  };
+
+  const copyError = async () => {
+    try {
+      await navigator.clipboard.writeText(errorReport());
+      showNotice('Error details copied');
+    } catch {
+      showNotice('Could not copy error details', 'err');
+    }
+  };
+
+  const askAboutError = () => {
+    const source = cpu.fault ? loadedSource : diagnosticSource.current;
+    const faultSource = source === editorSource ? '' : `\n\nSource at the time of the error:\n\`\`\`asm\n${source}\n\`\`\``;
+    setAiErrorDraft({ text: `Help me understand and fix this SUBLEQ error.\n\n${errorReport()}${faultSource}` });
+    setIsAiOpen(true);
+  };
 
   return (
     <div
@@ -910,6 +965,8 @@ ${formatRawWords(compiled.words)}`,
         faultSourceLine={faultLine}
         onJumpToLine={(line) => setFocusLineReq({ line, nonce: Date.now() })}
         onJumpToAddress={(addr) => setJumpMemReq({ addr, nonce: Date.now() })}
+        onCopyError={() => void copyError()}
+        onAskAboutError={askAboutError}
         onResetCpu={() => {
           cpu.reset(false);
           setRenderTick((t) => t + 1);
@@ -961,6 +1018,7 @@ ${formatRawWords(compiled.words)}`,
               apiKey={settings.aiApiKey}
               model={settings.aiModel}
               source={editorSource}
+              errorDraft={aiErrorDraft}
               onUseCode={(code) => {
                 setEditorSource(code);
                 showNotice('Code from Ask AI is in the editor: Assemble to run it');

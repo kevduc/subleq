@@ -18,6 +18,11 @@ export interface GeminiRequest {
 
 export class GeminiError extends Error {}
 
+/** The models endpoint lists methods, but it does not list output modalities. */
+export function isMediaModel(name: string): boolean {
+  return /(?:^|[-\s_/])(?:image|imagen\d*|banana|audio|tts|live|veo\d*|video|omni|lyria|transcribe|robotics)(?:$|[-\s_/])/i.test(name);
+}
+
 /** Turns a Gemini error response into a short, readable message. */
 function describeError(status: number, body: unknown): string {
   const apiMessage =
@@ -46,6 +51,7 @@ export function readReply(body: unknown): string {
 
 export async function askGemini({ apiKey, model, system, turns, signal }: GeminiRequest): Promise<string> {
   if (!apiKey.trim()) throw new GeminiError('Add your Gemini API key in Settings first.');
+  if (isMediaModel(model.trim())) throw new GeminiError('Choose a text chat model in Settings.');
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model.trim() || DEFAULT_GEMINI_MODEL
   )}:generateContent`;
@@ -97,7 +103,12 @@ export async function listGeminiModels(apiKey: string, signal?: AbortSignal): Pr
   const models =
     (body as { models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }> })?.models ?? [];
   return models
-    .filter((m) => m.name && m.supportedGenerationMethods?.includes('generateContent'))
+    .filter((m) =>
+      m.name &&
+      m.supportedGenerationMethods?.includes('generateContent') &&
+      !isMediaModel(m.name) &&
+      !isMediaModel(m.displayName ?? '')
+    )
     .map((m) => ({ id: m.name!.replace(/^models\//, ''), displayName: m.displayName ?? m.name! }))
     .sort((a, b) => a.id.localeCompare(b.id));
 }

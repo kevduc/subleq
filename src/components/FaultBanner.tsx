@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw, Crosshair, FileCode } from 'lucide-react';
+import { AlertTriangle, RotateCcw, Crosshair, FileCode, Copy, Sparkles } from 'lucide-react';
 import { AssemblerDiagnostic } from '../core/assembler';
 import { CpuFault } from '../core/cpu';
 import { formatHexAddr } from '../core/memoryMap';
@@ -12,6 +12,8 @@ interface FaultBannerProps {
   onJumpToLine: (line: number) => void;
   onJumpToAddress: (addr: number) => void;
   onResetCpu: () => void;
+  onCopyError: () => void;
+  onAskAboutError: () => void;
 }
 
 export const FaultBanner: React.FC<FaultBannerProps> = ({
@@ -22,8 +24,20 @@ export const FaultBanner: React.FC<FaultBannerProps> = ({
   onJumpToLine,
   onJumpToAddress,
   onResetCpu,
+  onCopyError,
+  onAskAboutError,
 }) => {
   if (!cpuFault && asmErrors.length === 0) return null;
+  const errorActions = (
+    <>
+      <button type="button" className="btn-fault-action" onClick={onCopyError}>
+        <Copy size={14} /> Copy error
+      </button>
+      <button type="button" className="btn-fault-action" onClick={onAskAboutError}>
+        <Sparkles size={14} /> Ask AI about error
+      </button>
+    </>
+  );
 
   return (
     <div className="fault-banner" role="alert">
@@ -36,6 +50,7 @@ export const FaultBanner: React.FC<FaultBannerProps> = ({
               <span className="fault-code-pill">{cpuFault.code}</span>
             </div>
             <div className="fault-actions">
+              {errorActions}
               {faultSourceLine && faultSourceLine > 0 && (
                 <button
                   type="button"
@@ -95,9 +110,12 @@ export const FaultBanner: React.FC<FaultBannerProps> = ({
 
       {asmErrors.length > 0 && (
         <div className="fault-section">
-          <div className="fault-title-row">
-            <AlertTriangle size={18} className="fault-icon" />
-            <strong>ASSEMBLER ERROR ({asmErrors.length}) — Fix errors below to load program</strong>
+          <div className="fault-header">
+            <div className="fault-title-row">
+              <AlertTriangle size={18} className="fault-icon" />
+              <strong>ASSEMBLER ERROR ({asmErrors.length}) — Fix errors below to load program</strong>
+            </div>
+            {!cpuFault && <div className="fault-actions">{errorActions}</div>}
           </div>
           <ul className="asm-error-list">
             {asmErrors.slice(0, 6).map((err, i) => (

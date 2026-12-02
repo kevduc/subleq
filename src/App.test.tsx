@@ -201,6 +201,110 @@ describe('background pause', () => {
 });
 
 describe('Ask AI', () => {
+  it('lets users set up a text model from an error while excluding image models', async () => {
+    cleanup();
+    localStorage.clear();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      models: [
+        { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/nano-banana-pro-preview', supportedGenerationMethods: ['generateContent'] },
+      ],
+    }))));
+    const app = render(<App />);
+    try {
+      const editor = app.container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
+      fireEvent.change(editor, { target: { value: 'missing_symbol, 0, -1' } });
+      fireEvent.click(app.getByRole('button', { name: 'Assemble' }));
+      fireEvent.click(app.getByRole('button', { name: 'Ask AI about error' }));
+      fireEvent.click(app.getByRole('button', { name: 'Add a key in Settings' }));
+      fireEvent.change(app.getByLabelText('Gemini API key'), { target: { value: 'test-key' } });
+      const model = await app.findByLabelText('Model', {}, { timeout: 5000 });
+      expect(app.container.querySelector('#ai-model-options option[value="nano-banana-pro-preview"]')).toBeNull();
+      const apply = app.getByRole('button', { name: 'Apply' }) as HTMLButtonElement;
+      fireEvent.change(model, { target: { value: 'nano-banana-pro-preview' } });
+      expect(apply.disabled).toBe(true);
+      fireEvent.change(model, { target: { value: 'gemini-2.5-flash' } });
+      expect(apply.disabled).toBe(false);
+      fireEvent.click(apply);
+      expect(app.queryByRole('dialog')).toBeNull();
+      expect(loadSettings().aiApiKey).toBe('test-key');
+      const draft = app.getByRole('textbox', { name: 'Message for Ask AI' }) as HTMLTextAreaElement;
+      expect(draft.value).toContain('missing_symbol, 0, -1');
+    } finally {
+      app.unmount();
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+
+  it('copies every assembler error and puts the same report in a draft before sending', async () => {
+    cleanup();
+    localStorage.clear();
+    saveSettings({ ...loadSettings(), aiApiKey: 'test-key' });
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const fetchMock = vi.fn(async (_url: string, _request: RequestInit) =>
+      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'A diagnosis' }] } }] }))
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const app = render(<App />);
+    try {
+      const editor = app.container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
+      const source = Array.from({ length: 8 }, (_, i) => `missing_symbol_${i + 1}, 0, -1`).join('\n');
+      fireEvent.change(editor, { target: { value: source } });
+      fireEvent.click(app.getByRole('button', { name: 'Assemble' }));
+      await act(async () => { fireEvent.click(app.getByRole('button', { name: 'Copy error' })); });
+      const report = writeText.mock.calls[0][0];
+      expect(report).toContain('Assembler errors (8)');
+      expect(report).toContain('Line 8:1');
+      expect(report).toContain('missing_symbol_8, 0, -1');
+
+      fireEvent.click(app.getByRole('button', { name: 'Ask AI about error' }));
+      const draft = app.getByRole('textbox', { name: 'Message for Ask AI' }) as HTMLTextAreaElement;
+      expect(draft.value).toContain(report);
+      expect(fetchMock).not.toHaveBeenCalled();
+      await act(async () => { fireEvent.click(app.getByRole('button', { name: 'Send' })); });
+      const request = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+      expect(request.contents[0].parts[0].text).toContain(report);
+    } finally {
+      app.unmount();
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+
+  it('copies the faulting instruction, operand, address, cycle and loaded source line', async () => {
+    cleanup();
+    localStorage.clear();
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const app = render(<App />);
+    try {
+      const editor = app.container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
+      fireEvent.change(editor, { target: { value: '0, 999999, -1' } });
+      fireEvent.click(app.getByRole('button', { name: 'Assemble' }));
+      fireEvent.click(app.getByRole('button', { name: 'Step' }));
+      await act(async () => { fireEvent.click(app.getByRole('button', { name: 'Copy error' })); });
+      const report = writeText.mock.calls[0][0];
+      expect(report).toContain('(MEM_WRITE_OOB)');
+      expect(report).toContain('Cycle: 0');
+      expect(report).toContain('PC: 0 (0x0000)');
+      expect(report).toContain('Instruction: A=0, B=999999, C=-1');
+      expect(report).toContain('Faulting operand: B');
+      expect(report).toContain('Invalid target: 999999');
+      expect(report).toContain('Loaded source line 1: 0, 999999, -1');
+    } finally {
+      app.unmount();
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+      localStorage.clear();
+    }
+  });
+
   it('highlights Ask AI settings and focuses the key field from the chat shortcut', () => {
     cleanup();
     localStorage.clear();
