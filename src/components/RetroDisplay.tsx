@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Eye, EyeOff, Maximize2, Minimize2 } from 'lucide-react';
 import { CpuStatus, InputState, SubleqCPU } from '../core/cpu';
 import { DISPLAY_HEIGHT, DISPLAY_WIDTH, formatHexAddr } from '../core/memoryMap';
 import { RETRO_PALETTE } from '../core/palette';
@@ -120,9 +120,10 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
             type="button"
             className={`btn-chip ${showPixelGrid ? 'active' : ''}`}
             onClick={onToggleGrid}
-            title="Toggle retro pixel grid overlay"
+            title={showPixelGrid ? "Hide pixel grid overlay" : "Show pixel grid overlay"}
+            aria-pressed={showPixelGrid}
           >
-            Grid
+            {showPixelGrid ? <Eye size={13} /> : <EyeOff size={13} />} Grid
           </button>
           <span className={`status-badge ${badge.cls}`}>{badge.text}</span>
           <button
