@@ -70,7 +70,8 @@ export function highlightLine(line: string): HighlightToken[] {
 
   if (cut < line.length) {
     const comment = line.slice(cut);
-    tokens.push({ text: comment, kind: /^(;|#|\/\/)\s*@icon\s*:/.test(comment) ? 'meta' : 'comment' });
+    // ROM metadata lines (`; @icon: ...`, `; @desc: ...`, any `@name`) get their own color
+    tokens.push({ text: comment, kind: /^(;|#|\/\/)\s*@[a-z]+\b/i.test(comment) ? 'meta' : 'comment' });
   }
   return tokens;
 }

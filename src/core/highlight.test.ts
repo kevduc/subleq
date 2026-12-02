@@ -30,6 +30,7 @@ describe('syntax highlighter', () => {
     ]);
     expect(kinds('9 10 0x1F')).toEqual([['9', 'number'], ['10', 'number'], ['0x1F', 'number']]);
     expect(kinds('; @icon: 89B-0A0-CCC')).toEqual([['; @icon: 89B-0A0-CCC', 'meta']]);
+    expect(kinds('; @desc: A demo')).toEqual([['; @desc: A demo', 'meta']]);
   });
 
   it('never loses or reorders characters', () => {

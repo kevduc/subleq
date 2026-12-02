@@ -1,19 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" shape-rendering="crispEdges">
-  <!-- 5x5 pixel "S" for SUBLEQ, rows shaded cyan -> lime -> yellow -> orange, on a full-bleed dark square -->
+  <!-- 5x5 pixel processor: cyan body with a yellow die, silver pins on every side, full-bleed dark square -->
   <rect width="36" height="36" fill="#0d0e15"/>
-  <g fill="#29adff">
-    <rect x="8" y="1" width="6" height="6"/><rect x="15" y="1" width="6" height="6"/><rect x="22" y="1" width="6" height="6"/><rect x="29" y="1" width="6" height="6"/>
+  <g fill="#c2c3c7">
+    <rect x="8" y="1" width="6" height="6"/><rect x="22" y="1" width="6" height="6"/>
+    <rect x="8" y="29" width="6" height="6"/><rect x="22" y="29" width="6" height="6"/>
+    <rect x="1" y="8" width="6" height="6"/><rect x="1" y="22" width="6" height="6"/>
+    <rect x="29" y="8" width="6" height="6"/><rect x="29" y="22" width="6" height="6"/>
   </g>
-  <g fill="#00e436">
-    <rect x="1" y="8" width="6" height="6"/>
-  </g>
-  <g fill="#00e436">
-    <rect x="8" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/><rect x="22" y="15" width="6" height="6"/>
-  </g>
-  <g fill="#ffec27">
-    <rect x="29" y="22" width="6" height="6"/>
-  </g>
-  <g fill="#ffa300">
-    <rect x="1" y="29" width="6" height="6"/><rect x="8" y="29" width="6" height="6"/><rect x="15" y="29" width="6" height="6"/><rect x="22" y="29" width="6" height="6"/>
-  </g>
+  <rect x="8" y="8" width="20" height="20" fill="#29adff"/>
+  <rect x="15" y="15" width="6" height="6" fill="#ffec27"/>
 </svg>
