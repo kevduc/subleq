@@ -795,6 +795,19 @@ after_draw_ball:
 ; The score on Row 0 is left intact; the banner is painted on Row 31.
 ; ============================================================================
 win_screen:
+  ; a win always ends with the full score bar (x = 4..31) in cyan
+  fs_ptr, fs_ptr
+  =-(VRAM + 4), fs_ptr
+  fs_len, fs_len
+  =-28, fs_len
+  fs_neg_col, fs_neg_col
+  =12, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  =-win_bar_done, ret_fill + 2
+  Z, Z, fill_span
+win_bar_done:
+  score_x, score_x
+  =-32, score_x              ; best score = a full bar
   ; music: start song_win
   music_ptr, music_ptr
   =-song_win, music_ptr
@@ -1017,8 +1030,8 @@ clr_brick_done:
   ; Decrement bricks_left and draw a Cyan score pip on Row 0
   ONE, bricks_left
   T1, T1
-  NEG_31, T1
-  score_x, T1, skip_score_pip ; clamp score_x <= 31
+  NEG_32, T1
+  score_x, T1, skip_score_pip ; 32 - score_x <= 0 -> past the last cell (x = 31)
   sp_clr, sp_clr
   sp_clr + 1, sp_clr + 1
   Z, Z

@@ -249,6 +249,20 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(sym('stuck')).toBe(1);
   });
 
+  it('Breakout: winning fills the whole score bar and shows YOU WIN', () => {
+    const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
+    const asm = assemble(breakout.source, 65536);
+    const cpu = new SubleqCPU({ memSize: 65536 });
+    cpu.loadProgram(asm.words, true);
+    for (let f = 0; f < 30; f++) cpu.runSlice(100_000);
+    cpu.pc = asm.symbols.get('win_screen')!; // as if the last brick just broke
+    for (let f = 0; f < 150; f++) cpu.runSlice(100_000);
+    const v = cpu.layout.vramBase;
+    expect(Array.from(cpu.mem.slice(v + 4, v + 32)).every((c) => c === 12)).toBe(true);
+    expect(cpu.mem[v + 10 * 32 + 10]).toBe(10); // top-left of the Y in YOU (yellow)
+    expect(cpu.mem[asm.symbols.get('best_x')!]).toBe(32);
+  });
+
   it('loading a ROM only ever raises the memory size to its minimum', () => {
     const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
     expect(breakout.minMemSize).toBeGreaterThan(4096);
