@@ -1190,15 +1190,18 @@ textarea {
   border-bottom-color: var(--accent);
 }
 
-.library-list {
-  gap: 10px;
+.modal-body.library-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  row-gap: 10px;
+  column-gap: 14px;
 }
 
 .program-row {
-  display: flex;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   padding: 11px 13px;
   background: var(--bg-0);
   border: 1px solid var(--border);
@@ -1207,6 +1210,15 @@ textarea {
 
 .program-row.active {
   border-color: var(--accent);
+}
+
+.program-info {
+  min-width: 0;
+}
+
+.program-row > button {
+  white-space: nowrap;
+  justify-content: center;
 }
 
 .program-name {
@@ -1235,7 +1247,9 @@ textarea {
 .program-row-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .btn-danger-icon {
@@ -1253,6 +1267,7 @@ textarea {
 }
 
 .empty-saved {
+  grid-column: 1 / -1;
   padding: 24px 16px;
   text-align: center;
   color: var(--text-muted);
