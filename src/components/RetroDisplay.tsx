@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
-import { CpuStatus, InputState, SubleqCPU } from '../core/cpu';
+import { InputState, SubleqCPU } from '../core/cpu';
 import { ClockSpeedId } from '../storage/programStore';
 
 /** CPU clock choices, shown inside the monitor's status pill. */
@@ -117,14 +117,6 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
     }
   };
 
-  const statusLabel: Record<CpuStatus, { text: string; cls: string }> = {
-    RUNNING: { text: 'LIVE', cls: 'badge-running' },
-    PAUSED: { text: 'PAUSED', cls: 'badge-paused' },
-    HALTED: { text: 'HALTED', cls: 'badge-halted' },
-    FAULT: { text: 'FAULT', cls: 'badge-fault' },
-  };
-
-  const badge = statusLabel[cpu.status];
   const inputs = cpu.getInputs();
 
   const padButton = (
@@ -184,26 +176,22 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
           >
             {soundMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
-          <span className={`status-badge status-clock ${badge.cls}`}>
-            {badge.text}
-            {cpu.status === 'RUNNING' && (
-              <>
-                {' ·'}
-                <select
-                  className="badge-select"
-                  value={clockSpeed}
-                  onChange={(e) => onClockChange(e.target.value as ClockSpeedId)}
-                  aria-label="CPU clock speed"
-                  title="CPU clock speed"
-                >
-                  {CLOCK_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
+          {/* Clock picker; the dot is green while the CPU runs */}
+          <span className={`status-badge status-clock ${cpu.status === 'RUNNING' ? 'clock-running' : 'clock-idle'}`}>
+            <span className="clock-dot" aria-hidden="true" />
+            <select
+              className="badge-select"
+              value={clockSpeed}
+              onChange={(e) => onClockChange(e.target.value as ClockSpeedId)}
+              aria-label="CPU clock speed"
+              title="CPU clock speed"
+            >
+              {CLOCK_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </span>
           <button
             type="button"

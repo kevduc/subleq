@@ -1890,3 +1890,27 @@ a:hover {
   background: var(--bg-2);
   color: var(--text-main);
 }
+
+.status-clock.clock-running {
+  background: rgba(0, 228, 54, 0.16);
+  color: #5eff85;
+  border: 1px solid rgba(0, 228, 54, 0.45);
+}
+
+.status-clock.clock-idle {
+  background: var(--bg-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.clock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.clock-running .clock-dot {
+  box-shadow: 0 0 6px currentColor;
+}
