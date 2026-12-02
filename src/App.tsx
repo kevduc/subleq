@@ -378,7 +378,7 @@ export const App: React.FC = () => {
     setProgramTitle(saved.name);
     const all = await listSavedPrograms();
     setSavedPrograms(all);
-    showNotice(`Saved "${saved.name}" to local IndexedDB`);
+    showNotice(`Saved "${saved.name}"`);
   };
 
   const handleSaveCopyLocal = async () => {
@@ -632,7 +632,7 @@ ${formatRawWords(compiled.words)}`,
                 type="button"
                 className="btn-secondary btn-sm split-main"
                 onClick={handleSaveLocal}
-                title="Save locally in browser IndexedDB"
+                title="Save in this browser"
               >
                 <Save size={14} /> Save
               </button>
@@ -664,7 +664,7 @@ ${formatRawWords(compiled.words)}`,
               type="button"
               className="btn-secondary btn-sm"
               onClick={handleSaveLocal}
-              title="Save locally in browser IndexedDB"
+              title="Save in this browser"
             >
               <Save size={14} /> Save
             </button>
