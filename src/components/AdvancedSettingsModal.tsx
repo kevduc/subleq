@@ -47,8 +47,6 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     }
   }, [isOpen, settings]);
 
-  if (!isOpen) return null;
-
   const parsedMem = Number(memInput.replace(/[,_\s]/g, ''));
   const memValidation = validateMemSize(parsedMem);
 
@@ -56,6 +54,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     if (!memValidation.valid) return null;
     return computeMemoryMap(parsedMem);
   }, [memValidation.valid, parsedMem]);
+
+  if (!isOpen) return null;
 
   const parsedWatchdog = Number(watchdogInput.replace(/[,_\s]/g, ''));
   const watchdogValid =
