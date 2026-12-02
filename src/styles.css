@@ -500,7 +500,13 @@ textarea {
 .inspector-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
+}
+
+@media (min-width: 1024px) {
+  .editor-card,
+  .inspector-card {
+    height: 100%;
+  }
 }
 
 .display-header {
@@ -800,6 +806,7 @@ textarea {
 .editor-surface {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 240px;
   background: var(--bg-0);
@@ -810,6 +817,7 @@ textarea {
 
 @media (max-width: 1023px) {
   .editor-surface {
+    flex: none;
     height: 420px;
   }
 }
@@ -1016,6 +1024,7 @@ textarea {
 
 @media (max-width: 1023px) {
   .mem-viewport {
+    flex: none;
     height: 380px;
   }
 }
