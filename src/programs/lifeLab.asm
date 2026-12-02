@@ -2,9 +2,9 @@
 ; @icon: 0B0-00B-BBB
 ; @desc: Conway's Game of Life. Left/Right change the seed, Up/Down change the speed, and Space pauses or resumes.
 ;
-; Seeds, from left to right: Gliders, Pulsar, Diehard, R-pentomino, Random.
-; Magenta pips show the seed, cyan pips show speed, and the top-right light
-; is green while running and gold while paused. The outer cells stay dead.
+; Seeds: Gliders, Pulsar, Diehard, R-pentomino, Glider Gun, Random.
+; Magenta pips show the seed and cyan pips show speed. The top-right light
+; blinks green while running and stays gold while paused. The outer cells stay dead.
 ; A dead cell is born with exactly three live neighbors. A live cell survives
 ; with two or three. The whole board is calculated before any cell is replaced.
 
@@ -12,8 +12,9 @@
 .const WIDTH = 30
 .const HEIGHT = 27
 .const START = VRAM + 3 * 32 + 1
-.const SEEDS = 5
+.const SEEDS = 6
 .const MAX_SPEED = 5
+.const BLINK_HALF = 15
 
 start:
   Z, Z, seed
@@ -68,6 +69,7 @@ dispatch:
 toggle_pause:
   =0, paused, pause
   paused, paused
+  blink_wait, blink_wait
   Z, Z, hud
 pause:
   =-1, paused
@@ -324,6 +326,8 @@ hud:
   =14, bar_color
   bar_address, bar_address
   =-(VRAM + 1), bar_address
+  count, count
+  =-SEEDS, count
   bar_return + 2, bar_return + 2
   =-speed_bar, bar_return + 2
   Z, Z, draw_bar
@@ -336,17 +340,31 @@ speed_bar:
   =12, bar_color
   bar_address, bar_address
   =-(VRAM + 14), bar_address
+  count, count
+  =-MAX_SPEED, count
   bar_return + 2, bar_return + 2
-  =-status_light, bar_return + 2
+  =-sync, bar_return + 2
   Z, Z, draw_bar
-status_light:
+sync:
   VRAM + 30, VRAM + 30
-  =0, paused, running_light
+  =0, paused, blink
   =-10, VRAM + 30
-  Z, Z, sync
+  Z, Z, yield_frame
+blink:
+  =1, blink_wait, restart_blink
+  Z, Z, blink_phase
+restart_blink:
+  blink_wait, blink_wait
+  =-(2 * BLINK_HALF), blink_wait
+blink_phase:
+  T, T
+  =-(BLINK_HALF + 1), T
+  blink_wait, T, running_light
+  =-5, VRAM + 30
+  Z, Z, yield_frame
 running_light:
   =-11, VRAM + 30
-sync:
+yield_frame:
   =1, SYNC_VBLANK, frame
 
 draw_bar:
@@ -358,8 +376,6 @@ draw_bar:
   T, erase_pip
   T, erase_pip + 1
   T, paint_pip + 1
-  count, count
-  =-5, count
 draw_pip:
   ink, ink
   =0, filled, empty_pip
@@ -383,13 +399,14 @@ bar_return:
   Z, Z, 0
 
 speed_table: .word 16, 12, 8, 5, 2
-seed_table: .word gliders, pulsar, diehard, rpento
+seed_table: .word gliders, pulsar, diehard, rpento, glider_gun
 Z: .word 0
 T: .word 0
 U: .word 0
 preset: .word 1
 speed: .word 3
 paused: .word 0
+blink_wait: .word 0
 previous_key: .word 0
 wait: .word 0
 generation: .word 0
@@ -426,4 +443,18 @@ diehard:
   .word 0
 rpento:
   .word VRAM + 463, VRAM + 464, VRAM + 494, VRAM + 495, VRAM + 527
+  .word 0
+; cvojan and vivi's compact period-24 gun, with a fishhook at the exit.
+; https://conwaylife.com/forums/viewtopic.php?p=151297
+glider_gun:
+  .word VRAM + 105, VRAM + 106, VRAM + 138, VRAM + 170, VRAM + 172, VRAM + 203
+  .word VRAM + 204, VRAM + 279, VRAM + 309, VRAM + 312, VRAM + 341, VRAM + 344
+  .word VRAM + 374, VRAM + 394, VRAM + 395, VRAM + 427, VRAM + 459, VRAM + 461
+  .word VRAM + 492, VRAM + 493, VRAM + 561, VRAM + 562, VRAM + 563, VRAM + 592
+  .word VRAM + 596, VRAM + 623, VRAM + 629, VRAM + 650, VRAM + 651, VRAM + 655
+  .word VRAM + 661, VRAM + 682, VRAM + 685, VRAM + 687, VRAM + 693, VRAM + 720
+  .word VRAM + 753, VRAM + 757, VRAM + 778, VRAM + 780, VRAM + 781, VRAM + 789
+  .word VRAM + 805, VRAM + 806, VRAM + 809, VRAM + 811, VRAM + 820, VRAM + 837
+  .word VRAM + 842, VRAM + 853, VRAM + 854, VRAM + 855, VRAM + 873, VRAM + 887
+  .word VRAM + 902, VRAM + 905
   .word 0

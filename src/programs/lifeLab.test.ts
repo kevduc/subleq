@@ -81,9 +81,52 @@ describe('Life Lab ROM', () => {
     frame({ left: true });
     frame();
     frame({ left: true });
-    expect(read('preset')).toBe(5);
+    expect(read('preset')).toBe(6);
     expect(read('generation')).toBe(0);
     expect(liveCells().length).toBeGreaterThan(90);
     expect(liveCells().length).toBeLessThan(180);
+  });
+
+  it('launches a traveling glider and repeats the gun cycle every 24 generations', () => {
+    const { frame, advance, liveCells, pixel, read } = boot();
+    frame({ left: true });
+    frame();
+    frame({ left: true });
+    expect(read('preset')).toBe(5);
+    expect(pixel(6, 0)).toBe(5);
+    const shot = [337, 338, 368, 369, 402];
+    const expectIsolatedGlider = (cells: number[]) => {
+      const live = new Set(liveCells().map((offset) => offset + 3 * 32));
+      const glider = new Set(cells);
+      for (const cell of cells) {
+        expect(live.has(cell)).toBe(true);
+        for (const offset of [-33, -32, -31, -1, 1, 31, 32, 33]) {
+          expect(live.has(cell + offset)).toBe(glider.has(cell + offset));
+        }
+      }
+    };
+    let cycle: number[] = [];
+    for (let generation = 1; generation <= 96; generation++) {
+      advance();
+      if (generation === 48) cycle = liveCells();
+      if (generation === 66) expectIsolatedGlider(shot);
+      if (generation === 70) expectIsolatedGlider(shot.map((cell) => cell - 33));
+      if (generation === 72 || generation === 96) expect(liveCells()).toEqual(cycle);
+    }
+  });
+
+  it('blinks every 15 running frames regardless of speed and stays solid while paused', () => {
+    const { frame, pixel } = boot();
+    const running: number[] = [pixel(30, 0)];
+    for (let index = 1; index < 60; index++) {
+      frame({ up: index === 6 });
+      running.push(pixel(30, 0));
+    }
+    expect(running).toEqual(Array.from({ length: 60 }, (_, index) => index % 30 < 15 ? 11 : 5));
+    frame({ action: true });
+    for (let index = 0; index < 34; index++) {
+      expect(pixel(30, 0)).toBe(10);
+      frame();
+    }
   });
 });
