@@ -9,6 +9,7 @@
 ;
 ; Controls: arrows / WASD steer (the snake waits for the first press),
 ;           Space restarts after a crash.
+; Up to two turns can be entered before the snake takes its next step.
 ; ============================================================================
 
 .const WALL = 5                   ; slate
@@ -122,8 +123,13 @@ init_done:
 init_state:
   dir, dir
   =-1, dir                         ; +1 = right
-  want, want
-  =-1, want
+  turn_first, turn_first
+  turn_second, turn_second
+  turn_count, turn_count
+  held, held
+  held + 1, held + 1
+  held + 2, held + 2
+  held + 3, held + 3
   score, score
   speed, speed
   =-8, speed                       ; frames per step
@@ -138,52 +144,109 @@ init_state:
 ; MAIN LOOP
 ; ============================================================================
 frame:
-  ; ---- steer: an arrow picks the next direction (never straight back) -------
-  key, key
+  ; Check all four arrows, and queue only new presses.
+  ptr, ptr
+  cnt, cnt
+  =-4, cnt
+scan_arrow:
+  read_arrow_addr, read_arrow_addr
+  =-arrow_registers, read_arrow_addr
+  clear_held, clear_held
+  =-held, clear_held
+  Z, Z
+  ptr, Z
+  Z, read_arrow_addr
+  Z, clear_held
+  clear_held + 1, clear_held + 1
+  read_held, read_held
+  remember_held + 1, remember_held + 1
+  Z, Z
+  clear_held, Z
+  Z, clear_held + 1
+  Z, read_held
+  Z, remember_held + 1
+  T, T
+read_arrow_addr:
+  0, T
+  read_arrow, read_arrow
+  T, read_arrow
   T, T
   =-1, T
-  IN_LEFT, T, k_left
+read_arrow:
+  0, T, arrow_pressed
+clear_held:
+  0, 0
+  Z, Z, next_arrow
+arrow_pressed:
   T, T
-  =-1, T
-  IN_RIGHT, T, k_right
-  T, T
-  =-1, T
-  IN_UP, T, k_up
-  T, T
-  =-1, T
-  IN_DOWN, T, k_down
-  Z, Z, steer_done
-k_left:
-  =1, key                          ; -1
-  Z, Z, steer
-k_right:
-  =-1, key                         ; +1
-  Z, Z, steer
-k_up:
-  =32, key                         ; -32
-  Z, Z, steer
-k_down:
-  =-32, key                        ; +32
-steer:
+read_held:
+  0, T
+  =-1, T, next_arrow               ; still held from the previous frame
+remember_held:
+  =-1, 0
   started, started
   =-1, started                     ; the first arrow starts the game
-  ; ignore it if key == -dir (straight back): key + dir == 0
+
+  ; Compare against the last queued turn, or the current heading if empty.
+  T, T
+  =-2, T
+  turn_count, T, next_arrow        ; both slots occupied
+  previous_dir, previous_dir
+  T, T
+  turn_count, T
+  T2, T2
+  T, T2, queue_first               ; no pending turn
+  Z, Z
+  turn_first, Z
+  Z, previous_dir
+  store_turn + 1, store_turn + 1
+  =-turn_second, store_turn + 1
+  Z, Z, check_turn
+queue_first:
+  Z, Z
+  dir, Z
+  Z, previous_dir
+  store_turn + 1, store_turn + 1
+  =-turn_first, store_turn + 1
+check_turn:
+  read_direction, read_direction
+  =-arrow_directions, read_direction
+  Z, Z
+  ptr, Z
+  Z, read_direction
+  T, T
+read_direction:
+  0, T
+  key, key
+  T, key
+  ; Reject both repeated headings and immediate reversals.
+  T, T
+  previous_dir, T
+  key, T, check_reverse            ; -(key + previous_dir)
+  Z, Z, check_repeat
+check_reverse:
+  T2, T2
+  T, T2, next_arrow                ; key + previous_dir == 0
+check_repeat:
   T, T
   Z, Z
   key, Z
-  dir, Z
-  Z, T                             ; T = key + dir
-  =0, T, maybe_back                ; T <= 0 ?
-  Z, Z, take_key
-maybe_back:
+  Z, T
+  previous_dir, T, maybe_repeat
+  Z, Z, queue_turn
+maybe_repeat:
   T2, T2
-  T, T2                            ; T2 = -(key + dir)
-  =0, T2, steer_done               ; -(key + dir) <= 0 too -> key == -dir, straight back
-take_key:
-  want, want
+  T, T2, next_arrow                ; key == previous_dir
+queue_turn:
   Z, Z
   key, Z
-  Z, want
+store_turn:
+  Z, 0
+  =-1, turn_count
+next_arrow:
+  =-1, ptr
+  =1, cnt, steer_done
+  Z, Z, scan_arrow
 steer_done:
 
   ; ---- wait for the first arrow, then step every `speed` frames -----------
@@ -200,10 +263,21 @@ step:
   Z, Z
   speed, Z
   Z, timer
+  T, T
+  turn_count, T
+  T2, T2
+  T, T2, steer_head                ; first slot empty
   dir, dir
   Z, Z
-  want, Z
+  turn_first, Z
   Z, dir
+  turn_first, turn_first
+  Z, Z
+  turn_second, Z
+  Z, turn_first
+  turn_second, turn_second
+  =1, turn_count
+steer_head:
   ; target = head + dir, v = mem[target]
   new, new
   Z, Z
@@ -640,7 +714,13 @@ new:     .word 0
 v:       .word 0
 key:     .word 0
 dir:     .word 0
-want:    .word 0
+turn_first:    .word 0
+turn_second:   .word 0
+turn_count:    .word 0
+previous_dir:  .word 0
+held:             .fill 4, 0
+arrow_registers:  .word IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT
+arrow_directions: .word -32, 32, -1, 1
 score:   .word 0
 speed:   .word 0
 timer:   .word 0

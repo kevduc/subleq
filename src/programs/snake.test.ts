@@ -86,6 +86,32 @@ describe('Snake ROM', () => {
     expect(cell(16, 16)).toBe(11); // fresh snake
   });
 
+  it('buffers quick turns even while the original direction is still held', () => {
+    const { cpu, frames, press, headXY } = boot();
+    cpu.setInputs({ right: true });
+    frames(1);
+    press('up');
+    press('down'); // would reverse the queued up turn
+    press('left');
+    frames(4);
+    expect(headXY()).toEqual([16, 15]);
+    frames(8);
+    expect(headXY()).toEqual([15, 15]);
+    frames(8);
+    expect(headXY()).toEqual([14, 15]);
+  });
+
+  it('checks both arrows pressed in the same frame', () => {
+    const { cpu, frames, headXY } = boot();
+    cpu.setInputs({ left: true, up: true });
+    frames(1);
+    cpu.setInputs({ left: false, up: false });
+    frames(7);
+    expect(headXY()).toEqual([16, 15]);
+    frames(8);
+    expect(headXY()).toEqual([15, 15]);
+  });
+
   it('never faults under random steering', () => {
     const { cpu, frames } = boot();
     let seed = 3;

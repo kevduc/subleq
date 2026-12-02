@@ -88,7 +88,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:drone-siege',
     name: 'Drone Siege',
     category: 'Games',
-    minMemSize: 8192, // ~3.1K words: just over what 16 KB of RAM leaves for programs
+    minMemSize: 8192,
     description: romDescription(droneSiegeAsm),
     source: droneSiegeAsm,
     builtIn: true,

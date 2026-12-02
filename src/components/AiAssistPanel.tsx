@@ -1,0 +1,177 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Send, Copy, FileInput, Settings } from 'lucide-react';
+import { GeminiError, GeminiTurn, askGemini, splitReply } from '../ai/gemini';
+import { SUBLEQ_GUIDE } from '../ai/subleqGuide';
+
+interface AiAssistPanelProps {
+  isOpen: boolean;
+  apiKey: string;
+  model: string;
+  source: string;
+  onUseCode: (code: string) => void;
+  onOpenSettings: () => void;
+}
+
+interface Message {
+  role: 'user' | 'model';
+  /** What the user typed (shown); the request also carries the editor code */
+  text: string;
+}
+
+const QUICK_PROMPTS = [
+  'Explain what this program does, section by section.',
+  'Find bugs or faults this program could hit.',
+  'Write a small new program: a ball bouncing around the screen.',
+];
+
+export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
+  isOpen,
+  apiKey,
+  model,
+  source,
+  onUseCode,
+  onOpenSettings,
+}) => {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (body) body.scrollTop = body.scrollHeight;
+  }, [isOpen, messages, busy, error]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  if (!isOpen) return null;
+
+  const send = async (prompt: string) => {
+    const text = prompt.trim();
+    if (!text || busy) return;
+    setError(null);
+    setDraft('');
+    const history = [...messages, { role: 'user' as const, text }];
+    setMessages(history);
+    setBusy(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    // Earlier turns are sent as typed; the latest one also carries the current editor code
+    const turns: GeminiTurn[] = history.map((m, i) =>
+      i === history.length - 1
+        ? { role: 'user', text: `Current program in the editor:\n\`\`\`asm\n${source}\n\`\`\`\n\n${m.text}` }
+        : { role: m.role, text: m.text }
+    );
+    try {
+      const reply = await askGemini({ apiKey, model, system: SUBLEQ_GUIDE, turns, signal: controller.signal });
+      setMessages((prev) => [...prev, { role: 'model', text: reply }]);
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') {
+        setError(err instanceof GeminiError ? err.message : 'Something went wrong talking to Gemini.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      id="editor-ai-chat"
+      className="ai-panel"
+      aria-label="Ask AI chat"
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {apiKey && <div className="ai-model-tag mono">{model}</div>}
+
+      <div ref={bodyRef} className="ai-body">
+        {!apiKey && (
+          <div className="ai-empty">
+            Ask AI uses Google's Gemini API with your own free key.{' '}
+            <button type="button" className="btn-secondary btn-sm" onClick={onOpenSettings}>
+              <Settings size={13} /> Add a key in Settings
+            </button>
+          </div>
+        )}
+
+        {apiKey && messages.length === 0 && (
+          <div className="ai-empty">
+            Ask about the program in the editor, or ask for a new one.
+            <div className="ai-quick">
+              {QUICK_PROMPTS.map((q) => (
+                <button key={q} type="button" className="btn-chip" onClick={() => void send(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {messages.map((m, i) => (
+          <div key={i} className={`ai-msg ai-msg-${m.role}`}>
+            {m.role === 'user'
+              ? m.text
+              : splitReply(m.text).map((part, j) =>
+                  part.kind === 'text' ? (
+                    <p key={j} className="ai-text">
+                      {part.content.trim()}
+                    </p>
+                  ) : (
+                    <div key={j} className="ai-code">
+                      <pre className="mono">{part.content}</pre>
+                      <div className="ai-code-actions">
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm"
+                          onClick={() => onUseCode(part.content)}
+                          title="Replace the editor code with this (then Assemble to run it)"
+                        >
+                          <FileInput size={13} /> Use this code
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => void navigator.clipboard?.writeText(part.content)}
+                        >
+                          <Copy size={13} /> Copy
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )}
+          </div>
+        ))}
+        {busy && <div className="ai-msg ai-msg-model ai-thinking">Thinking…</div>}
+        {error && <div className="field-error-box">{error}</div>}
+      </div>
+
+      <form
+        className="ai-input-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(draft);
+        }}
+      >
+        <textarea
+          className="input-text ai-input"
+          rows={2}
+          aria-label="Message for Ask AI"
+          value={draft}
+          placeholder={apiKey ? 'e.g. "Make the ball faster" (Enter to send, Shift+Enter for a new line)' : 'Add a Gemini key in Settings first'}
+          disabled={!apiKey}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void send(draft);
+            }
+          }}
+        />
+        <button type="submit" className="btn-primary" disabled={!apiKey || busy || !draft.trim()}>
+          <Send size={14} /> Send
+        </button>
+      </form>
+    </section>
+  );
+};

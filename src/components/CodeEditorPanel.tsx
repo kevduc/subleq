@@ -14,7 +14,9 @@ interface CodeEditorPanelProps {
   onChangeSource: (next: string) => void;
   onAssembleAndRun: () => void;
   onAssemblePaused: () => void;
-  onAskAi: () => void;
+  isAiOpen: boolean;
+  onToggleAi: () => void;
+  aiChat: React.ReactNode;
 }
 
 export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
@@ -28,7 +30,9 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   onChangeSource,
   onAssembleAndRun,
   onAssemblePaused,
-  onAskAi,
+  isAiOpen,
+  onToggleAi,
+  aiChat,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -230,7 +234,10 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
           <button
             type="button"
             className="btn-secondary btn-sm"
-            onClick={onAskAi}
+            onClick={onToggleAi}
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-expanded={isAiOpen}
+            aria-controls={isAiOpen ? 'editor-ai-chat' : undefined}
             title="Ask AI (Gemini) about this program, or to write one"
           >
             <Sparkles size={13} /> Ask AI
@@ -257,6 +264,8 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {aiChat}
 
       <div className="editor-surface">
         <div ref={gutterRef} className="editor-gutter" aria-hidden="true">

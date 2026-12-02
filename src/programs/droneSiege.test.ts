@@ -57,10 +57,34 @@ describe('Drone Siege ROM', () => {
     expect(sym('lives')).toBe(2);
   });
 
+  it('barriers stop bombs and player shots, losing one tile per hit', () => {
+    const { cpu, v, sym, set, frames, fire, pixels } = boot();
+    const tile = (y: number) => cpu.mem[v + y * 32 + 15];
+    expect(pixels(13)).toBe(30);
+    set('ftimer', 10_000);
+    set('bomb_on', 1);
+    set('bomb_wait', 0);
+    set('bx', 15);
+    set('by', 23);
+    frames(1);
+    expect(sym('bomb_on')).toBe(0);
+    expect(sym('lives')).toBe(3);
+    expect(tile(24)).toBe(0);
+    expect(tile(25)).toBe(13);
+
+    fire();
+    frames(3);
+    expect(sym('shot_on')).toBe(0);
+    expect(sym('alive_n')).toBe(24);
+    expect(tile(25)).toBe(0);
+    expect(pixels(13)).toBe(28);
+  });
+
   it('destroying the last drone brings a new, faster wave', () => {
-    const { cpu, sym, set, frames, fire } = boot();
+    const { cpu, v, sym, set, frames, fire, pixels } = boot();
     expect(sym('fstep')).toBe(27); // first wave: 3 + 24 drones
     set('ftimer', 10_000);
+    cpu.mem[v + 24 * 32 + 5] = 0;
     // leave only the bottom drone of column 0
     const asm = assemble(BUILTIN_PROGRAMS.find((p) => p.id === 'preset:drone-siege')!.source, 65536);
     const aliveAddr = asm.symbols.get('alive')!;
@@ -72,6 +96,7 @@ describe('Drone Siege ROM', () => {
     expect(sym('alive_n')).toBe(24); // new wave
     expect(sym('wave')).toBe(1);
     expect(sym('fstep')).toBe(25); // 3 + 24 - 2 per wave: faster
+    expect(pixels(13)).toBe(30);
   });
 
   it('never faults under long random play', () => {

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeAll } from 'vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { App } from './App';
+import { listSavedPrograms, loadSettings, saveSettings, saveUserProgram } from './storage/programStore';
 
 beforeAll(() => {
   // Minimal browser APIs jsdom lacks
@@ -33,6 +34,38 @@ const topbarIconColors = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('.program-bar .rom-icon-cell')).map(
     (el) => (el as HTMLElement).style.backgroundColor
   );
+
+describe('Ask AI', () => {
+  it('toggles the chat above the code and keeps the draft when hidden', () => {
+    cleanup();
+    localStorage.clear();
+    saveSettings({ ...loadSettings(), aiApiKey: 'test-key' });
+    const { getByRole, queryByRole, container, unmount } = render(<App />);
+    try {
+      const toggle = getByRole('button', { name: 'Ask AI' });
+      const editor = container.querySelector('.editor-surface');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      fireEvent.click(toggle);
+      const chat = getByRole('region', { name: 'Ask AI chat' });
+      expect(chat.nextElementSibling).toBe(editor);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.change(getByRole('textbox', { name: 'Message for Ask AI' }), {
+        target: { value: 'Explain this program' },
+      });
+
+      fireEvent.click(toggle);
+      expect(queryByRole('region', { name: 'Ask AI chat' })).toBeNull();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(toggle);
+      const draft = getByRole('textbox', { name: 'Message for Ask AI' }) as HTMLTextAreaElement;
+      expect(draft.value).toBe('Explain this program');
+    } finally {
+      unmount();
+      localStorage.clear();
+    }
+  });
+});
 
 describe('top bar ROM icon', () => {
   it('follows the @icon line as the code is edited and assembled', async () => {
@@ -116,6 +149,50 @@ describe('keyboard focus', () => {
 });
 
 describe('unsaved changes', () => {
+  it('reloads the just-saved source and icon when saving before loading the same ROM', async () => {
+    cleanup();
+    localStorage.clear();
+    const source = '; @icon: 888-888-888\n0 0 -1';
+    await saveUserProgram({
+      id: 'user:reload-test',
+      name: 'Reload Test',
+      description: '',
+      source,
+      builtIn: false,
+      updatedAt: Date.now(),
+    });
+    const { container, getByRole, getByText, queryByText } = render(<App />);
+    const loadSavedRom = async () => {
+      await act(async () => {
+        fireEvent.click(getByText(/^Load \(/));
+      });
+      await act(async () => {
+        fireEvent.click(getByRole('button', { name: /^Saved \(/ }));
+      });
+      await act(async () => {
+        const row = getByText('Reload Test').closest<HTMLElement>('.program-row')!;
+        fireEvent.click(within(row).getByRole('button', { name: 'Load & Run' }));
+      });
+    };
+
+    await loadSavedRom();
+    const editor = container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
+    expect(editor.value).toBe(source);
+    const edited = source.replace('888-888-888', '777-777-777') + '\n; keep this edit';
+    fireEvent.change(editor, { target: { value: edited } });
+    const editedIcon = topbarIconColors(container);
+
+    await loadSavedRom();
+    expect(getByText('Unsaved changes')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Save first' }));
+    });
+
+    expect(queryByText('Unsaved changes')).toBeNull();
+    expect(editor.value).toBe(edited);
+    expect(topbarIconColors(container)).toEqual(editedIcon);
+  });
+
   it('warns before loading another ROM over unsaved edits', async () => {
     cleanup(); // unmount apps rendered by earlier tests
     localStorage.clear();
@@ -159,7 +236,7 @@ describe('unsaved changes', () => {
 });
 
 describe('ROM icon editor', () => {
-  it('paints a cell and writes the @icon line into the code', async () => {
+  it('writes the painted icon into the code and keeps it when saving a copy', async () => {
     cleanup();
     localStorage.clear();
     const { container, getByText } = render(<App />);
@@ -179,5 +256,15 @@ describe('ROM icon editor', () => {
     });
     expect(container.querySelector('.icon-editor')).toBeNull();
     expect(editor.value).toMatch(/@icon:\s*7/);
+
+    const editedSource = editor.value;
+    const editedIcon = topbarIconColors(container);
+    await act(async () => {
+      fireEvent.click(getByText('Save Copy'));
+    });
+    const [saved] = await listSavedPrograms();
+    expect(saved.name).toMatch(/\(Copy\)$/);
+    expect(saved.source).toBe(editedSource);
+    expect(topbarIconColors(container)).toEqual(editedIcon);
   });
 });

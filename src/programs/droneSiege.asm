@@ -1,11 +1,12 @@
 ; @icon: 808-090-0C0
-; @desc: Hold off waves of descending drones. Left/Right move your ship, Space fires.
+; @desc: Take cover behind destructible barriers and hold off waves of drones. Left/Right move, Space fires.
 ; ============================================================================
 ; DRONE SIEGE (an original fixed shooter)
 ; ============================================================================
 ; A 6x4 formation of drones marches side to side, dropping a row at each edge,
 ; and gets faster as it thins out. Shoot them all to bring the next, faster
 ; wave. Bombs cost a life; 3 lives. If the drones reach your row it is over.
+; Three barriers absorb shots and bombs one tile at a time and rebuild each wave.
 ;
 ; Row 0: score pips (left, lime) and lives (right, cyan).
 ; Controls: Left/Right move, Space fires (one shot at a time), Space restarts.
@@ -14,9 +15,13 @@
 .const SHIP = 12                  ; cyan
 .const SHOT = 7                   ; white
 .const BOMB = 10                  ; yellow
+.const BARRIER = 13               ; indigo, above all projectile and ship colors
 .const COLS = 6
 .const ROWS = 4
 .const SHIP_Y = 29                ; ship occupies rows 29 (tip) and 30 (base)
+.const BARRIER_TOP = VRAM + 24 * 32
+.const BARRIER_MID = BARRIER_TOP + 32
+.const BARRIER_BASE = BARRIER_MID + 32
 
 new_game:
   score, score
@@ -64,8 +69,25 @@ al_c:
 al_w:
   =-1, 0
   =-1, ptr
-  =1, cnt, alive_done
+  =1, cnt, build_barriers
   Z, Z, alive_loop
+build_barriers:
+  ; Read each barrier tile's VRAM address and paint it on the cleared screen.
+  barrier_read, barrier_read
+  =-barrier_tiles, barrier_read
+  cnt, cnt
+  =-(barrier_tiles_end - barrier_tiles), cnt
+barrier_loop:
+  T, T
+barrier_read:
+  0, T
+  barrier_write + 1, barrier_write + 1
+  T, barrier_write + 1
+barrier_write:
+  =-BARRIER, 0
+  =-1, barrier_read
+  =1, cnt, alive_done
+  Z, Z, barrier_loop
 alive_done:
   alive_n, alive_n
   =-(COLS * ROWS), alive_n
@@ -247,13 +269,16 @@ shot_check:
   pv, Z
   Z, T
   =0, T, shot_draw                 ; empty: keep flying
-  ; a bomb or anything we don't own: stop. A drone color: hit!
+  ; A drone color scores a hit. Barriers and other objects stop the shot.
   T, T
   Z, Z
   pv, Z
   Z, T
   =BOMB, T, shot_hit_lo            ; pv <= BOMB ?
-  Z, Z, shot_gone                  ; ship/shot colors (> BOMB): just stop
+  =(SHIP - BOMB), T, shot_gone     ; shot/ship colors just stop
+  ret_plot + 2, ret_plot + 2
+  =-shot_gone, ret_plot + 2
+  Z, Z, break_barrier
 shot_hit_lo:
   T, T
   =-BOMB, T
@@ -453,7 +478,9 @@ bomb_check:
   pv, Z
   Z, T
   =SHIP, T, bomb_ship_lo
-  Z, Z, bomb_gone
+  ret_plot + 2, ret_plot + 2
+  =-bomb_gone, ret_plot + 2
+  Z, Z, break_barrier
 bomb_ship_lo:
   T, T
   =-SHIP, T
@@ -1141,6 +1168,9 @@ hud_lives_next:
 ret_hud:
   Z, Z, 0
 
+; A projectile removes the barrier tile at (px, py).
+break_barrier:
+  p_col, p_col
 ; plot_at: mem[VRAM + py * 32 + px] = p_col
 plot_at:
   p_addr, p_addr
@@ -1232,8 +1262,17 @@ ret_wait:
   Z, Z, 0
 
 ; ============================================================================
-; drone colors must stay below BOMB (10): a shot hitting anything brighter just stops
+; Drone colors must stay below BOMB (10), and the barrier color above SHIP.
 row_colors: .word 8, 9, 4, 3      ; crimson, orange, umber, emerald (top to bottom)
+barrier_tiles:
+  .word BARRIER_TOP + 4, BARRIER_TOP + 5, BARRIER_TOP + 6
+  .word BARRIER_TOP + 14, BARRIER_TOP + 15, BARRIER_TOP + 16
+  .word BARRIER_TOP + 24, BARRIER_TOP + 25, BARRIER_TOP + 26
+  .word BARRIER_MID + 3, BARRIER_MID + 4, BARRIER_MID + 5, BARRIER_MID + 6, BARRIER_MID + 7
+  .word BARRIER_MID + 13, BARRIER_MID + 14, BARRIER_MID + 15, BARRIER_MID + 16, BARRIER_MID + 17
+  .word BARRIER_MID + 23, BARRIER_MID + 24, BARRIER_MID + 25, BARRIER_MID + 26, BARRIER_MID + 27
+  .word BARRIER_BASE + 3, BARRIER_BASE + 7, BARRIER_BASE + 13, BARRIER_BASE + 17, BARRIER_BASE + 23, BARRIER_BASE + 27
+barrier_tiles_end:
 
 Z:          .word 0
 T:          .word 0

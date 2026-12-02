@@ -45,7 +45,7 @@ import { CodeEditorPanel } from './components/CodeEditorPanel';
 import { FaultBanner } from './components/FaultBanner';
 import { MemoryInspector } from './components/MemoryInspector';
 import { ProgramLibraryModal } from './components/ProgramLibraryModal';
-import { AiAssistModal } from './components/AiAssistModal';
+import { AiAssistPanel } from './components/AiAssistPanel';
 import { IconEditor } from './components/IconEditor';
 import { RetroDisplay } from './components/RetroDisplay';
 import { RomIconBadge } from './components/RomIconBadge';
@@ -54,7 +54,6 @@ import { romDescription } from './core/romMeta';
 import {
   ensureSourceHasRomIcon,
   formatIconComment,
-  generateRandomRomIcon,
   findRomIconLine,
   resolveRomIcon,
   setSourceRomIcon,
@@ -359,9 +358,7 @@ export const App: React.FC = () => {
     const cleanTitle = programTitle.trim() || 'Untitled SUBLEQ Program';
     const isExistingUserProg = !activeProgram.builtIn;
     const id = isExistingUserProg ? activeProgram.id : `user:${Date.now()}`;
-    const source = isExistingUserProg
-      ? ensureSourceHasRomIcon(editorSource).source
-      : setSourceRomIcon(editorSource, generateRandomRomIcon());
+    const { source } = ensureSourceHasRomIcon(editorSource, activeIcon);
     applySourceRewrite(source);
     const saved = await saveUserProgram({
       id,
@@ -378,11 +375,12 @@ export const App: React.FC = () => {
     const all = await listSavedPrograms();
     setSavedPrograms(all);
     showNotice(`Saved "${saved.name}"`);
+    return saved;
   };
 
   const handleSaveCopyLocal = async () => {
     const cleanTitle = `${programTitle.trim() || 'Program'} (Copy)`;
-    const source = setSourceRomIcon(editorSource, generateRandomRomIcon());
+    const { source } = ensureSourceHasRomIcon(editorSource, activeIcon);
     applySourceRewrite(source);
     const saved = await saveUserProgram({
       id: `user:${Date.now()}`,
@@ -399,6 +397,7 @@ export const App: React.FC = () => {
     const all = await listSavedPrograms();
     setSavedPrograms(all);
     showNotice(`Saved new copy "${saved.name}"`);
+    return saved;
   };
 
   const handleDeleteSaved = async (id: string) => {
@@ -870,7 +869,21 @@ ${formatRawWords(compiled.words)}`,
               showNotice(`Assembled & running (${count.toLocaleString()} words)`);
             }
           }}
-          onAskAi={() => setIsAiOpen(true)}
+          isAiOpen={isAiOpen}
+          onToggleAi={() => setIsAiOpen((open) => !open)}
+          aiChat={
+            <AiAssistPanel
+              isOpen={isAiOpen}
+              apiKey={settings.aiApiKey}
+              model={settings.aiModel}
+              source={editorSource}
+              onUseCode={(code) => {
+                setEditorSource(code);
+                showNotice('Code from Ask AI is in the editor: Assemble to run it');
+              }}
+              onOpenSettings={() => setIsAdvancedOpen(true)}
+            />
+          }
           onAssemblePaused={() => {
             const count = compileAndLoad(editorSource, false);
             if (count !== null) {
@@ -951,8 +964,12 @@ ${formatRawWords(compiled.words)}`,
                   onClick={async () => {
                     const action = pendingLoad;
                     setPendingLoad(null);
-                    await (activeProgram.builtIn ? handleSaveCopyLocal() : handleSaveLocal());
-                    runLoad(action);
+                    const saved = await (activeProgram.builtIn ? handleSaveCopyLocal() : handleSaveLocal());
+                    if (action.kind === 'load' && action.prog.id === saved.id) {
+                      loadProgramNow(saved);
+                    } else {
+                      runLoad(action);
+                    }
                   }}
                 >
                   <Save size={14} /> {activeProgram.builtIn ? 'Save a copy first' : 'Save first'}
@@ -962,22 +979,6 @@ ${formatRawWords(compiled.words)}`,
           </div>
         </div>
       )}
-
-      <AiAssistModal
-        isOpen={isAiOpen}
-        apiKey={settings.aiApiKey}
-        model={settings.aiModel}
-        source={editorSource}
-        onClose={() => setIsAiOpen(false)}
-        onUseCode={(code) => {
-          setEditorSource(code);
-          showNotice('Code from Ask AI is in the editor: Assemble to run it');
-        }}
-        onOpenSettings={() => {
-          setIsAiOpen(false);
-          setIsAdvancedOpen(true);
-        }}
-      />
 
       <AdvancedSettingsModal
         isOpen={isAdvancedOpen}
