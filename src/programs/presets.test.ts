@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { assemble } from '../core/assembler';
 import { SubleqCPU } from '../core/cpu';
-import { BUILTIN_PROGRAMS } from './presets';
+import { BUILTIN_PROGRAMS, memSizeForProgram, smallestMemSizeFor } from './presets';
 
 describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
   it('assembles all 5 built-in .asm programs cleanly across 4K, 64K, and 256K memory sizes', () => {
     for (const memSize of [4096, 65536, 262144]) {
-      for (const prog of BUILTIN_PROGRAMS) {
+      for (const prog of BUILTIN_PROGRAMS.filter((p) => smallestMemSizeFor(p) <= memSize)) {
         const res = assemble(prog.source, memSize);
         expect(res.errors, `${prog.name} @ ${memSize}`).toEqual([]);
         expect(res.ok).toBe(true);
@@ -45,17 +45,17 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     }
     expect(rowCounts).toEqual([32, 64, 96, 128]);
 
-    // ...then the ball blinks above the paddle before launch
-    const ballCell = vram + 27 * 32 + 15;
-    const blinkStates: number[] = [];
+    // ...then the ball rests on the paddle (no blinking) until Action serves it
+    const sym = (name: string) => cpu.mem[asm.symbols.get(name)!];
     for (let f = 0; f < 60; f++) {
-      cpu.runSlice(200_000);
-      const on = cpu.mem[ballCell] === 10 ? 1 : 0;
-      if (blinkStates[blinkStates.length - 1] !== on) blinkStates.push(on);
+      expect(cpu.runSlice(200_000).outcome).toBe('VBLANK');
+      expect(sym('ball_y')).toBe(28);
+      expect(sym('ball_x')).toBe(sym('paddle_x') + 2);
+      expect(cpu.mem[vram + 28 * 32 + sym('ball_x')]).toBe(10);
     }
-    expect(blinkStates.slice(0, 6)).toEqual([1, 0, 1, 0, 1, 0]);
     expect(brickPixels()).toBe(128);
 
+    // The paddle moves with the ball riding on it
     const paddleXAddr = asm.symbols.get('paddle_x')!;
     const startPaddleX = cpu.mem[paddleXAddr];
     cpu.setInputs({ left: true, right: false });
@@ -63,13 +63,22 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
       expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
     }
     expect(cpu.mem[paddleXAddr]).toBe(startPaddleX - 5);
+    expect(sym('ball_x')).toBe(startPaddleX - 5 + 2);
 
     cpu.setInputs({ left: false, right: true });
     for (let f = 0; f < 8; f++) {
       expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
     }
     expect(cpu.mem[paddleXAddr]).toBe(startPaddleX + 3);
+    expect(sym('ball_y')).toBe(28);
     cpu.setInputs({ left: false, right: false });
+
+    // A fresh Action press serves the ball; it then leaves the paddle
+    cpu.setInputs({ action: true });
+    cpu.runSlice(100_000);
+    cpu.setInputs({ action: false });
+    for (let f = 0; f < 6; f++) cpu.runSlice(100_000);
+    expect(sym('ball_y')).toBeLessThan(28);
 
     const ballXAddr = asm.symbols.get('ball_x')!;
     const bricksLeftAddr = asm.symbols.get('bricks_left')!;
@@ -103,39 +112,72 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     const vram = cpu.layout.vramBase;
     const sym = (name: string) => cpu.mem[asm.symbols.get(name)!];
 
-    // Track the ball to break some bricks, then stop moving so all lives are lost
+    const melody: number[] = [];
+    const listen = () => {
+      const note = sym('SND2_NOTE');
+      if (sym('SND2_VOL') > 0 && melody[melody.length - 1] !== note) melody.push(note);
+    };
+
+    // Track the ball to break some bricks (tapping Action serves it), then stop so all lives are lost
     let frame = 0;
     for (; frame < 400; frame++) {
       cpu.setInputs({
         left: sym('ball_x') < sym('paddle_x') + 2,
         right: sym('ball_x') > sym('paddle_x') + 3,
+        action: frame % 2 === 0,
       });
       expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
     }
     expect(32 - sym('bricks_left')).toBeGreaterThan(0);
-    cpu.setInputs({ left: false, right: false });
+    cpu.setInputs({ left: false, right: false, action: false });
     const row = (y: number) => Array.from(cpu.mem.slice(vram + y * 32, vram + y * 32 + 32));
     let sawCrimsonPaddle = false;
     for (; frame < 4000 && sym('lives') > 0; frame++) {
-      cpu.setInputs({ left: sym('paddle_x') > 0, right: false });
+      cpu.setInputs({ left: sym('paddle_x') > 0, right: false, action: frame % 2 === 0 });
       expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
       // Death animation: the paddle flashes crimson
       if (row(29).filter((c) => c === 8).length === 6) sawCrimsonPaddle = true;
     }
     expect(sawCrimsonPaddle).toBe(true);
     expect(sym('lives')).toBe(0);
-    cpu.setInputs({ left: false, right: false });
+    cpu.setInputs({ left: false, right: false, action: false });
 
-    // Game over animation: a plum curtain rises from the bottom, one row per frame
+    // Game over: a plum curtain rises from the bottom, one row per frame, the game-over
+    // jingle plays, and GAME / OVER is written in the middle, blinking, ending white
     let sawPartialCurtain = false;
+    const textColors = new Set<number>();
     for (let f = 0; f < 150; f++) {
       cpu.runSlice(100_000);
+      listen();
       if (row(31).every((c) => c === 2) && !row(2).every((c) => c === 2)) sawPartialCurtain = true;
+      textColors.add(cpu.mem[vram + 10 * 32 + 8]); // top-left pixel of the G
     }
     expect(sawPartialCurtain).toBe(true);
-    for (const y of [2, 10, 20, 31]) expect(row(y).every((c) => c === 2)).toBe(true);
-    // ...and a crimson band blinks across the middle, ending lit
-    for (const y of [15, 16]) expect(row(y).every((c) => c === 8)).toBe(true);
+    expect(melody).toEqual(expect.arrayContaining([55, 54, 53, 52]));
+    expect(melody.indexOf(55)).toBeLessThan(melody.indexOf(52));
+    expect(textColors).toContain(7);
+    expect(textColors).toContain(8);
+    for (const y of [2, 9, 15, 16, 22, 31]) expect(row(y).every((c) => c === 2)).toBe(true);
+    const GAME_OVER = [
+      '111.111.101.111', '100.101.111.100', '101.111.111.110', '101.101.101.100', '111.101.101.111',
+      '...............', '...............',
+      '111.101.111.110', '101.101.100.101', '101.101.110.110', '101.101.100.101', '111.010.111.101',
+    ];
+    GAME_OVER.forEach((bits, i) => {
+      const y = 10 + i;
+      const drawn = row(y).slice(8, 23).map((c) => (c === 7 ? '1' : c === 2 ? '.' : '?')).join('');
+      expect(drawn, `row ${y}`).toBe(bits.replace(/0/g, '.'));
+      expect(row(y).slice(0, 8).every((c) => c === 2) && row(y).slice(23).every((c) => c === 2)).toBe(true);
+    });
+
+    // The YOU / WIN message uses the same 12-row bitmap format
+    const winRows = Array.from({ length: 12 }, (_, i) => cpu.mem[asm.symbols.get('msg_youwin')! + i]);
+    const toBits = (v: number) => v.toString(2).padStart(15, '0').replace(/0/g, '.');
+    expect(winRows.map(toBits)).toEqual([
+      '..101.111.101..', '..101.101.101..', '..010.101.101..', '..010.101.101..', '..010.111.111..',
+      '...............', '...............',
+      '..101.111.110..', '..101.010.101..', '..111.010.101..', '..111.010.101..', '..101.111.101..',
+    ].map((r) => r.replace(/0/g, '.')));
 
     const scorePips = sym('score_x') - 8;
     expect(scorePips).toBeGreaterThan(0);
@@ -150,12 +192,13 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     cpu.setInputs({ action: false });
     for (let f = 0; f < 90; f++) cpu.runSlice(100_000);
     expect(sym('lives')).toBe(3);
+    expect(sym('stuck')).toBe(1); // new game: ball waits on the paddle again
     const newPips = sym('score_x') - 8;
     for (let x = 8 + newPips; x < 8 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(1);
     expect(cpu.mem[vram + 8 + scorePips]).toBe(0);
   });
 
-  it('Breakout plays sound effects: blink beeps, paddle/brick blips, and a low tone on a lost life', () => {
+  it('Breakout plays sound effects: intro theme, paddle/brick blips, a low tone and a ready tune on a lost life', () => {
     const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
     const asm = assemble(breakout.source, 65536);
     const cpu = new SubleqCPU({ memSize: 65536 });
@@ -168,23 +211,53 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
         if (reg(`SND${ch}_VOL`) > 0) heard.add(`${ch}:${reg(`SND${ch}_NOTE`)}`);
       }
     };
-    // Track the ball for a while (blink beeps, paddle and brick blips)...
+    // Intro theme plays while the bricks drop in (melody on SND2, bass on SND0)
+    for (let f = 0; f < 80; f++) {
+      cpu.runSlice(100_000);
+      listen();
+    }
+    expect(heard).toContain('2:52'); // intro melody C5
+    expect(heard).toContain('2:64'); // intro melody C6
+    expect(heard).toContain('0:28'); // intro bass C3
+    heard.clear();
+    // Track the ball for a while (Action taps serve it): paddle and brick blips...
     for (let f = 0; f < 400; f++) {
-      cpu.setInputs({ left: sym('ball_x') < sym('paddle_x') + 2, right: sym('ball_x') > sym('paddle_x') + 3 });
+      cpu.setInputs({
+        left: sym('ball_x') < sym('paddle_x') + 2,
+        right: sym('ball_x') > sym('paddle_x') + 3,
+        action: f % 2 === 0,
+      });
       expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
       listen();
     }
     // ...then let a ball through
     const lives = sym('lives');
     for (let f = 0; f < 2000 && sym('lives') === lives; f++) {
-      cpu.setInputs({ left: sym('paddle_x') > 0, right: false });
+      cpu.setInputs({ left: sym('paddle_x') > 0, right: false, action: false });
       cpu.runSlice(100_000);
       listen();
     }
-    expect(heard).toContain('1:57'); // get-ready beep
+    for (let f = 0; f < 60; f++) {
+      cpu.runSlice(100_000);
+      listen();
+    }
     expect(heard).toContain('0:52'); // paddle
     expect(heard).toContain('0:64'); // brick
     expect(heard).toContain('2:28'); // life lost
+    expect(heard).toContain('2:59'); // ready tune after respawn
+    // and the ball waits on the paddle again until served
+    expect(sym('stuck')).toBe(1);
+  });
+
+  it('loading a ROM only ever raises the memory size to its minimum', () => {
+    const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
+    expect(breakout.minMemSize).toBeGreaterThan(4096);
+    expect(assemble(breakout.source, 4096).ok).toBe(false);
+    expect(assemble(breakout.source, breakout.minMemSize!).ok).toBe(true);
+    expect(memSizeForProgram(breakout, 4096)).toBe(breakout.minMemSize);
+    expect(memSizeForProgram(breakout, 65536)).toBe(65536);
+    const plasma = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:palette')!;
+    expect(memSizeForProgram(plasma, 4096)).toBe(4096);
   });
 
   it('runs Prism Weaver with non-repeating trajectory, directional steering, and Space pause', () => {
@@ -246,7 +319,7 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
       return seed / 0x7fffffff;
     };
     for (const prog of BUILTIN_PROGRAMS.filter((p) => p.id !== 'preset:fault-demo')) {
-      for (const memSize of [4096, 65536]) {
+      for (const memSize of [smallestMemSizeFor(prog), 65536]) {
         const asm = assemble(prog.source, memSize);
         const cpu = new SubleqCPU({ memSize });
         cpu.loadProgram(asm.words, true);

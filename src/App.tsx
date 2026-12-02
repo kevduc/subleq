@@ -16,7 +16,12 @@ import {
 import { AssembleResult, assemble } from './core/assembler';
 import { InputState, SubleqCPU } from './core/cpu';
 import { formatHexAddr } from './core/memoryMap';
-import { BUILTIN_PROGRAMS, DEFAULT_PROGRAM_ID, ProgramEntry } from './programs/presets';
+import {
+  BUILTIN_PROGRAMS,
+  DEFAULT_PROGRAM_ID,
+  ProgramEntry,
+  memSizeForProgram,
+} from './programs/presets';
 import {
   ACCEPTED_IMPORT_EXTENSIONS,
   ExportBundleJson,
@@ -327,7 +332,7 @@ export const App: React.FC = () => {
   );
 
   const handleSelectProgram = (prog: ProgramEntry) => {
-    const nextMem = prog.preferredMemSize ?? settings.memSize;
+    const nextMem = memSizeForProgram(prog, settings.memSize);
     if (nextMem !== settings.memSize) {
       updateSettings({ memSize: nextMem });
     }

@@ -6,7 +6,7 @@
 ; Controls:
 ;   Left  (ArrowLeft / A) -> MMIO IN_LEFT
 ;   Right (ArrowRight / D) -> MMIO IN_RIGHT
-;   Start (Space)               -> MMIO IN_ACTION
+;   Serve / Restart (Space)     -> MMIO IN_ACTION (the ball rests on the paddle until served)
 ;
 ; Every single operation in this game — loops, paddle input, 2D physics,
 ; self-modifying VRAM pointers, brick alignment, lives, and score HUD —
@@ -15,6 +15,11 @@
 ; ============================================================================
 
 init_game:
+  ; music: start song_intro
+  music_ptr, music_ptr
+  =-song_intro, music_ptr
+  music_left, music_left
+  =-1, music_left
   ; --- 1. Clear entire 32x32 VRAM (1024 words) ---
   ptr, ptr
   NEG_VRAM, ptr              ; ptr = VRAM
@@ -178,15 +183,13 @@ best_done:
   ONE, ball_dy               ; -1
   ball_tick, ball_tick
 
-  ; Start animation: show the paddle, then blink the ball 3 times before launch
+  ; Start: show the paddle; the ball rests on it until Action serves it
   ret_paddle + 2, ret_paddle + 2
   NEG_RET_AFTER_START_PADDLE, ret_paddle + 2
   Z, Z, show_paddle
 after_start_paddle:
-  ret_blink + 2, ret_blink + 2
-  NEG_RET_AFTER_START_BLINK, ret_blink + 2
-  Z, Z, blink_ball
-after_start_blink:
+  stuck, stuck
+  =-1, stuck
   Z, Z, frame_loop
 
 ; ----------------------------------------------------------------------------
@@ -247,6 +250,10 @@ ret_brick_row:
 ; MAIN 60Hz GAME LOOP
 ; ============================================================================
 frame_loop:
+  ret_music + 2, ret_music + 2
+  NEG_RET_AFTER_MUSIC_FRAME, ret_music + 2
+  Z, Z, music_tick
+after_music_frame:
   ; --- 1. Erase ball at current (ball_x, ball_y) ---
   plot_x, plot_x
   Z, Z
@@ -348,7 +355,41 @@ pd_mid_done:
 pd5:
   NEG_7, 0
 
-  ; --- 4. Ball Speed Divider (moves every 2 frames so paddle is faster!) ---
+  ; --- 4. Serve: the ball rides on the paddle until a fresh Action press ---
+  T1, T1
+  Z, Z
+  stuck, Z
+  Z, T1
+  =0, T1, not_stuck          ; stuck <= 0 -> ball in play
+  ball_x, ball_x
+  Z, Z
+  paddle_x, Z
+  Z, ball_x
+  =-2, ball_x                ; ball_x = paddle_x + 2
+  ball_y, ball_y
+  =-28, ball_y               ; just above the paddle
+  T1, T1
+  =-1, T1
+  IN_ACTION, T1, serve_pressed ; 1 - IN_ACTION <= 0 -> Action held
+  Z, Z, draw_ball_and_sync
+serve_pressed:
+  T1, T1
+  Z, Z
+  act_prev, Z
+  Z, T1
+  =0, T1, do_serve           ; held now but not last frame -> serve
+  Z, Z, draw_ball_and_sync
+do_serve:
+  stuck, stuck
+  ball_dy, ball_dy
+  =1, ball_dy                ; up
+  ball_dx, ball_dx
+  =-1, ball_dx               ; right
+  ball_tick, ball_tick
+  Z, Z, draw_ball_and_sync
+
+not_stuck:
+  ; --- 5. Ball Speed Divider (moves every 2 frames so paddle is faster!) ---
   NEG_ONE, ball_tick         ; ball_tick += 1
   T1, T1
   NEG_2, T1                  ; T1 = 2
@@ -703,10 +744,13 @@ death_flash_done:
   NEG_RET_AFTER_RESPAWN_PADDLE, ret_paddle + 2
   Z, Z, show_paddle
 after_respawn_paddle:
-  ret_blink + 2, ret_blink + 2
-  NEG_RET_AFTER_RESPAWN_BLINK, ret_blink + 2
-  Z, Z, blink_ball
-after_respawn_blink:
+  ; music: start song_ready
+  music_ptr, music_ptr
+  =-song_ready, music_ptr
+  music_left, music_left
+  =-1, music_left
+  stuck, stuck
+  =-1, stuck
   Z, Z, draw_ball_and_sync
 
 apply_cand_y:
@@ -731,6 +775,10 @@ draw_ball_and_sync:
   NEG_RET_DRAW_BALL, ret_plot + 2
   Z, Z, plot_pixel
 after_draw_ball:
+  act_prev, act_prev
+  Z, Z
+  IN_ACTION, Z
+  Z, act_prev
   ; Single SUBLEQ instruction yields until 60Hz VBlank AND jumps to frame_loop!
   ONE, SYNC_VBLANK, frame_loop
 
@@ -739,28 +787,32 @@ after_draw_ball:
 ; The score on Row 0 is left intact; the banner is painted on Row 31.
 ; ============================================================================
 win_screen:
-  ; sound: victory tone (A5)
-  SND2_NOTE, SND2_NOTE
-  SN_61, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  SN_12, SND2_VOL
-  SND2_LEN, SND2_LEN
-  SN_40, SND2_LEN
+  ; music: start song_win
+  music_ptr, music_ptr
+  =-song_win, music_ptr
+  music_left, music_left
+  =-1, music_left
+  msg_ptr, msg_ptr
+  =-msg_youwin, msg_ptr
   neg_banner, neg_banner
-  ELEVEN, neg_banner         ; Neon Lime victory band
+  =10, neg_banner            ; Solar Yellow text
+  neg_text_alt, neg_text_alt
+  =7, neg_text_alt           ; blinks to white
   neg_curtain, neg_curtain
   THREE, neg_curtain         ; Emerald curtain
   Z, Z, end_round
 game_over_screen:
-  ; sound: game over drone (E2)
-  SND2_NOTE, SND2_NOTE
-  SN_20, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  SN_12, SND2_VOL
-  SND2_LEN, SND2_LEN
-  SN_50, SND2_LEN
+  ; music: start song_gameover
+  music_ptr, music_ptr
+  =-song_gameover, music_ptr
+  music_left, music_left
+  =-1, music_left
+  msg_ptr, msg_ptr
+  =-msg_gameover, msg_ptr
   neg_banner, neg_banner
-  EIGHT, neg_banner          ; Crimson game over band
+  =7, neg_banner             ; Phosphor White text
+  neg_text_alt, neg_text_alt
+  =8, neg_text_alt           ; blinks to crimson
   neg_curtain, neg_curtain
   TWO, neg_curtain           ; Plum curtain
 
@@ -808,61 +860,49 @@ after_curtain_wait:
   Z, Z, curtain_loop
 curtain_done:
 
-  ; Band across Rows 15-16 blinks 3 times, then stays lit
+  ; Two-line message (GAME OVER / YOU WIN) blinks 3 times, then stays lit
   anim_i, anim_i
-  NEG_3, anim_i
-band_loop:
-  fs_ptr, fs_ptr
-  NEG_ROW15, fs_ptr
-  fs_len, fs_len
-  NEG_64, fs_len
-  fs_neg_col, fs_neg_col
+  =-3, anim_i
+msg_loop:
+  msg_negcol, msg_negcol
   Z, Z
   neg_banner, Z
-  Z, fs_neg_col
-  ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_BAND_ON, ret_fill + 2
-  Z, Z, fill_span
-after_band_on:
+  Z, msg_negcol
+  ret_message + 2, ret_message + 2
+  NEG_RET_AFTER_MSG_ON, ret_message + 2
+  Z, Z, draw_message
+after_msg_on:
   wf_cnt, wf_cnt
-  NEG_10, wf_cnt
+  =-12, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_BAND_ON_WAIT, ret_wait + 2
+  NEG_RET_AFTER_MSG_ON_WAIT, ret_wait + 2
   Z, Z, wait_frames
-after_band_on_wait:
-  fs_ptr, fs_ptr
-  NEG_ROW15, fs_ptr
-  fs_len, fs_len
-  NEG_64, fs_len
-  fs_neg_col, fs_neg_col
+after_msg_on_wait:
+  msg_negcol, msg_negcol
   Z, Z
-  neg_curtain, Z
-  Z, fs_neg_col
-  ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_BAND_OFF, ret_fill + 2
-  Z, Z, fill_span
-after_band_off:
+  neg_text_alt, Z
+  Z, msg_negcol
+  ret_message + 2, ret_message + 2
+  NEG_RET_AFTER_MSG_ALT, ret_message + 2
+  Z, Z, draw_message
+after_msg_alt:
   wf_cnt, wf_cnt
-  NEG_10, wf_cnt
+  =-12, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_BAND_OFF_WAIT, ret_wait + 2
+  NEG_RET_AFTER_MSG_ALT_WAIT, ret_wait + 2
   Z, Z, wait_frames
-after_band_off_wait:
-  ONE, anim_i, band_done
-  Z, Z, band_loop
-band_done:
-  fs_ptr, fs_ptr
-  NEG_ROW15, fs_ptr
-  fs_len, fs_len
-  NEG_64, fs_len
-  fs_neg_col, fs_neg_col
+after_msg_alt_wait:
+  =1, anim_i, msg_done
+  Z, Z, msg_loop
+msg_done:
+  msg_negcol, msg_negcol
   Z, Z
   neg_banner, Z
-  Z, fs_neg_col
-  ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_BAND_FINAL, ret_fill + 2
-  Z, Z, fill_span
-after_band_final:
+  Z, msg_negcol
+  ret_message + 2, ret_message + 2
+  NEG_RET_AFTER_MSG_FINAL, ret_message + 2
+  Z, Z, draw_message
+after_msg_final:
   Z, Z, wait_restart_init
 
 wait_restart_init:
@@ -871,6 +911,10 @@ wait_restart_init:
 
 cooldown_loop:
   ONE, count, wait_for_key
+  ret_music + 2, ret_music + 2
+  NEG_RET_AFTER_MUSIC_COOL, ret_music + 2
+  Z, Z, music_tick
+after_music_cool:
   ONE, SYNC_VBLANK, cooldown_loop
 
 wait_for_key:
@@ -883,6 +927,10 @@ wait_for_key:
   T1, T1
   NEG_ONE, T1
   IN_RIGHT, T1, init_game
+  ret_music + 2, ret_music + 2
+  NEG_RET_AFTER_MUSIC_KEY, ret_music + 2
+  Z, Z, music_tick
+after_music_key:
   ONE, SYNC_VBLANK, wait_for_key
 
 ; ============================================================================
@@ -1086,6 +1134,10 @@ ret_peek:
 
 ; wait_frames: yields wf_cnt (>= 1) VBlank frames
 wait_frames:
+  ret_music + 2, ret_music + 2
+  NEG_RET_AFTER_MUSIC_WAIT, ret_music + 2
+  Z, Z, music_tick
+after_music_wait:
   ONE, SYNC_VBLANK, wf_next
 wf_next:
   ONE, wf_cnt, ret_wait
@@ -1181,52 +1233,167 @@ after_fp_off:
 ret_flash_off:
   Z, Z, 0
 
-; blink_ball: ball blinks 3 times at (ball_x, ball_y), ending erased
-blink_ball:
-  bl_i, bl_i
-  NEG_3, bl_i
-blink_loop:
-  ; sound: get-ready beep (C#5) on each blink
-  SND1_NOTE, SND1_NOTE
-  SN_57, SND1_NOTE
-  SND1_VOL, SND1_VOL
-  SN_7, SND1_VOL
-  SND1_LEN, SND1_LEN
-  SN_4, SND1_LEN
-  plot_x, plot_x
+
+; ============================================================================
+; MUSIC PLAYER (called once per frame)
+; A song is a list of (melody note, bass note, frames) records ending with frames = 0.
+; Melody plays on SND2, bass on SND0; notes are piano keys (49 = A4, 0 = rest).
+; ============================================================================
+music_tick:
+  T2, T2
   Z, Z
-  ball_x, Z
-  Z, plot_x
-  plot_y, plot_y
+  music_ptr, Z
+  Z, T2
+  =0, T2, ret_music          ; no song playing
+  =1, music_left, mt_load    ; current note still sounding? -> done for this frame
+  Z, Z, ret_music
+mt_load:
+  rd_op_1, rd_op_1
   Z, Z
-  ball_y, Z
-  Z, plot_y
-  plot_c, plot_c
-  NEG_10, plot_c
-  ret_plot + 2, ret_plot + 2
-  NEG_RET_AFTER_BLINK_ON, ret_plot + 2
-  Z, Z, plot_pixel
-after_blink_on:
-  wf_cnt, wf_cnt
-  NEG_8, wf_cnt
-  ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_BLINK_ON_WAIT, ret_wait + 2
-  Z, Z, wait_frames
-after_blink_on_wait:
-  plot_c, plot_c
-  ret_plot + 2, ret_plot + 2
-  NEG_RET_AFTER_BLINK_OFF, ret_plot + 2
-  Z, Z, plot_pixel
-after_blink_off:
-  wf_cnt, wf_cnt
-  NEG_8, wf_cnt
-  ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_BLINK_OFF_WAIT, ret_wait + 2
-  Z, Z, wait_frames
-after_blink_off_wait:
-  ONE, bl_i, ret_blink
-  Z, Z, blink_loop
-ret_blink:
+  music_ptr, Z
+  Z, rd_op_1
+  =-2, rd_op_1
+  T3, T3
+rd_op_1:
+  0, T3
+  mt_dur, mt_dur
+  T3, mt_dur
+  T2, T2
+  Z, Z
+  mt_dur, Z
+  Z, T2
+  =0, T2, mt_stop            ; frames = 0 -> end of song
+  rd_op_2, rd_op_2
+  Z, Z
+  music_ptr, Z
+  Z, rd_op_2
+  T3, T3
+rd_op_2:
+  0, T3
+  mt_note, mt_note
+  T3, mt_note
+  SND2_NOTE, SND2_NOTE
+  Z, Z
+  mt_note, Z
+  Z, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  =-10, SND2_VOL
+  SND2_LEN, SND2_LEN
+  Z, Z
+  mt_dur, Z
+  Z, SND2_LEN
+  =1, SND2_LEN               ; release one frame early: notes stay distinct
+  rd_op_3, rd_op_3
+  Z, Z
+  music_ptr, Z
+  Z, rd_op_3
+  =-1, rd_op_3
+  T3, T3
+rd_op_3:
+  0, T3
+  mt_note, mt_note
+  T3, mt_note
+  SND0_NOTE, SND0_NOTE
+  Z, Z
+  mt_note, Z
+  Z, SND0_NOTE
+  SND0_VOL, SND0_VOL
+  =-7, SND0_VOL
+  SND0_LEN, SND0_LEN
+  Z, Z
+  mt_dur, Z
+  Z, SND0_LEN
+  =1, SND0_LEN
+  music_left, music_left
+  Z, Z
+  mt_dur, Z
+  Z, music_left
+  =-3, music_ptr             ; next record
+  Z, Z, ret_music
+mt_stop:
+  music_ptr, music_ptr
+ret_music:
+  Z, Z, 0
+
+; ============================================================================
+; draw_message: 12-row x 15-column message bitmap at msg_ptr (one word per row,
+; bit 14 = leftmost pixel), drawn centred on rows 10..21 in color -msg_negcol.
+; Only lit pixels are written.
+; ============================================================================
+draw_message:
+  tx_src, tx_src
+  Z, Z
+  msg_ptr, Z
+  Z, tx_src
+  tx_dst, tx_dst
+  =-(VRAM + 328), tx_dst     ; row 10, column 8
+  tx_negcol, tx_negcol
+  Z, Z
+  msg_negcol, Z
+  Z, tx_negcol
+  tx_rows, tx_rows
+  =-12, tx_rows
+tx_row_loop:
+  rd_op_4, rd_op_4
+  Z, Z
+  tx_src, Z
+  Z, rd_op_4
+  T3, T3
+rd_op_4:
+  0, T3
+  tx_v, tx_v
+  T3, tx_v
+  tx_p, tx_p
+  Z, Z
+  tx_dst, Z
+  Z, tx_p
+  tx_bp, tx_bp
+  =-pow2_tab, tx_bp
+  tx_cols, tx_cols
+  =-15, tx_cols
+tx_col_loop:
+  rd_op_5, rd_op_5
+  Z, Z
+  tx_bp, Z
+  Z, rd_op_5
+  T3, T3
+rd_op_5:
+  0, T3
+  tx_b, tx_b
+  T3, tx_b
+  T2, T2
+  Z, Z
+  tx_b, Z
+  Z, T2
+  tx_v, T2, tx_set            ; bit - value <= 0 -> pixel lit
+  Z, Z, tx_next
+tx_set:
+  tx_b, tx_v                 ; clear that bit from the row value
+  tx_clr, tx_clr
+  tx_clr + 1, tx_clr + 1
+  Z, Z
+  tx_p, Z
+  Z, tx_clr
+  Z, tx_clr + 1
+tx_clr:
+  0, 0
+  tx_wr + 1, tx_wr + 1
+  Z, Z
+  tx_p, Z
+  Z, tx_wr + 1
+tx_wr:
+  tx_negcol, 0
+tx_next:
+  =-1, tx_p
+  =-1, tx_bp
+  =1, tx_cols, tx_row_end
+  Z, Z, tx_col_loop
+tx_row_end:
+  =-1, tx_src
+  =-32, tx_dst
+  =1, tx_rows, ret_message
+  Z, Z, tx_row_loop
+ret_message:
   Z, Z, 0
 
 ; ============================================================================
@@ -1309,33 +1476,31 @@ NEG_RET_PEEK_SIDE:    .word -after_peek_side
 NEG_RET_PEEK_VERT:    .word -after_peek_vert
 NEG_RET_DESTROY_SIDE: .word -after_destroy_side
 NEG_RET_DESTROY_VERT: .word -after_destroy_vert
+NEG_RET_AFTER_MUSIC_FRAME: .word -after_music_frame
+NEG_RET_AFTER_MUSIC_WAIT: .word -after_music_wait
+NEG_RET_AFTER_MUSIC_COOL: .word -after_music_cool
+NEG_RET_AFTER_MUSIC_KEY: .word -after_music_key
+NEG_RET_AFTER_MSG_ON: .word -after_msg_on
+NEG_RET_AFTER_MSG_ON_WAIT: .word -after_msg_on_wait
+NEG_RET_AFTER_MSG_ALT: .word -after_msg_alt
+NEG_RET_AFTER_MSG_ALT_WAIT: .word -after_msg_alt_wait
+NEG_RET_AFTER_MSG_FINAL: .word -after_msg_final
 NEG_RET_AFTER_R3_WAIT: .word -after_r3_wait
 NEG_RET_AFTER_R4_WAIT: .word -after_r4_wait
 NEG_RET_AFTER_R5_WAIT: .word -after_r5_wait
 NEG_RET_AFTER_R6_WAIT: .word -after_r6_wait
 NEG_RET_AFTER_START_PADDLE: .word -after_start_paddle
-NEG_RET_AFTER_START_BLINK: .word -after_start_blink
 NEG_RET_AFTER_FLASH_ON: .word -after_flash_on
 NEG_RET_AFTER_FLASH_ON_WAIT: .word -after_flash_on_wait
 NEG_RET_AFTER_FLASH_OFF: .word -after_flash_off
 NEG_RET_AFTER_FLASH_OFF_WAIT: .word -after_flash_off_wait
 NEG_RET_AFTER_RESPAWN_PADDLE: .word -after_respawn_paddle
-NEG_RET_AFTER_RESPAWN_BLINK: .word -after_respawn_blink
 NEG_RET_AFTER_CURTAIN_ROW: .word -after_curtain_row
 NEG_RET_AFTER_CURTAIN_WAIT: .word -after_curtain_wait
-NEG_RET_AFTER_BAND_ON: .word -after_band_on
-NEG_RET_AFTER_BAND_ON_WAIT: .word -after_band_on_wait
-NEG_RET_AFTER_BAND_OFF: .word -after_band_off
-NEG_RET_AFTER_BAND_OFF_WAIT: .word -after_band_off_wait
-NEG_RET_AFTER_BAND_FINAL: .word -after_band_final
 NEG_RET_AFTER_SP_TIPS: .word -after_sp_tips
 NEG_RET_AFTER_SP_BODY: .word -after_sp_body
 NEG_RET_AFTER_FP_ON: .word -after_fp_on
 NEG_RET_AFTER_FP_OFF: .word -after_fp_off
-NEG_RET_AFTER_BLINK_ON: .word -after_blink_on
-NEG_RET_AFTER_BLINK_ON_WAIT: .word -after_blink_on_wait
-NEG_RET_AFTER_BLINK_OFF: .word -after_blink_off
-NEG_RET_AFTER_BLINK_OFF_WAIT: .word -after_blink_off_wait
 
 ; Mutable game state
 ptr:        .word 0
@@ -1375,3 +1540,65 @@ wf_cnt:     .word 0
 fs_ptr:     .word 0
 fs_len:     .word 0
 fs_neg_col: .word 0
+
+; --- Music: (melody, bass, frames) records, frames = 0 ends the song ---
+song_intro:
+  .word 52, 28, 6
+  .word 56, 0, 6
+  .word 59, 35, 6
+  .word 64, 0, 10
+  .word 61, 33, 6
+  .word 64, 0, 6
+  .word 59, 35, 8
+  .word 0, 0, 4
+  .word 64, 40, 16
+  .word 0, 0, 0
+song_ready:
+  .word 59, 0, 6
+  .word 64, 0, 6
+  .word 59, 0, 6
+  .word 64, 35, 12
+  .word 0, 0, 0
+song_gameover:
+  .word 55, 30, 14
+  .word 54, 29, 14
+  .word 53, 28, 14
+  .word 52, 27, 40
+  .word 0, 0, 0
+song_win:
+  .word 52, 28, 6
+  .word 52, 0, 6
+  .word 52, 0, 6
+  .word 56, 32, 8
+  .word 52, 0, 6
+  .word 56, 0, 6
+  .word 59, 35, 20
+  .word 0, 0, 4
+  .word 64, 40, 30
+  .word 0, 0, 0
+
+; --- 3x5 font text: one word per row, 15 columns, bit 14 = leftmost ---
+msg_gameover:  .word 30551, 17780, 22390, 21844, 30039, 0, 0, 30070, 21829, 21862, 21829, 29301  ; GAME / OVER
+msg_youwin:  .word 5588, 5460, 2388, 2388, 2524, 0, 0, 5592, 5268, 7316, 7316, 5588  ; YOU / WIN
+pow2_tab: .word 16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1
+
+T2:         .word 0
+T3:         .word 0
+stuck:      .word 0
+act_prev:   .word 0
+music_ptr:  .word 0
+music_left: .word 0
+mt_dur:     .word 0
+mt_note:    .word 0
+msg_ptr:    .word 0
+msg_negcol: .word 0
+neg_text_alt: .word 0
+tx_src:     .word 0
+tx_dst:     .word 0
+tx_negcol:  .word 0
+tx_rows:    .word 0
+tx_cols:    .word 0
+tx_v:       .word 0
+tx_b:       .word 0
+tx_p:       .word 0
+tx_bp:      .word 0

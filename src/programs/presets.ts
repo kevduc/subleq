@@ -17,6 +17,19 @@ export interface ProgramEntry {
   updatedAt: number;
   /** Section the built-in ROM is listed under in the Load dialog */
   category?: RomCategory;
+  /** Smallest memory size (words) the ROM fits in; loading it raises a smaller setting to this */
+  minMemSize?: number;
+}
+
+/** Memory size to use when loading `prog` given the current setting: never lowers it. */
+export function memSizeForProgram(prog: ProgramEntry, currentMemSize: number): number {
+  const wanted = prog.preferredMemSize ?? currentMemSize;
+  return prog.minMemSize !== undefined ? Math.max(wanted, prog.minMemSize) : wanted;
+}
+
+/** Smallest memory size a built-in ROM is tested at: 4K, or its own minimum if larger */
+export function smallestMemSizeFor(prog: ProgramEntry): number {
+  return Math.max(4096, prog.minMemSize ?? 0);
 }
 
 export type RomCategory = 'Games' | 'Demos' | 'Diagnostics';
@@ -29,8 +42,9 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:breakout',
     name: 'Breakout',
     category: 'Games',
+    minMemSize: 8192, // music, text and effects need ~3.4K words of program RAM
     description:
-      'Playable 32×32 Breakout clone in 100% SUBLEQ. Left/Right (A/D) moves paddle; Space restarts after Win/Game Over. Best score stays on the HUD in navy until a full reset; animated, with sound effects.',
+      'Playable 32×32 Breakout clone in 100% SUBLEQ, with music and sound effects. Left/Right (A/D) moves the paddle, Space serves the ball from the paddle and restarts after GAME OVER / YOU WIN. Best score stays on the HUD in navy until a full reset.',
     source: breakoutAsm,
     builtIn: true,
     autoRun: true,
