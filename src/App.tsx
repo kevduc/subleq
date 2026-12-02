@@ -617,7 +617,7 @@ ${formatRawWords(compiled.words)}`,
             <RomIconBadge
               icon={activeIcon}
               size={30}
-              onClick={() => setIsIconEditorOpen((v) => !v)}
+              onClick={() => setIsIconEditorOpen(true)}
               title="Edit the ROM icon (saved as an @icon line in the code)"
             />
             {isIconEditorOpen && (

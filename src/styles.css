@@ -1931,7 +1931,8 @@ a:hover {
   top: calc(100% + 8px);
   left: 0;
   z-index: 50;
-  width: 236px;
+  width: 252px;
+  box-sizing: border-box;
   background: var(--bg-2);
   border: 1px solid var(--border-bright);
   border-radius: 8px;
@@ -1992,4 +1993,8 @@ a:hover {
 
 .icon-editor-spacer {
   flex: 1;
+}
+
+.btn-sm.icon-only {
+  padding: 5px 7px;
 }

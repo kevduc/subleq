@@ -15,20 +15,13 @@ export const IconEditor: React.FC<IconEditorProps> = ({ icon, onApply, onClose }
   const [brush, setBrush] = useState<string>(() => cells.find((c) => c !== '0') ?? 'A');
   const ref = useRef<HTMLDivElement | null>(null);
 
-  // close on outside click or Escape
+  // The editor stays open (keeping the draft) until Apply or Cancel; Escape cancels
   useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
   const paint = (i: number) => setCells((prev) => prev.map((c, j) => (j === i ? brush : c)));
@@ -74,11 +67,12 @@ export const IconEditor: React.FC<IconEditorProps> = ({ icon, onApply, onClose }
       <div className="icon-editor-actions">
         <button
           type="button"
-          className="btn-secondary btn-sm"
+          className="btn-secondary btn-sm icon-only"
           onClick={() => setCells(generateRandomRomIcon().split(''))}
           title="Random icon"
+          aria-label="Random icon"
         >
-          <Dices size={13} /> Random
+          <Dices size={14} />
         </button>
         <span className="icon-editor-spacer" />
         <button type="button" className="btn-secondary btn-sm" onClick={onClose}>
