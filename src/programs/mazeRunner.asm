@@ -140,7 +140,7 @@ rd_t:
   move_wait, move_wait
   started, started                 ; the clock waits for the first move
   ret_hud + 2, ret_hud + 2
-  =-sync, ret_hud + 2              ; finish the frame (Space may still be held)
+  =-intro_blink, ret_hud + 2       ; then show where the runner starts
   Z, Z, draw_hud
 
 ; ---------------------------------------------------------------------------
@@ -300,6 +300,43 @@ footstep:
   T, T
   =-10, T
   v, T, escaped                    ; 10 - v <= 0 -> exit tile
+
+  Z, Z, sync                       ; a normal step ends the frame (skip the intro below)
+
+; ---------------------------------------------------------------------------
+; Intro: the runner blinks 3 times at the start, with a beep each time
+; ---------------------------------------------------------------------------
+intro_blink:
+  bi, bi
+  =-3, bi
+blink_loop:
+  START, START
+  =-PLAYER, START
+  SND1_NOTE, SND1_NOTE
+  =-57, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-7, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-5, SND1_LEN
+  wf_cnt, wf_cnt
+  =-9, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  =-blink_off, ret_wait + 2
+  Z, Z, wait_frames
+blink_off:
+  START, START                     ; floor
+  wf_cnt, wf_cnt
+  =-9, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  =-blink_next, ret_wait + 2
+  Z, Z, wait_frames
+blink_next:
+  =1, bi, blink_done
+  Z, Z, blink_loop
+blink_done:
+  START, START
+  =-PLAYER, START
+  move_wait, move_wait             ; keys held during the intro act right away
 
 sync:
   ; redraw the death marks every frame (walking over them must not erase them),
@@ -599,6 +636,7 @@ slot:      .word 0
 pp:        .word 0
 pi:        .word 0
 pip_col:   .word 0
+bi:        .word 0
 deaths:    .fill 16, 0
 wf_cnt:    .word 0
 src:       .word 0

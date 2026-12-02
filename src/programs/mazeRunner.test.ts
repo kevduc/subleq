@@ -9,7 +9,7 @@ function boot() {
   expect(asm.errors).toEqual([]);
   const cpu = new SubleqCPU({ memSize: 4096 });
   cpu.loadProgram(asm.words, true);
-  cpu.runSlice(200_000);
+  for (let f = 0; f < 60; f++) cpu.runSlice(200_000); // past the start blink
   const v = cpu.layout.vramBase;
   const sym = (name: string) => cpu.mem[asm.symbols.get(name)!];
   return { cpu, v, sym };
@@ -67,7 +67,7 @@ describe('Maze Runner ROM', () => {
       cpu.setInputs({ [key]: false });
       cpu.runSlice(100_000);
     }
-    for (let f = 0; f < 60; f++) cpu.runSlice(200_000);
+    for (let f = 0; f < 120; f++) cpu.runSlice(200_000);
     expect(sym('level')).toBe(1);
     expect(cpu.mem[v + 2 * 32 + 1]).toBe(10); // level 2 loaded, runner back at the start
   });
@@ -96,6 +96,26 @@ describe('Maze Runner ROM', () => {
     expect(ticks).toBe(3);
   });
 
+  it('each level starts with the runner blinking 3 times, with a beep', () => {
+    const prog = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:maze-runner')!;
+    const asm = assemble(prog.source, 4096);
+    const cpu = new SubleqCPU({ memSize: 4096 });
+    cpu.loadProgram(asm.words, true);
+    const start = cpu.layout.vramBase + 2 * 32 + 1;
+    const states: number[] = [];
+    let beeps = 0;
+    for (let f = 0; f < 70; f++) {
+      cpu.runSlice(200_000);
+      const on = cpu.mem[start] === 10 ? 1 : 0;
+      if (states[states.length - 1] !== on) {
+        states.push(on);
+        if (on && cpu.mem[asm.symbols.get('SND1_VOL')!] > 0) beeps++;
+      }
+    }
+    expect(states).toEqual([1, 0, 1, 0, 1, 0, 1]); // 3 blinks, then stays
+    expect(beeps).toBe(3);
+  });
+
   it('marks where earlier attempts ran out of time, and keeps the marks visible', () => {
     const { cpu, v, sym } = boot();
     const path = solve(cpu, v);
@@ -107,7 +127,7 @@ describe('Maze Runner ROM', () => {
       cpu.setInputs({ [key]: false });
     }
     const deathAt = sym('p');
-    for (let f = 0; f < 13 * 60; f++) cpu.runSlice(200_000);
+    for (let f = 0; f < 15 * 60; f++) cpu.runSlice(200_000);
     expect(sym('death_n')).toBe(1);
     expect(cpu.mem[deathAt]).toBe(8); // crimson mark on the new attempt
     // walking over the mark and away does not erase it
@@ -127,7 +147,7 @@ describe('Maze Runner ROM', () => {
     cpu.setInputs({ [firstMove]: true });
     cpu.runSlice(200_000);
     cpu.setInputs({ [firstMove]: false });
-    for (let f = 0; f < 13 * 60; f++) cpu.runSlice(200_000);
+    for (let f = 0; f < 15 * 60; f++) cpu.runSlice(200_000);
     expect(cpu.fault).toBeNull();
     expect(sym('level')).toBe(0);
     expect(sym('time_left')).toBe(12); // reloaded, clock waiting again
