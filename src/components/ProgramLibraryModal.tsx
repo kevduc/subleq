@@ -61,7 +61,9 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
       return;
     }
     setQuery('');
-    const focusRequest = requestAnimationFrame(() => searchRef.current?.focus());
+    const focusRequest = window.matchMedia?.('(pointer: coarse)').matches
+      ? undefined
+      : requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
 
     if (!seenStartHint.current && builtInPrograms.some((prog) => prog.id === 'preset:bee-garden')) {
       seenStartHint.current = true;
@@ -75,7 +77,9 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
         setShowStartHint(true);
       }
     }
-    return () => cancelAnimationFrame(focusRequest);
+    return () => {
+      if (focusRequest !== undefined) cancelAnimationFrame(focusRequest);
+    };
   }, [isOpen, builtInPrograms]);
 
   const q = query.trim();
@@ -152,7 +156,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal-card modal-wide"
+        className="modal-card modal-wide library-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="lib-modal-title"
