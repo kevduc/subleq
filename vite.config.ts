@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // ROM tests emulate thousands of frames; slow CI runners need more than the 5s default
+    testTimeout: 30_000,
   },
 });

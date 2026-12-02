@@ -580,34 +580,66 @@ export function assemble(source: string, memSize: number = DEFAULT_MEM_SIZE): As
     }
   }
 
-  if (unresolved.length > layout.programCapacity) {
+  // Literal pool: an operand `=expr` is the address of a cell holding expr. Each distinct value
+  // is stored once, right after the program, so `=-5, count` needs no hand-written NEG_5 constant.
+  const codeLength = unresolved.length;
+  const poolValues: number[] = [];
+  const poolIndexByValue = new Map<number, number>();
+  const poolLines: number[] = [];
+  const poolNames: string[] = [];
+  const literalOf = (item: UnresolvedWord): number => {
+    const value = evaluateExpr(item.expr.slice(1).trim(), symbols, item.hereAddr);
+    let idx = poolIndexByValue.get(value);
+    if (idx === undefined) {
+      idx = poolValues.length;
+      poolIndexByValue.set(value, idx);
+      poolValues.push(value);
+      poolLines.push(item.line);
+      poolNames.push(`=${value}`);
+    }
+    return codeLength + idx;
+  };
+
+  const resolved = new Int32Array(codeLength);
+  for (let addr = 0; addr < codeLength; addr++) {
+    const item = unresolved[addr];
+    if ('value' in item) {
+      resolved[addr] = item.value | 0;
+      continue;
+    }
+    try {
+      const expr = item.expr.trim();
+      resolved[addr] = expr.startsWith('=')
+        ? literalOf(item)
+        : evaluateExpr(item.expr, symbols, item.hereAddr);
+    } catch (err) {
+      errors.push({
+        line: item.line,
+        column: item.column,
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const totalLength = codeLength + poolValues.length;
+  if (totalLength > layout.programCapacity) {
     errors.push({
       line: lines.length,
       column: 1,
-      message: `Assembled program (${unresolved.length.toLocaleString()} words) exceeds Program RAM capacity (${layout.programCapacity.toLocaleString()} words for memory size ${memSize.toLocaleString()}). Increase memory in Advanced Settings.`,
+      message: `Assembled program (${totalLength.toLocaleString()} words) exceeds Program RAM capacity (${layout.programCapacity.toLocaleString()} words for memory size ${memSize.toLocaleString()}). Increase memory in Advanced Settings.`,
     });
   }
 
-  const words = new Int32Array(unresolved.length);
-  const addressToLine = new Int32Array(unresolved.length);
-
-  for (let addr = 0; addr < unresolved.length; addr++) {
-    const item = unresolved[addr];
-    addressToLine[addr] = item.line;
-    if ('value' in item) {
-      words[addr] = item.value | 0;
-    } else {
-      try {
-        words[addr] = evaluateExpr(item.expr, symbols, item.hereAddr);
-      } catch (err) {
-        errors.push({
-          line: item.line,
-          column: item.column,
-          message: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-  }
+  const words = new Int32Array(totalLength);
+  const addressToLine = new Int32Array(totalLength);
+  words.set(resolved, 0);
+  for (let addr = 0; addr < codeLength; addr++) addressToLine[addr] = unresolved[addr].line;
+  poolValues.forEach((value, i) => {
+    const addr = codeLength + i;
+    words[addr] = value | 0;
+    addressToLine[addr] = poolLines[i];
+    addressToLabels.set(addr, [poolNames[i]]);
+  });
 
   return {
     ok: errors.length === 0,

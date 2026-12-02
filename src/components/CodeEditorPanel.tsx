@@ -198,6 +198,12 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
                   an instruction, so write 2-word data as <code>.word 5, 7</code>.
                 </div>
                 <div>
+                  <strong>Literals:</strong> operands are addresses, so a value needs a memory cell.{' '}
+                  <code>=expr</code> creates one for you (stored once after the program):{' '}
+                  <code>=-5, count</code> adds 5 to <code>count</code>, <code>=1, count</code>{' '}
+                  subtracts 1.
+                </div>
+                <div>
                   <strong>Built-in Symbols:</strong> <code>VRAM</code> (32×32 colors 0..15),{' '}
                   <code>IN_LEFT</code>, <code>IN_RIGHT</code>, <code>IN_UP</code>,{' '}
                   <code>IN_DOWN</code>, <code>IN_ACTION</code> (1 while held),{' '}

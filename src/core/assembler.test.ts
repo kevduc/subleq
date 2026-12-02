@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assemble } from './assembler';
+import { SubleqCPU } from './cpu';
 
 describe('SUBLEQ Assembler', () => {
   it('assembles pure raw whitespace-separated integers identically to raw RAM words', () => {
@@ -80,5 +81,46 @@ describe('SUBLEQ Assembler', () => {
     expect(small.ok && large.ok).toBe(true);
     expect(small.words[1]).toBe(4096 - 1040 + 4);
     expect(large.words[1]).toBe(262144 - 1040 + 4);
+  });
+});
+
+describe('literal pool (=expr operands)', () => {
+  it('stores each distinct literal once after the code and points operands at it', () => {
+    const src = [
+      'start: =-5, count', // count += 5
+      '  subleq =1, count', // count -= 1 (the subleq keyword stays optional)
+      '  =-5, count, HALT',
+      'count: .word 0',
+    ].join('\n');
+    const res = assemble(src, 4096);
+    expect(res.errors).toEqual([]);
+    // code: 3 instructions (9 words) + count (1) = 10 words; pool: -5 at 10, 1 at 11
+    expect(Array.from(res.words)).toEqual([10, 9, 3, 11, 9, 6, 10, 9, -1, 0, -5, 1]);
+    expect(res.addressToLabels.get(10)).toEqual(['=-5']);
+  });
+
+  it('evaluates literal expressions with symbols and runs correctly', () => {
+    const src = [
+      '  =-(VRAM + 2), ptr', // ptr = VRAM + 2
+      '  ptr, Z',
+      '  Z, op + 1', // patch target
+      'op: =-7, 0', // mem[ptr] += 7
+      '  Z, Z, HALT',
+      'ptr: .word 0',
+      'Z: .word 0',
+    ].join('\n');
+    const res = assemble(src, 4096);
+    expect(res.errors).toEqual([]);
+    const cpu = new SubleqCPU({ memSize: 4096 });
+    cpu.loadProgram(res.words, true);
+    cpu.runSlice(100);
+    expect(cpu.status).toBe('HALTED');
+    expect(cpu.mem[cpu.layout.vramBase + 2]).toBe(7);
+  });
+
+  it('reports bad literal expressions on the right line', () => {
+    const res = assemble('Z, Z\n=nope, Z\nZ: .word 0', 4096);
+    expect(res.ok).toBe(false);
+    expect(res.errors.map((e) => e.line)).toEqual([2]);
   });
 });
