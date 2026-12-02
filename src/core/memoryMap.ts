@@ -29,6 +29,10 @@ export interface MemoryMapLayout {
   inActionAddr: number;
   inRandomAddr: number;
   syncVblankAddr: number;
+  inUpAddr: number;
+  inDownAddr: number;
+  /** Sound chip: 3 square-wave channels x [NOTE, VOL, LEN] registers. */
+  soundBase: number;
   vramBase: number;
   vramEnd: number;
 }
@@ -71,13 +75,34 @@ export function computeMemoryMap(memSize: number = DEFAULT_MEM_SIZE): MemoryMapL
     inActionAddr: mmioBase + 2,
     inRandomAddr: mmioBase + 3,
     syncVblankAddr: mmioBase + 4,
+    inUpAddr: mmioBase + 5,
+    inDownAddr: mmioBase + 6,
+    soundBase: mmioBase + 7,
     vramBase,
     vramEnd: memSize - 1,
   };
 }
 
+/** Sound chip register layout: channel c (0..2) uses soundBase + 3*c + {0: NOTE, 1: VOL, 2: LEN}. */
+export const SOUND_CHANNELS = 3;
+export const SOUND_REGS_PER_CHANNEL = 3;
+
+export function soundRegAddr(
+  layout: MemoryMapLayout,
+  channel: number,
+  reg: 'NOTE' | 'VOL' | 'LEN'
+): number {
+  const offset = reg === 'NOTE' ? 0 : reg === 'VOL' ? 1 : 2;
+  return layout.soundBase + channel * SOUND_REGS_PER_CHANNEL + offset;
+}
+
+/** Hardware input registers (IN_LEFT, IN_RIGHT, IN_ACTION, IN_RANDOM, IN_UP, IN_DOWN) are read-only. */
 export function isReadOnlyMmio(addr: number, layout: MemoryMapLayout): boolean {
-  return addr >= layout.inLeftAddr && addr <= layout.inRandomAddr;
+  return (
+    (addr >= layout.inLeftAddr && addr <= layout.inRandomAddr) ||
+    addr === layout.inUpAddr ||
+    addr === layout.inDownAddr
+  );
 }
 
 export function formatHexAddr(addr: number, memSize: number): string {

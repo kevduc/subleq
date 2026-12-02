@@ -6,7 +6,7 @@
 ; Controls:
 ;   Left  (ArrowLeft / A) -> MMIO IN_LEFT
 ;   Right (ArrowRight / D) -> MMIO IN_RIGHT
-;   Start (Space / ArrowUp / W) -> MMIO IN_ACTION
+;   Start (Space)               -> MMIO IN_ACTION
 ;
 ; Every single operation in this game — loops, paddle input, 2D physics,
 ; self-modifying VRAM pointers, brick alignment, lives, and score HUD —
@@ -707,7 +707,7 @@ after_draw_ball:
   ONE, SYNC_VBLANK, frame_loop
 
 ; ============================================================================
-; WIN / GAME OVER STATES (Press Space/Up/Action or Left/Right after pause)
+; WIN / GAME OVER STATES (Press Space/Action or Left/Right after pause)
 ; The score on Row 0 is left intact; the banner is painted on Row 31.
 ; ============================================================================
 win_screen:

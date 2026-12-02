@@ -43,6 +43,7 @@ import { MemoryInspector } from './components/MemoryInspector';
 import { ProgramLibraryModal } from './components/ProgramLibraryModal';
 import { RetroDisplay } from './components/RetroDisplay';
 import { RomIconBadge } from './components/RomIconBadge';
+import { SoundOutput, readSoundChannels } from './core/soundOutput';
 import {
   ensureSourceHasRomIcon,
   formatIconComment,
@@ -141,12 +142,26 @@ export const App: React.FC = () => {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   const [focusLineReq, setFocusLineReq] = useState<{ line: number; nonce: number } | null>(null);
   const [jumpMemReq, setJumpMemReq] = useState<{ addr: number; nonce: number } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const soundRef = useRef<SoundOutput>(new SoundOutput());
+  const resetRef = useRef<() => void>(() => {});
+
+  // Browsers only start audio after a user gesture
+  useEffect(() => {
+    const unlock = () => soundRef.current.unlock();
+    window.addEventListener('pointerdown', unlock);
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
+  useEffect(() => {
+    soundRef.current.setMuted(settings.soundMuted);
+  }, [settings.soundMuted]);
 
   const showNotice = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
     setToast({ text, kind });
@@ -180,25 +195,25 @@ export const App: React.FC = () => {
 
   // Keyboard Arcade Controls (disabled while typing in editor/inputs)
   useEffect(() => {
-    const mapKey = (code: string, key: string): keyof InputState | null => {
-      if (code === 'ArrowLeft' || code === 'KeyA' || key === 'a' || key === 'A') return 'left';
-      if (code === 'ArrowRight' || code === 'KeyD' || key === 'd' || key === 'D') return 'right';
-      if (
-        code === 'Space' ||
-        code === 'ArrowUp' ||
-        code === 'KeyW' ||
-        key === ' ' ||
-        key === 'w' ||
-        key === 'W'
-      ) {
-        return 'action';
-      }
+    // D-pad: arrows / WASD. Action: Space / Enter.
+    const mapKey = (code: string): keyof InputState | null => {
+      if (code === 'ArrowLeft' || code === 'KeyA') return 'left';
+      if (code === 'ArrowRight' || code === 'KeyD') return 'right';
+      if (code === 'ArrowUp' || code === 'KeyW') return 'up';
+      if (code === 'ArrowDown' || code === 'KeyS') return 'down';
+      if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') return 'action';
       return null;
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      soundRef.current.unlock();
       if (isTextInputFocused()) return;
-      const mapped = mapKey(e.code, e.key);
+      if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+        e.preventDefault();
+        resetRef.current();
+        return;
+      }
+      const mapped = mapKey(e.code);
       if (mapped) {
         e.preventDefault();
         cpuRef.current.setInputs({ [mapped]: true });
@@ -207,7 +222,7 @@ export const App: React.FC = () => {
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const mapped = mapKey(e.code, e.key);
+      const mapped = mapKey(e.code);
       if (mapped) {
         cpuRef.current.setInputs({ [mapped]: false });
         setRenderTick((t) => t + 1);
@@ -215,7 +230,7 @@ export const App: React.FC = () => {
     };
 
     const onBlur = () => {
-      cpuRef.current.setInputs({ left: false, right: false, action: false });
+      cpuRef.current.setInputs({ left: false, right: false, up: false, down: false, action: false });
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -264,6 +279,13 @@ export const App: React.FC = () => {
           }
           setRenderTick((t) => t + 1);
         }
+      }
+
+      // Sound chip: play the register state while running, silence otherwise
+      if (cpu.status === 'RUNNING') {
+        soundRef.current.update(readSoundChannels(cpu.mem, cpu.layout));
+      } else {
+        soundRef.current.silence();
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -511,6 +533,7 @@ ${formatRawWords(compiled.words)}`,
     }
     setRenderTick((t) => t + 1);
   };
+  resetRef.current = handleReset;
 
   const activeExecLine =
     cpu.pc >= 0 && cpu.pc < asmResult.addressToLine.length
@@ -579,7 +602,49 @@ ${formatRawWords(compiled.words)}`,
             <FolderOpen size={14} /> Load ({BUILTIN_PROGRAMS.length + savedPrograms.length})
           </button>
 
-          {!activeProgram.builtIn && (
+          {activeProgram.builtIn ? (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={handleSaveCopyLocal}
+              title="Built-in ROMs are read-only: save your version as a new local program"
+            >
+              <Save size={14} /> Save Copy
+            </button>
+          ) : isActiveSaved ? (
+            <div className="split-btn dropdown-wrap">
+              <button
+                type="button"
+                className="btn-secondary btn-sm split-main"
+                onClick={handleSaveLocal}
+                title="Save locally in browser IndexedDB"
+              >
+                <Save size={14} /> Save
+              </button>
+              <button
+                type="button"
+                className="btn-secondary btn-sm split-toggle"
+                onClick={() => setSaveMenuOpen((v) => !v)}
+                aria-label="More save options"
+                aria-expanded={saveMenuOpen}
+              >
+                ▾
+              </button>
+              {saveMenuOpen && (
+                <div className="dropdown-menu" onMouseLeave={() => setSaveMenuOpen(false)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSaveMenuOpen(false);
+                      void handleSaveCopyLocal();
+                    }}
+                  >
+                    <Copy size={13} /> Save Copy
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
             <button
               type="button"
               className="btn-secondary btn-sm"
@@ -587,21 +652,6 @@ ${formatRawWords(compiled.words)}`,
               title="Save locally in browser IndexedDB"
             >
               <Save size={14} /> Save
-            </button>
-          )}
-
-          {(activeProgram.builtIn || isActiveSaved) && (
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              onClick={handleSaveCopyLocal}
-              title={
-                activeProgram.builtIn
-                  ? 'Built-in ROMs are read-only: save your version as a new local program'
-                  : 'Save as a new local copy'
-              }
-            >
-              {activeProgram.builtIn ? <Save size={14} /> : <Copy size={14} />} Save Copy
             </button>
           )}
 
@@ -700,9 +750,9 @@ ${formatRawWords(compiled.words)}`,
             type="button"
             className="btn-transport"
             onClick={handleReset}
-            title="Reset CPU registers, clear VRAM & reload initial RAM image"
+            title="Reset CPU registers, clear VRAM & reload initial RAM image (R)"
           >
-            <RotateCcw size={15} /> Reset
+            <RotateCcw size={15} /> Reset <kbd className="kbd-hint">R</kbd>
           </button>
         </div>
 
@@ -764,6 +814,11 @@ ${formatRawWords(compiled.words)}`,
           renderTick={renderTick}
           showPixelGrid={settings.showPixelGrid}
           onToggleGrid={() => updateSettings({ showPixelGrid: !settings.showPixelGrid })}
+          soundMuted={settings.soundMuted}
+          onToggleSound={() => {
+            soundRef.current.unlock();
+            updateSettings({ soundMuted: !settings.soundMuted });
+          }}
           onInputChange={(patch) => {
             cpu.setInputs(patch);
             setRenderTick((t) => t + 1);

@@ -177,9 +177,19 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
                 </div>
                 <div>
                   <strong>Built-in Symbols:</strong> <code>VRAM</code> (32×32 colors 0..15),{' '}
-                  <code>IN_LEFT</code>, <code>IN_RIGHT</code>, <code>IN_ACTION</code>,{' '}
-                  <code>IN_RANDOM</code>, <code>SYNC_VBLANK</code>, <code>MEM_SIZE</code>,{' '}
-                  <code>HALT</code>.
+                  <code>IN_LEFT</code>, <code>IN_RIGHT</code>, <code>IN_UP</code>,{' '}
+                  <code>IN_DOWN</code>, <code>IN_ACTION</code> (1 while held),{' '}
+                  <code>IN_RANDOM</code>, <code>SYNC_VBLANK</code> (write to wait for the next
+                  frame), <code>MEM_SIZE</code>, <code>HALT</code>.
+                </div>
+                <div>
+                  <strong>Sound Chip:</strong> 3 square-wave channels, <code>SND0</code>..
+                  <code>SND2</code>. <code>SNDn_NOTE</code> = piano key 1..88 (49 = A4 440 Hz,
+                  0 = silent), <code>SNDn_VOL</code> = 0..15, <code>SNDn_LEN</code> = frames until
+                  the chip silences the channel by itself (0 = hold). E.g. a short beep:{' '}
+                  <code>SND0_NOTE, SND0_NOTE</code> · <code>NEG_52, SND0_NOTE</code> ·{' '}
+                  <code>SND0_VOL, SND0_VOL</code> · <code>NEG_12, SND0_VOL</code> ·{' '}
+                  <code>SND0_LEN, SND0_LEN</code> · <code>NEG_6, SND0_LEN</code>.
                 </div>
                 <div>
                   <strong>ROM Icon:</strong> <code>; @icon: 89B-0A0-CCC</code> near the top sets

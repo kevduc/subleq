@@ -4,6 +4,8 @@ import {
   computeMemoryMap,
   formatHexAddr,
   isReadOnlyMmio,
+  SOUND_CHANNELS,
+  soundRegAddr,
 } from './memoryMap';
 
 export type CpuStatus = 'PAUSED' | 'RUNNING' | 'HALTED' | 'FAULT';
@@ -29,6 +31,8 @@ export interface CpuFault {
 export interface InputState {
   left: boolean;
   right: boolean;
+  up: boolean;
+  down: boolean;
   action: boolean;
 }
 
@@ -62,7 +66,7 @@ export class SubleqCPU {
   private initialImage: Int32Array;
   private cyclesSinceVblank = 0;
   private rngState: number;
-  private inputs: InputState = { left: false, right: false, action: false };
+  private inputs: InputState = { left: false, right: false, up: false, down: false, action: false };
   /** Tracks the cycle number of the most recent write per address for UI highlighting. */
   public writeCycleStamp: Uint32Array;
 
@@ -96,12 +100,31 @@ export class SubleqCPU {
     this.mem[this.layout.inLeftAddr] = this.inputs.left ? 1 : 0;
     this.mem[this.layout.inRightAddr] = this.inputs.right ? 1 : 0;
     this.mem[this.layout.inActionAddr] = this.inputs.action ? 1 : 0;
+    this.mem[this.layout.inUpAddr] = this.inputs.up ? 1 : 0;
+    this.mem[this.layout.inDownAddr] = this.inputs.down ? 1 : 0;
+  }
+
+  /**
+   * Sound chip length counters: once per frame, each channel with LEN > 0 counts down and
+   * silences itself (VOL = 0) when it reaches 0. LEN = 0 means the tone holds until changed.
+   */
+  private tickSoundLengths(): void {
+    for (let ch = 0; ch < SOUND_CHANNELS; ch++) {
+      const lenAddr = soundRegAddr(this.layout, ch, 'LEN');
+      const len = this.mem[lenAddr];
+      if (len > 0) {
+        this.mem[lenAddr] = len - 1;
+        if (len === 1) this.mem[soundRegAddr(this.layout, ch, 'VOL')] = 0;
+      }
+    }
   }
 
   public setInputs(next: Partial<InputState>): void {
     if (next.left !== undefined) this.inputs.left = next.left;
     if (next.right !== undefined) this.inputs.right = next.right;
     if (next.action !== undefined) this.inputs.action = next.action;
+    if (next.up !== undefined) this.inputs.up = next.up;
+    if (next.down !== undefined) this.inputs.down = next.down;
     this.syncInputRegisters();
   }
 
@@ -305,6 +328,7 @@ export class SubleqCPU {
       this.mem[syncVblankAddr] = 0;
       this.cyclesSinceVblank = 0;
       this.frames += 1;
+      this.tickSoundLengths();
       return 'VBLANK';
     }
 

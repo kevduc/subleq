@@ -62,6 +62,7 @@ export interface EmulatorSettings {
   watchdogCycles: number;
   clockSpeed: ClockSpeedId;
   showPixelGrid: boolean;
+  soundMuted: boolean;
 }
 
 export const DEFAULT_SETTINGS: EmulatorSettings = {
@@ -70,6 +71,7 @@ export const DEFAULT_SETTINGS: EmulatorSettings = {
   watchdogCycles: 0,
   clockSpeed: 'vblank60',
   showPixelGrid: true,
+  soundMuted: false,
 };
 
 export function loadSettings(): EmulatorSettings {
@@ -96,6 +98,8 @@ export function loadSettings(): EmulatorSettings {
         typeof parsed.showPixelGrid === 'boolean'
           ? parsed.showPixelGrid
           : DEFAULT_SETTINGS.showPixelGrid,
+      soundMuted:
+        typeof parsed.soundMuted === 'boolean' ? parsed.soundMuted : DEFAULT_SETTINGS.soundMuted,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

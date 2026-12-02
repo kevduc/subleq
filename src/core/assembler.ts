@@ -3,6 +3,8 @@ import {
   DISPLAY_HEIGHT,
   DISPLAY_WIDTH,
   computeMemoryMap,
+  SOUND_CHANNELS,
+  soundRegAddr,
 } from './memoryMap';
 
 export interface AssemblerDiagnostic {
@@ -259,7 +261,14 @@ function evaluateExpr(
 
 export function createBuiltinSymbols(memSize: number = DEFAULT_MEM_SIZE): Map<string, number> {
   const layout = computeMemoryMap(memSize);
+  const soundSymbols: Array<[string, number]> = [];
+  for (let ch = 0; ch < SOUND_CHANNELS; ch++) {
+    for (const reg of ['NOTE', 'VOL', 'LEN'] as const) {
+      soundSymbols.push([`SND${ch}_${reg}`, soundRegAddr(layout, ch, reg)]);
+    }
+  }
   return new Map<string, number>([
+    ...soundSymbols,
     ['MEM_SIZE', layout.memSize],
     ['RAM_END', layout.programEnd],
     ['PROGRAM_CAPACITY', layout.programCapacity],
@@ -268,6 +277,8 @@ export function createBuiltinSymbols(memSize: number = DEFAULT_MEM_SIZE): Map<st
     ['IN_RIGHT', layout.inRightAddr],
     ['IN_ACTION', layout.inActionAddr],
     ['IN_RANDOM', layout.inRandomAddr],
+    ['IN_UP', layout.inUpAddr],
+    ['IN_DOWN', layout.inDownAddr],
     ['SYNC_VBLANK', layout.syncVblankAddr],
     ['VRAM', layout.vramBase],
     ['VRAM_END', layout.vramEnd],

@@ -7,7 +7,7 @@
 ; Interactive Controls:
 ;   Left  (A / Left)    -> Scroll waves left / reverse
 ;   Right (D / Right)   -> Scroll waves right / turbo
-;   Action (Space / Up) -> Hold to flip diagonal wave angle!
+;   Action (Space)      -> Hold to flip diagonal wave angle!
 ; ============================================================================
 
 frame:
@@ -42,13 +42,13 @@ row_loop:
   col, col
 
 col_loop:
-  ; shade = row (+/- col depending on Space/Up) + phase
+  ; shade = row (+/- col depending on Space) + phase
   shade, shade
   Z, Z
   row, Z
   Z, shade
 
-  ; If Space / Up held, subtract col instead of adding col (flips diagonal!)
+  ; If Space held, subtract col instead of adding col (flips diagonal!)
   T, T
   NEG_ONE, T
   IN_ACTION, T, flip_diag

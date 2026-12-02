@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SubleqCPU } from './cpu';
+import { assemble } from './assembler';
 import { DEFAULT_MEM_SIZE } from './memoryMap';
 
 describe('SubleqCPU', () => {
@@ -87,5 +88,53 @@ describe('SubleqCPU', () => {
     expect(cpu.mem.length).toBe(131072);
     expect(cpu.layout.vramBase).toBe(131072 - 1024);
     expect(cpu.mem[3]).toBe(42);
+  });
+});
+
+describe('D-pad inputs and sound chip registers', () => {
+  it('exposes IN_UP / IN_DOWN as read-only input registers', () => {
+    const cpu = new SubleqCPU({ memSize: 4096 });
+    const { inUpAddr, inDownAddr } = cpu.layout;
+    cpu.setInputs({ up: true });
+    expect(cpu.mem[inUpAddr]).toBe(1);
+    expect(cpu.mem[inDownAddr]).toBe(0);
+    cpu.setInputs({ up: false, down: true });
+    expect(cpu.mem[inUpAddr]).toBe(0);
+    expect(cpu.mem[inDownAddr]).toBe(1);
+    // Writing to IN_UP faults like the other input registers
+    cpu.loadProgram([3, inUpAddr, 0, 1], true);
+    cpu.step();
+    expect(cpu.fault?.code).toBe('MEM_WRITE_READONLY');
+  });
+
+  it('counts SNDn_LEN down once per frame and silences the channel when it expires', () => {
+    const src = `
+      start:
+        SND1_NOTE, SND1_NOTE
+        neg_note, SND1_NOTE
+        SND1_VOL, SND1_VOL
+        neg_vol, SND1_VOL
+        SND1_LEN, SND1_LEN
+        neg_len, SND1_LEN
+      loop:
+        one, SYNC_VBLANK, loop
+      one: .word 1
+      neg_note: .word -49
+      neg_vol: .word -12
+      neg_len: .word -3
+    `;
+    const asm = assemble(src, 4096);
+    expect(asm.ok).toBe(true);
+    const cpu = new SubleqCPU({ memSize: 4096 });
+    cpu.loadProgram(asm.words, true);
+    const note = asm.symbols.get('SND1_NOTE')!;
+    const vol = asm.symbols.get('SND1_VOL')!;
+    const len = asm.symbols.get('SND1_LEN')!;
+    cpu.runSlice(1000); // setup + first frame
+    expect([cpu.mem[note], cpu.mem[vol], cpu.mem[len]]).toEqual([49, 12, 2]);
+    cpu.runSlice(1000);
+    expect([cpu.mem[vol], cpu.mem[len]]).toEqual([12, 1]);
+    cpu.runSlice(1000);
+    expect([cpu.mem[note], cpu.mem[vol], cpu.mem[len]]).toEqual([49, 0, 0]);
   });
 });

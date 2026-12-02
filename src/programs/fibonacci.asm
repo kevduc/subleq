@@ -15,7 +15,7 @@
 ; Controls (one step per key press, holding does not repeat):
 ;   Right (D)            -> next Fibonacci number (n + 1, stops at n = 15)
 ;   Left  (A)            -> previous Fibonacci number (n - 1, stops at n = 1)
-;   Action (Space / Up)  -> toggle stack mode on / off
+;   Action (Space)       -> toggle stack mode on / off
 ; ============================================================================
 
 .const AREA       = VRAM + 128          ; first cell of row 4

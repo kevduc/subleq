@@ -8,7 +8,7 @@
 ; Interactive Controls:
 ;   Left  (A / Left)   -> Steer Up-Left  (dx = -1, dy = -1)
 ;   Right (D / Right)  -> Steer Down-Right (dx = +1, dy = +1)
-;   Action (Space / Up) -> Hold to PAUSE prism motion
+;   Action (Space)      -> Hold to PAUSE prism motion
 ; ============================================================================
 
 init:
@@ -46,7 +46,7 @@ bb_w:
 
 frame_loop:
   ; --- Check Interactive Inputs ---
-  ; Hold Space / Up (IN_ACTION >= 1) -> Pause motion!
+  ; Hold Space (IN_ACTION >= 1) -> Pause motion!
   T, T
   NEG_ONE, T
   IN_ACTION, T, paused_sync
