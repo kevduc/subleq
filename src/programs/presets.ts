@@ -11,6 +11,7 @@ import snakeAsm from './snake.asm?raw';
 import droneSiegeAsm from './droneSiege.asm?raw';
 import riftRelayAsm from './riftRelay.asm?raw';
 import lanternLodeAsm from './lanternLode.asm?raw';
+import gravityLabAsm from './gravityLab.asm?raw';
 import { romDescription, romTitle } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -165,6 +166,16 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     category: 'Demos',
     description: romDescription(fibonacciAsm),
     source: fibonacciAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:gravity-lab',
+    name: romTitle(gravityLabAsm),
+    category: 'Demos',
+    description: romDescription(gravityLabAsm),
+    source: gravityLabAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
