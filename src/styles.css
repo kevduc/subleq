@@ -1627,13 +1627,15 @@ textarea {
   flex: 1;
   min-height: 0;
   align-items: center;
+  container-type: size;
 }
 
 .display-card:fullscreen .retro-canvas {
-  width: auto;
-  height: 100%;
-  max-width: 100%;
-  max-height: 100%;
+  /* Fit a square inside the space left by the header and controls. */
+  flex: none;
+  width: min(100cqw, 100cqh);
+  height: auto;
+  max-width: none;
 }
 
 .display-card:fullscreen .palette-strip,
