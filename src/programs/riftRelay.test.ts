@@ -117,12 +117,20 @@ describe('Rift Relay ROM', () => {
     expect(scrolling).toEqual(new Set(['left', 'right', 'up', 'down']));
     expect([pixel(29, 0), pixel(30, 0), pixel(31, 0)]).toEqual([11, 11, 11]);
     expect(pixel(1, 6)).toBe(11); // WIN banner
-    expect(pixel(15, 18)).toBe(15); // robot lens
-    expect(pixel(15, 20)).toBe(12); // robot body
-    expect(pixel(6, 26)).toBe(6); // SPACE prompt
+    expect(pixel(16, 21)).toBe(15); // starting pose
+    expect(pixel(6, 26)).toBe(0); // clear lower part of the screen
+    expect(get('SND2_NOTE')).toBe(57);
+    expect(get('SND2_VOL')).toBe(6);
     frame({ left: true });
+    for (let f = 0; f < 6; f++) frame();
     expect(get('room')).toBe(6);
-    expect(pixel(15, 20)).toBe(12);
+    expect(pixel(16, 21)).toBe(0); // previous pose erased
+    expect(pixel(16, 19)).toBe(15); // robot hops
+    expect(get('SND2_NOTE')).toBe(61);
+    for (let f = 0; f < 70; f++) frame();
+    expect(get('win_finished')).toBe(1);
+    expect(get('SND2_VOL')).toBe(0);
+    expect(pixel(16, 21)).toBe(15); // settled pose
     frame({ action: true });
     expect(get('room')).toBe(0);
     expect(pixel(3, 25)).toBe(12);

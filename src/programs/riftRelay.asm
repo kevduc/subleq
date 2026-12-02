@@ -367,28 +367,84 @@ room_done:
   Z, Z, load_room
 victory_hud:
   bot, bot
+  SND1_VOL, SND1_VOL
   SND2_VOL, SND2_VOL
-  ; The banner shows the restart key. All six station lights turn lime.
+  ; All six station lights turn lime.
   =-OPEN, VRAM + 26
   =-OPEN, VRAM + 27
   =-OPEN, VRAM + 28
   =-OPEN, VRAM + 29
   =-OPEN, VRAM + 30
   =-OPEN, VRAM + 31
-win_release:
+  win_action_prev, win_action_prev
+  T, T
+  IN_ACTION, T
+  T, win_action_prev
+  win_finished, win_finished
+  win_timer, win_timer
+  data_ptr, data_ptr
+  =-victory_sequence, data_ptr
+  Z, Z, win_animate
+win_frame:
   T, T
   =-1, T
-  IN_ACTION, T, win_held
-  Z, Z, win_wait
-win_held:
-  =1, SYNC_VBLANK, win_release
-win_wait:
-  =1, SYNC_VBLANK, win_press
+  IN_ACTION, T, win_press
+  win_action_prev, win_action_prev
+  Z, Z, win_animate
 win_press:
+  =0, win_action_prev, start
+win_animate:
+  =0, win_finished, win_count
+  Z, Z, win_sync
+win_count:
+  =1, win_timer, win_next_pose
+  Z, Z, win_sync
+win_next_pose:
+  ret_data + 2, ret_data + 2
+  =-win_pose_read, ret_data + 2
+  Z, Z, next_data
+win_pose_read:
   T, T
-  =-1, T
-  IN_ACTION, T, start
-  Z, Z, win_wait
+  neg_value, T
+  =0, T, win_animation_done
+  win_pose, win_pose
+  neg_value, win_pose
+  ret_data + 2, ret_data + 2
+  =-win_note_read, ret_data + 2
+  Z, Z, next_data
+win_note_read:
+  SND2_NOTE, SND2_NOTE
+  neg_value, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  =-6, SND2_VOL
+  ret_data + 2, ret_data + 2
+  =-win_duration_read, ret_data + 2
+  Z, Z, next_data
+win_duration_read:
+  win_timer, win_timer
+  neg_value, win_timer
+  SND2_LEN, SND2_LEN
+  neg_value, SND2_LEN
+  =1, SND2_LEN
+  sprite_base, sprite_base
+  =-VRAM, sprite_base
+  sprite_table, sprite_table
+  =-victory_erase, sprite_table
+  ret_sprite + 2, ret_sprite + 2
+  =-win_draw_pose, ret_sprite + 2
+  Z, Z, stamp_sprite
+win_draw_pose:
+  sprite_table, sprite_table
+  Z, Z
+  win_pose, Z
+  Z, sprite_table
+  ret_sprite + 2, ret_sprite + 2
+  =-win_sync, ret_sprite + 2
+  Z, Z, stamp_sprite
+win_animation_done:
+  =-1, win_finished
+win_sync:
+  =1, SYNC_VBLANK, win_frame
 
 sync:
   Z, Z
@@ -1240,7 +1296,7 @@ beacon_crown_patrols:
   .word world + 33 * WIDTH + 76, world + 33 * WIDTH + 74, world + 33 * WIDTH + 78, -1
   .word world + 9 * WIDTH + 67, world + 4 * WIDTH + 67, world + 17 * WIDTH + 67, WIDTH
 
-; Victory screen: WIN, the relay robot, and SPACE to restart.
+; Victory screen: WIN banner with an animated relay robot and sparkles.
 victory_art:
   .word VRAM + 6 * 32 + 1, 2, OPEN
   .word VRAM + 7 * 32 + 1, 2, OPEN
@@ -1298,42 +1354,62 @@ victory_art:
   .word VRAM + 15 * 32 + 21, 2, OPEN
   .word VRAM + 14 * 32 + 29, 2, OPEN
   .word VRAM + 15 * 32 + 29, 2, OPEN
-  .word VRAM + 18 * 32 + 15, 2, LENS
-  .word VRAM + 19 * 32 + 14, 4, BODY
-  .word VRAM + 20 * 32 + 14, 4, BODY
-  .word VRAM + 21 * 32 + 14, 4, BODY
-  .word VRAM + 22 * 32 + 14, 1, LENS
-  .word VRAM + 22 * 32 + 17, 1, LENS
-  .word VRAM + 26 * 32 + 6, 3, LOCKED
-  .word VRAM + 26 * 32 + 10, 2, LOCKED
-  .word VRAM + 26 * 32 + 15, 1, LOCKED
-  .word VRAM + 26 * 32 + 19, 2, LOCKED
-  .word VRAM + 26 * 32 + 22, 3, LOCKED
-  .word VRAM + 27 * 32 + 6, 1, LOCKED
-  .word VRAM + 27 * 32 + 10, 1, LOCKED
-  .word VRAM + 27 * 32 + 12, 1, LOCKED
-  .word VRAM + 27 * 32 + 14, 1, LOCKED
-  .word VRAM + 27 * 32 + 16, 1, LOCKED
-  .word VRAM + 27 * 32 + 18, 1, LOCKED
-  .word VRAM + 27 * 32 + 22, 1, LOCKED
-  .word VRAM + 28 * 32 + 6, 3, LOCKED
-  .word VRAM + 28 * 32 + 10, 2, LOCKED
-  .word VRAM + 28 * 32 + 14, 3, LOCKED
-  .word VRAM + 28 * 32 + 18, 1, LOCKED
-  .word VRAM + 28 * 32 + 22, 2, LOCKED
-  .word VRAM + 29 * 32 + 8, 1, LOCKED
-  .word VRAM + 29 * 32 + 10, 1, LOCKED
-  .word VRAM + 29 * 32 + 14, 1, LOCKED
-  .word VRAM + 29 * 32 + 16, 1, LOCKED
-  .word VRAM + 29 * 32 + 18, 1, LOCKED
-  .word VRAM + 29 * 32 + 22, 1, LOCKED
-  .word VRAM + 30 * 32 + 6, 3, LOCKED
-  .word VRAM + 30 * 32 + 10, 1, LOCKED
-  .word VRAM + 30 * 32 + 14, 1, LOCKED
-  .word VRAM + 30 * 32 + 16, 1, LOCKED
-  .word VRAM + 30 * 32 + 19, 2, LOCKED
-  .word VRAM + 30 * 32 + 22, 3, LOCKED
   .word 0
+
+; Each pose has a jingle note and a frame count.
+victory_sequence:
+  .word victory_pose_1, 57, 7
+  .word victory_pose_2, 61, 7
+  .word victory_pose_3, 64, 7
+  .word victory_pose_4, 69, 7
+  .word victory_pose_5, 73, 7
+  .word victory_pose_6, 76, 22
+  .word 0
+victory_erase:
+  .word 559, 0, 560, 0, 591, 0, 592, 0
+  .word 616, 0, 623, 0, 624, 0, 631, 0
+  .word 647, 0, 648, 0, 649, 0, 655, 0
+  .word 656, 0, 662, 0, 663, 0, 664, 0
+  .word 679, 0, 680, 0, 681, 0, 687, 0
+  .word 688, 0, 694, 0, 695, 0, 696, 0
+  .word 711, 0, 712, 0, 713, 0, 719, 0
+  .word 720, 0, 726, 0, 727, 0, 728, 0
+  .word 744, 0, 759, 0
+  .word -999
+victory_pose_1:
+  .word 719, BODY, 720, BODY, 687, BODY, 688, LENS
+  .word 712, CELL, 663, CELL
+  .word -999
+victory_pose_2:
+  .word 655, BODY, 656, BODY, 623, BODY, 624, LENS
+  .word 680, OPEN, 679, CELL, 681, CELL, 648, CELL
+  .word 712, CELL, 695, OPEN, 694, CELL, 696, CELL
+  .word 663, CELL, 727, CELL
+  .word -999
+victory_pose_3:
+  .word 591, BODY, 592, BODY, 559, BODY, 560, LENS
+  .word 648, CELL, 727, CELL
+  .word -999
+victory_pose_4:
+  .word 655, BODY, 656, BODY, 623, BODY, 624, LENS
+  .word 712, OPEN, 711, CELL, 713, CELL, 680, CELL
+  .word 744, CELL, 663, OPEN, 662, CELL, 664, CELL
+  .word 631, CELL, 695, CELL
+  .word -999
+victory_pose_5:
+  .word 719, BODY, 720, BODY, 687, BODY, 688, LENS
+  .word 680, CELL, 695, CELL
+  .word -999
+victory_pose_6:
+  .word 719, BODY, 720, BODY, 687, BODY, 688, LENS
+  .word 648, OPEN, 647, CELL, 649, CELL, 616, CELL
+  .word 680, CELL, 727, OPEN, 726, CELL, 728, CELL
+  .word 695, CELL, 759, CELL
+  .word -999
+win_finished:    .word 0
+win_timer:       .word 0
+win_pose:        .word 0
+win_action_prev: .word 0
 
 ; Off-screen terrain and entities, rebuilt from the station data.
 world: .fill WORLD_SIZE, 0
