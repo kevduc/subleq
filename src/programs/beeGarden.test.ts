@@ -21,7 +21,16 @@ function boot() {
     cpu.setInputs({ [key]: false });
     cpu.runSlice(100_000);
   };
-  return { cpu, v, sym, bee, flower, step };
+  const collectFlower = () => {
+    const target = flower();
+    const [tx, ty] = [target % 32, Math.floor(target / 32)];
+    for (let guard = 0; guard < 64 && flower() === target; guard++) {
+      const [bx, by] = [bee() % 32, Math.floor(bee() / 32)];
+      step(bx < tx ? 'right' : bx > tx ? 'left' : by < ty ? 'down' : 'up');
+    }
+    expect(flower()).not.toBe(target);
+  };
+  return { cpu, v, sym, bee, flower, step, collectFlower };
 }
 
 describe('Bee Garden tutorial ROM', () => {
@@ -36,17 +45,24 @@ describe('Bee Garden tutorial ROM', () => {
   });
 
   it('collecting a flower scores, chimes, and plants a new one', () => {
-    const { cpu, v, sym, bee, flower, step } = boot();
-    const target = flower();
-    const [tx, ty] = [target % 32, Math.floor(target / 32)];
-    for (let guard = 0; guard < 80 && bee() !== -1 && sym('score') === 0; guard++) {
-      const [bx, by] = [bee() % 32, Math.floor(bee() / 32)];
-      step(bx < tx ? 'right' : bx > tx ? 'left' : by < ty ? 'down' : 'up');
-    }
+    const { cpu, v, sym, collectFlower } = boot();
+    collectFlower();
     expect(sym('score')).toBe(1);
     expect(cpu.mem[v + 0]).toBe(11); // first score pip
-    expect(sym('SND0_NOTE')).toBe(41); // 40 + score
-    expect(flower()).not.toBe(target); // a new flower elsewhere
+    expect(sym('SND0_NOTE')).toBe(41);
+  });
+
+  it('uses all four random flower spots and keeps drawing inside the score row', () => {
+    const { cpu, v, sym, flower, collectFlower } = boot();
+    const spots = new Set([flower()]);
+    for (let i = 0; i < 35; i++) {
+      collectFlower();
+      spots.add(flower());
+    }
+    expect(spots).toEqual(new Set([16 * 32 + 20, 10 * 32 + 20, 10 * 32 + 10, 22 * 32 + 10]));
+    expect(sym('score')).toBe(32);
+    expect(Array.from(cpu.mem.slice(v, v + 32))).toEqual(new Array(32).fill(11));
+    expect(cpu.mem[v + 32]).toBe(0);
   });
 
   it('never faults under random input', () => {

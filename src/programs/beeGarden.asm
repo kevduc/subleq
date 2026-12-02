@@ -1,323 +1,180 @@
 ; @icon: 0E0-EAE-030
-; @desc: Tutorial: steer a bee with the arrows to collect flowers. Shows input, drawing and sound step by step.
-; ============================================================================
-; BEE GARDEN: a small tutorial ROM
-; ============================================================================
-; Read this file top to bottom: it shows the three basics of this machine.
+; @desc: Move a bee with the arrows and collect flowers. A first lesson in input, drawing, sound and random numbers.
+; BEE GARDEN
 ;
-;   1. INPUT   IN_LEFT / IN_RIGHT / IN_UP / IN_DOWN read 1 while the key is held.
-;   2. DRAWING VRAM is a 32x32 grid of words; a cell's value is its color (0..15).
-;              Cell (x, y) is at address VRAM + y*32 + x.
-;   3. SOUND   SND0_NOTE (piano key, 49 = A4), SND0_VOL (0..15) and SND0_LEN
-;              (frames until the chip goes quiet by itself) play a square wave.
+; Try the arrow keys or WASD. The yellow pixel is you. Fly into the pink
+; flower to hear a note and light up a green score pixel at the top.
 ;
-; Every instruction is  A, B, C:  mem[B] -= mem[A], then jump to C if the result
-; is <= 0. With only 2 operands it just continues. `=5` is a literal: the
-; assembler stores the value 5 somewhere and uses that address.
-;
-; Z and T are scratch cells. Common patterns used below:
-;   x, x                    -> x = 0
-;   Z, Z / a, Z / Z, b      -> b += a        (Z = -a, then b - (-a))
-;   b, b / Z, Z / a, Z / Z, b  -> b = a      (clear, then add)
-;   Z, Z, label             -> jump to label (0 - 0 = 0 <= 0 always jumps)
-;
-; Controls: arrows / WASD move the bee.
-; ============================================================================
+; SUBLEQ gives us one instruction:
+;   A, B          Subtract the value at A from the value at B. Keep it in B.
+;   A, B, label   Do the same, then jump to the label if B is zero or less.
+; `=1` means "use the number 1" as the value to subtract.
+; So `=1, x` takes 1 away, and `=-1, x` adds 1.
+; `zero, zero, label` always jumps because subtracting a value from itself
+; gives zero. Read the sections below in order, then try changing a value.
+; A label such as `start:` names the line that follows it.
+
+.const BEE = 10
+.const FLOWER = 14
+.const BEE_START = VRAM + 16 * 32 + 15
+.const FLOWER_EAST = VRAM + 16 * 32 + 20
+.const FLOWER_NORTHEAST = VRAM + 10 * 32 + 20
+.const FLOWER_NORTHWEST = VRAM + 10 * 32 + 10
+.const FLOWER_SOUTH = VRAM + 22 * 32 + 10
 
 start:
-  ret_addr + 2, ret_addr + 2       ; work out where the bee is drawn
-  =-after_start_addr, ret_addr + 2
-  Z, Z, bee_address
-after_start_addr:
-  ret_flower + 2, ret_flower + 2   ; plant the first flower
-  =-frame, ret_flower + 2
-  Z, Z, new_flower
+  =-BEE, BEE_START            ; starting on a black pixel, add the bee's color
+  zero, zero, plant_flower
 
-; ============================================================================
-; MAIN LOOP: runs once per frame (60 times a second)
-; ============================================================================
+; 1. INPUT: the machine puts 1 in IN_LEFT while Left is held, 0 otherwise.
 frame:
-  ; ---- 1. INPUT ------------------------------------------------------------
-  ; The bee moves at most one cell every 4 frames, so `wait` counts down first.
-  =1, wait, read_keys              ; wait -= 1; when it reaches 0 we may move
-  Z, Z, render
-
+  =1, wait, read_keys
+  zero, zero, next_frame
 read_keys:
-  wait, wait                       ; stay ready (0) until a key moves the bee
-  ; "is Left held?"  T = 1 - IN_LEFT is <= 0 only when IN_LEFT is 1
-  T, T
-  =-1, T                           ; T = 1
-  IN_LEFT, T, key_left
-  T, T
-  =-1, T
-  IN_RIGHT, T, key_right
-  T, T
-  =-1, T
-  IN_UP, T, key_up
-  T, T
-  =-1, T
-  IN_DOWN, T, key_down
-  Z, Z, render                     ; no key held
-
-key_left:                          ; only if bx > 0 (stay on screen)
-  T, T
-  Z, Z
-  bx, Z
-  Z, T                             ; T = bx
-  =0, T, render                    ; bx <= 0 -> at the left edge
-  =1, bx                           ; bx -= 1
-  Z, Z, moved
-key_right:                         ; only if bx < 31
-  T, T
-  =-31, T                          ; T = 31
-  bx, T, render                    ; 31 - bx <= 0 -> at the right edge
-  =-1, bx                          ; bx += 1
-  Z, Z, moved
-key_up:                            ; only if by > 1 (row 0 is the score)
-  T, T
-  Z, Z
-  by, Z
-  Z, T                             ; T = by
-  =1, T, render                    ; by - 1 <= 0 -> at the top
-  =1, by                           ; by -= 1
-  Z, Z, moved
-key_down:                          ; only if by < 31
-  T, T
-  =-31, T
-  by, T, render
-  =-1, by                          ; by += 1
-
-moved:
-  ; erase the bee where it was (b_addr still points at the old cell)
-  p_addr, p_addr
-  Z, Z
-  b_addr, Z
-  Z, p_addr
-  p_col, p_col                     ; color 0 = black
-  ret_plot + 2, ret_plot + 2
-  =-after_erase, ret_plot + 2
-  Z, Z, plot
-after_erase:
-  ret_addr + 2, ret_addr + 2       ; new address from the new bx, by
-  =-after_move_addr, ret_addr + 2
-  Z, Z, bee_address
-after_move_addr:
   wait, wait
-  =-4, wait                        ; next move in 4 frames
-  ; ---- 3. SOUND: a soft low buzz for each step ------------------------------
-  SND1_NOTE, SND1_NOTE
-  =-28, SND1_NOTE                  ; piano key 28 (a low C)
-  SND1_VOL, SND1_VOL
-  =-3, SND1_VOL                    ; quiet
-  SND1_LEN, SND1_LEN
-  =-3, SND1_LEN                    ; stops by itself after 3 frames
+  check, check
+  =-1, check
+  IN_LEFT, check, go_left      ; 1 - IN_LEFT is zero if Left is held
+  IN_RIGHT, check, go_right    ; if Left was idle, check is still 1
+  IN_UP, check, go_up
+  IN_DOWN, check, go_down
+  zero, zero, next_frame
 
-  ; ---- 2. DRAWING ------------------------------------------------------------
-render:
-  p_addr, p_addr
-  Z, Z
-  b_addr, Z
-  Z, p_addr
-  p_col, p_col
-  =-10, p_col                      ; color 10 = yellow bee
-  ret_plot + 2, ret_plot + 2
-  =-check_flower, ret_plot + 2
-  Z, Z, plot
+; Keep the bee inside the screen and leave row 0 free for the score.
+; One step sideways changes the pixel address by 1. One row changes it by 32.
+go_left:
+  check, check
+  negative, negative
+  x, negative
+  negative, check
+  =0, check, next_frame        ; already at column 0?
+  =1, x
+  =1, bee_pixel
+  zero, zero, move_bee
+go_right:
+  check, check
+  =-31, check
+  x, check, next_frame         ; 31 - x <= 0 means the right edge
+  =-1, x
+  =-1, bee_pixel
+  zero, zero, move_bee
+go_up:
+  check, check
+  negative, negative
+  y, negative
+  negative, check
+  =1, check, next_frame        ; row 1 is the first row we can use
+  =1, y
+  =32, bee_pixel
+  zero, zero, move_bee
+go_down:
+  check, check
+  =-31, check
+  y, check, next_frame
+  =-1, y
+  =-32, bee_pixel
 
-  ; ---- Did the bee reach the flower?  (b_addr == f_addr) -----------------------
-  ; Two values are equal when a - b <= 0 AND b - a <= 0.
-check_flower:
-  T, T
-  Z, Z
-  b_addr, Z
-  Z, T                             ; T = b_addr
-  f_addr, T, maybe_same            ; b_addr - f_addr <= 0 ?
-  Z, Z, end_frame
-maybe_same:
-  T, T
-  Z, Z
-  f_addr, Z
-  Z, T                             ; T = f_addr
-  b_addr, T, collect               ; f_addr - b_addr <= 0 too -> same cell!
-  Z, Z, end_frame
+move_bee:
+  =-4, wait                   ; wait four frames between steps
+erase_old:
+  =BEE, BEE_START             ; subtract the bee's color to leave black
+
+; 2. DRAWING: the screen is 32 pixels wide. VRAM is its first pixel.
+; The address of a pixel is VRAM + row * 32 + column.
+; A pixel stores a color number. Try changing BEE from 10 (yellow) to 12 (blue).
+draw_bee:
+  erase_old + 1, erase_old + 1
+  read_pixel, read_pixel
+  paint_bee + 1, paint_bee + 1
+  negative, negative
+  bee_pixel, negative
+  ; An instruction is stored as numbers in memory. "+ 1" is its second number.
+  ; Put the bee's address into the instructions that erase, read and paint it.
+  negative, erase_old + 1
+  negative, read_pixel
+  negative, paint_bee + 1
+
+  check, check
+read_pixel:
+  0, check                    ; check = minus the old color
+  difference, difference
+  check, difference
+  =BEE, difference             ; difference = old color - new color
+paint_bee:
+  difference, 0                ; old color - difference leaves the bee's color
+  =-1, check, collect          ; the flower is the only nonempty pixel we can enter
+  zero, zero, next_frame
 
 collect:
-  ; score pip on row 0, at x = score
-  p_addr, p_addr
-  Z, Z
-  score, Z
-  Z, p_addr
-  =-VRAM, p_addr                   ; p_addr = VRAM + score
-  p_col, p_col
-  =-11, p_col                      ; lime
-  ret_plot + 2, ret_plot + 2
-  =-after_pip, ret_plot + 2
-  Z, Z, plot
-after_pip:
+  check, check
+  =-32, check
+  score, check, chime          ; when the score row is full, leave it lit
+score_pixel:
+  =-11, VRAM                   ; light a green pixel in row 0
+  =-1, score_pixel + 1         ; next time, draw one pixel to the right
   =-1, score
-  ; ---- 3. SOUND: a chime that rises with the score -----------------------------
+
+; 3. SOUND: write a note, a volume and a duration to sound channel 0.
+; Clear each setting by subtracting it from itself, then add its new value.
+; Try a different note, or make it last longer by changing 8 to 16.
+chime:
   SND0_NOTE, SND0_NOTE
-  Z, Z
-  score, Z
-  Z, SND0_NOTE
-  =-40, SND0_NOTE                  ; note = 40 + score
+  =-41, SND0_NOTE
   SND0_VOL, SND0_VOL
-  =-10, SND0_VOL
+  =-8, SND0_VOL                ; volume goes from 0 (silent) to 15 (loud)
   SND0_LEN, SND0_LEN
-  =-8, SND0_LEN
-  ; 32 flowers fill the row: clear it and start counting again
-  T, T
-  =-32, T
-  score, T, full_row               ; 32 - score <= 0
-  Z, Z, plant
-full_row:
-  score, score
-  pix, pix
-  =-VRAM, pix
-clear_row:
-  cr_op, cr_op
-  cr_op + 1, cr_op + 1
-  Z, Z
-  pix, Z
-  Z, cr_op
-  Z, cr_op + 1
-cr_op:
-  0, 0
-  =-1, pix
-  T, T
-  =-(VRAM + 32), T
-  pix, T, plant                    ; past the end of row 0
-  Z, Z, clear_row
-plant:
-  ret_flower + 2, ret_flower + 2
-  =-end_frame, ret_flower + 2
-  Z, Z, new_flower
+  =-8, SND0_LEN                ; duration in frames
 
-end_frame:
-  =1, SYNC_VBLANK, frame           ; wait for the next frame, then loop
+; 4. RANDOM: every read of IN_RANDOM gives a new number from 0 to 32767.
+; Take one sample and split the range into four equal groups of 8192.
+; Adding 8192 to the negative sample tests whether it reaches each cutoff.
+plant_flower:
+  check, check
+  IN_RANDOM, check             ; check = 0 - random number
+  =-8192, check, next_group     ; jump if 8192 - random <= 0
+  zero, zero, plant_east
+next_group:
+  =-8192, check, last_group     ; now test 16384 - random
+  zero, zero, plant_northeast
+last_group:
+  =-8192, check, plant_south    ; now test 24576 - random
+  zero, zero, plant_northwest
 
-; ============================================================================
-; SUBROUTINES (the caller writes its return address into ret_x + 2 first)
-; ============================================================================
+; Black is 0. If a spot already has the yellow bee, try a new sample.
+plant_east:
+  check, check
+  =-1, check
+  FLOWER_EAST, check, plant_flower
+  =-FLOWER, FLOWER_EAST
+  zero, zero, next_frame
+plant_northeast:
+  check, check
+  =-1, check
+  FLOWER_NORTHEAST, check, plant_flower
+  =-FLOWER, FLOWER_NORTHEAST
+  zero, zero, next_frame
+plant_northwest:
+  check, check
+  =-1, check
+  FLOWER_NORTHWEST, check, plant_flower
+  =-FLOWER, FLOWER_NORTHWEST
+  zero, zero, next_frame
+plant_south:
+  check, check
+  =-1, check
+  FLOWER_SOUTH, check, plant_flower
+  =-FLOWER, FLOWER_SOUTH
 
-; plot: mem[p_addr] = p_col  (needs both operands of an instruction rewritten)
-plot:
-  pc_op, pc_op
-  pc_op + 1, pc_op + 1
-  Z, Z
-  p_addr, Z
-  Z, pc_op
-  Z, pc_op + 1                     ; pc_op is now  "p_addr, p_addr"
-pc_op:
-  0, 0                             ; clear the cell
-  pw_op + 1, pw_op + 1
-  Z, Z
-  p_addr, Z
-  Z, pw_op + 1                     ; pw_op is now  "T, p_addr"
-  T, T
-  p_col, T                         ; T = -color
-pw_op:
-  T, 0                             ; cell = 0 - (-color) = color
-ret_plot:
-  Z, Z, 0
+next_frame:
+  =1, SYNC_VBLANK, frame       ; show the screen and wait for the next frame
 
-; bee_address: b_addr = VRAM + by * 32 + bx   (multiply by 32 = double 5 times)
-bee_address:
-  b_addr, b_addr
-  Z, Z
-  by, Z
-  Z, b_addr                        ; b_addr = by
-  Z, Z
-  b_addr, Z
-  Z, b_addr                        ; x2
-  Z, Z
-  b_addr, Z
-  Z, b_addr                        ; x4
-  Z, Z
-  b_addr, Z
-  Z, b_addr                        ; x8
-  Z, Z
-  b_addr, Z
-  Z, b_addr                        ; x16
-  Z, Z
-  b_addr, Z
-  Z, b_addr                        ; x32
-  Z, Z
-  bx, Z
-  Z, b_addr                        ; + bx
-  =-VRAM, b_addr                   ; + VRAM
-ret_addr:
-  Z, Z, 0
-
-; new_flower: a magenta flower on a random cell below row 0, not under the bee
-new_flower:
-  r, r
-  IN_RANDOM, r                     ; r = -random (0..32767); each read is a new number
-  T, T
-  r, T                             ; T = random
-nf_mod:                            ; T = T mod 1024 (a cell offset on the screen)
-  T2, T2
-  =-1023, T2                       ; T2 = 1023
-  T, T2, nf_sub                    ; 1023 - T <= 0 -> T >= 1024? (or == 1023)
-  Z, Z, nf_offset
-nf_sub:
-  T2, T2
-  =-1024, T2
-  T, T2, nf_take                   ; 1024 - T <= 0 -> T >= 1024
-  Z, Z, nf_offset                  ; T == 1023
-nf_take:
-  =1024, T
-  Z, Z, nf_mod
-nf_offset:
-  T2, T2
-  Z, Z
-  T, Z
-  Z, T2                            ; T2 = offset
-  =31, T2, new_flower              ; offset <= 31 is row 0 (the score): try again
-  f_addr, f_addr
-  Z, Z
-  T, Z
-  Z, f_addr
-  =-VRAM, f_addr                   ; f_addr = VRAM + offset
-  ; not under the bee
-  T, T
-  Z, Z
-  f_addr, Z
-  Z, T
-  b_addr, T, nf_maybe_bee
-  Z, Z, nf_draw
-nf_maybe_bee:
-  T, T
-  Z, Z
-  b_addr, Z
-  Z, T
-  f_addr, T, new_flower            ; same cell as the bee: try again
-nf_draw:
-  p_addr, p_addr
-  Z, Z
-  f_addr, Z
-  Z, p_addr
-  p_col, p_col
-  =-14, p_col                      ; color 14 = magenta flower
-  ret_plot + 2, ret_plot + 2
-  =-ret_flower, ret_plot + 2
-  Z, Z, plot
-ret_flower:
-  Z, Z, 0
-
-; ============================================================================
-; DATA
-; ============================================================================
-Z:       .word 0
-T:       .word 0
-T2:      .word 0
-bx:      .word 15                  ; bee column
-by:      .word 16                  ; bee row
-b_addr:  .word 0
-f_addr:  .word 0
-wait:    .word 0
-score:   .word 0
-r:       .word 0
-pix:     .word 0
-p_addr:  .word 0
-p_col:   .word 0
+; Starting values. ".word" reserves one memory slot for each number.
+zero:       .word 0
+check:      .word 0
+negative:   .word 0
+difference: .word 0
+wait:       .word 0
+score:      .word 0
+x:          .word 15
+y:          .word 16
+bee_pixel:  .word BEE_START
