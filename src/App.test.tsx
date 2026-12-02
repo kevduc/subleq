@@ -637,6 +637,29 @@ describe('clock picker', () => {
 });
 
 describe('unsaved changes', () => {
+  it('rejects binary imports before prompting to discard the current draft', async () => {
+    cleanup();
+    localStorage.clear();
+    const app = render(<App />);
+    try {
+      const editor = app.container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
+      const draft = `${editor.value}\n; unsaved draft`;
+      fireEvent.change(editor, { target: { value: draft } });
+      const input = app.container.querySelector<HTMLInputElement>('input[type=file]')!;
+      const binary = new File([], 'renamed.asm');
+      Object.defineProperty(binary, 'arrayBuffer', {
+        value: async () => Uint8Array.of(0x89, 0x50, 0x4e, 0x47).buffer,
+      });
+      fireEvent.change(input, { target: { files: [binary] } });
+      expect(await app.findByText(/Cannot import "renamed.asm"/)).toBeTruthy();
+      expect(app.queryByText('Unsaved changes')).toBeNull();
+      expect(editor.value).toBe(draft);
+    } finally {
+      app.unmount();
+      localStorage.clear();
+    }
+  });
+
   it('reloads the just-saved source, title and icon when saving before loading the same ROM', async () => {
     cleanup();
     localStorage.clear();

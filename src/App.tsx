@@ -25,8 +25,9 @@ import {
 import {
   ACCEPTED_IMPORT_EXTENSIONS,
   ExportBundleJson,
+  ImportedProgramData,
   formatRawWords,
-  parseImportedFile,
+  readImportedFile,
   slugifyFilename,
   triggerDownload,
 } from './storage/importExport';
@@ -549,10 +550,8 @@ export const App: React.FC = () => {
     showNotice('Deleted saved program');
   };
 
-  const importFileNow = async (file: File) => {
+  const loadImportedProgram = (filename: string, imported: ImportedProgramData) => {
     try {
-      const text = await file.text();
-      const imported = parseImportedFile(file.name, text);
       const nextMem = imported.preferredMemSize ?? settings.memSize;
       if (nextMem !== settings.memSize) {
         updateSettings({ memSize: nextMem });
@@ -574,7 +573,7 @@ export const App: React.FC = () => {
       resetAiChat();
       const count = compileAndLoad(newProg.source, true, nextMem);
       if (count !== null) {
-        showNotice(`Imported "${file.name}" (${count.toLocaleString()} words)`);
+        showNotice(`Imported "${filename}" (${count.toLocaleString()} words)`);
       }
     } catch (err) {
       showNotice(err instanceof Error ? err.message : String(err), 'err');
@@ -582,20 +581,40 @@ export const App: React.FC = () => {
   };
 
   // Loading or importing replaces the editor: ask first when it holds unsaved changes
-  type PendingLoad = { kind: 'load'; prog: ProgramEntry } | { kind: 'import'; file: File };
+  type PendingLoad = { kind: 'load'; prog: ProgramEntry } |
+    { kind: 'import'; filename: string; imported: ImportedProgramData };
   const [pendingLoad, setPendingLoad] = useState<PendingLoad | null>(null);
   const hasUnsavedChanges = editorSource !== activeProgram.source;
 
   const runLoad = (action: PendingLoad) => {
     if (action.kind === 'load') loadProgramNow(action.prog);
-    else void importFileNow(action.file);
+    else loadImportedProgram(action.filename, action.imported);
   };
   const guardLoad = (action: PendingLoad) => {
     if (hasUnsavedChanges) setPendingLoad(action);
     else runLoad(action);
   };
-  const handleSelectProgram = (prog: ProgramEntry) => guardLoad({ kind: 'load', prog });
-  const handleImportFileObject = (file: File) => guardLoad({ kind: 'import', file });
+  const importRequest = useRef(0);
+  const guardLoadRef = useRef(guardLoad);
+  guardLoadRef.current = guardLoad;
+
+  const handleSelectProgram = (prog: ProgramEntry) => {
+    importRequest.current += 1;
+    guardLoad({ kind: 'load', prog });
+  };
+  const handleImportFileObject = async (file: File) => {
+    const request = ++importRequest.current;
+    try {
+      const imported = await readImportedFile(file);
+      if (request === importRequest.current) {
+        guardLoadRef.current({ kind: 'import', filename: file.name, imported });
+      }
+    } catch (err) {
+      if (request === importRequest.current) {
+        showNotice(err instanceof Error ? err.message : String(err), 'err');
+      }
+    }
+  };
 
   const handleExport = (kind: 'asm' | 'subleq' | 'json') => {
     setExportMenuOpen(false);
@@ -1152,7 +1171,7 @@ ${formatRawWords(compiled.words)}`,
                 “{programTitle}” has changes that aren't saved.{' '}
                 {pendingLoad.kind === 'load'
                   ? `Loading “${romTitle(pendingLoad.prog.source) || pendingLoad.prog.name}” will replace them.`
-                  : `Importing “${pendingLoad.file.name}” will replace them.`}
+                  : `Importing “${pendingLoad.filename}” will replace them.`}
               </p>
               <div className="modal-footer">
                 <button type="button" className="btn-secondary" onClick={() => setPendingLoad(null)} autoFocus>

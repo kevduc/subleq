@@ -1,8 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { formatRawWords, parseImportedFile } from './importExport';
+import { formatRawWords, parseImportedFile, readImportedFile } from './importExport';
 import { assemble } from '../core/assembler';
 
 describe('Import / Export (.asm, .subleq, .json)', () => {
+  it('reads Unicode text even when it contains invalid assembly', async () => {
+    const source = '; café 🐝\r\ninvalid_opcode, 0, -1';
+    const utf8 = new File([source], 'unfinished.asm');
+    const utf16Text = `\uFEFF${source}`;
+    const utf16Bytes = new Uint8Array(utf16Text.length * 2);
+    const view = new DataView(utf16Bytes.buffer);
+    for (let index = 0; index < utf16Text.length; index++) {
+      view.setUint16(index * 2, utf16Text.charCodeAt(index), true);
+    }
+    const utf16 = new File([utf16Bytes], 'unfinished.txt');
+    for (const file of [utf8, utf16]) {
+      const imported = await readImportedFile(file);
+      expect(imported.source).toBe(source);
+      expect(assemble(imported.source, 4096).ok).toBe(false);
+    }
+  });
+
+  it('rejects renamed images, binary control bytes and media files', async () => {
+    const files = [
+      new File([Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)], 'renamed.asm'),
+      new File([Uint8Array.of(0x50, 0x4b, 0x03, 0x04, 0)], 'archive.txt'),
+      new File(['<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>'], 'renamed.asm'),
+      new File(['ASCII image data'], 'graphic.xpm', { type: 'image/x-xpixmap' }),
+    ];
+    for (const file of files) {
+      await expect(readImportedFile(file)).rejects.toThrow('Choose a UTF-8 or UTF-16 text file');
+    }
+    expect(() => parseImportedFile('bundle.json', JSON.stringify({ source: '0\0, 0, -1' })))
+      .toThrow('Choose a UTF-8 or UTF-16 text file');
+  });
+
   it('imports .asm assembly files directly and derives title from filename', () => {
     const asmContent = `; My custom SUBLEQ asm\nstart: subleq a, a, HALT\na: 0\n`;
     const imported = parseImportedFile('pong_clone.asm', asmContent);
