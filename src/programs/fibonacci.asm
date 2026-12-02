@@ -1,162 +1,313 @@
-; @icon: 00A-0BA-CBA
+; @icon: CCC-CEE-000
 ; ============================================================================
-; INTERACTIVE FIBONACCI BARS
+; FIBONACCI EXPLORER
 ; ============================================================================
-; Computes the first 8 Fibonacci numbers (1, 1, 2, 3, 5, 8, 13, 21) in RAM
-; and plots proportional color bars on the 32x32 display.
+; Shows F(n) as an "area bar": exactly F(n) pixels filling the 28 lower rows
+; left-to-right, top-to-bottom (896 cells, so up to F(15) = 610 fits).
+; Row 1 is a HUD of 15 pips: one per index, the current index n in white,
+; earlier ones lit in the mode color, later ones dim slate.
 ;
-; Interactive Controls:
-;   Left / Right (A / D) -> Shift color palette across the Fibonacci bars
-;   Action (Space / Up)  -> Execute clean CPU HALT (PC = -1)
+; Stack mode splits the same area into two runs laid end to end:
+;   F(n-1) pixels in cyan, then F(n-2) pixels in magenta
+; which together cover exactly the F(n) cells: F(n) = F(n-1) + F(n-2).
+; (Using F(0) = 0 and F(-1) = 1, the identity holds from n = 1.)
+;
+; Controls (one step per key press, holding does not repeat):
+;   Right (D)            -> next Fibonacci number (n + 1, stops at n = 15)
+;   Left  (A)            -> previous Fibonacci number (n - 1, stops at n = 1)
+;   Action (Space / Up)  -> toggle stack mode on / off
 ; ============================================================================
 
-redraw:
-  a, a
-  NEG_ONE, a
-  b, b
-  NEG_ONE, b
+.const AREA       = VRAM + 128          ; first cell of row 4
+.const AREA_CELLS = 896                 ; rows 4..31
+.const MAX_N      = 15                  ; F(15) = 610 <= 896 < F(16) = 987
 
-  row_base, row_base
-  NEG_START_VRAM, row_base
-  steps, steps
-  NEG_8, steps
-
-  bar_col, bar_col
-  Z, Z
-  base_hue, Z
-  Z, bar_col
-
-fib_loop:
+; --- one-time setup: navy separator line on row 3 ---------------------------
+start:
   ptr, ptr
-  Z, Z
-  row_base, Z
-  Z, ptr
-  NEG_2, ptr
+  NEG_SEP_ROW, ptr
+  cnt, cnt
+  NEG_32, cnt
+  negcol, negcol
+  ONE, negcol                ; negcol = -1 (navy)
+  fill_ret + 2, fill_ret + 2
+  RET_SEP, fill_ret + 2
+  Z, Z, fill
+after_sep:
 
+; ============================================================================
+; Per-frame loop
+; ============================================================================
+frame:
+  ; --- Right: rising-edge detect -> n += 1 (clamped at MAX_N) ---
+  cur, cur
+  IN_RIGHT, cur              ; cur = -right
+  T, T
+  cur, T                     ; T = right
+  prev_r, T                  ; T = right - prev_r  (> 0 only on a fresh press)
+  prev_r, prev_r
+  cur, prev_r                ; prev_r = right
+  Z, T, chk_left
+  T, T
+  Z, Z
+  n, Z
+  Z, T                       ; T = n
+  Z, Z
+  N_MAX_MINUS_1, T, inc_n    ; n <= MAX_N - 1 -> may step
+  Z, Z, chk_left
+inc_n:
+  NEG_ONE, n
+
+chk_left:
+  ; --- Left: rising-edge detect -> n -= 1 (clamped at 1) ---
+  cur, cur
+  IN_LEFT, cur
+  T, T
+  cur, T
+  prev_l, T
+  prev_l, prev_l
+  cur, prev_l
+  Z, T, chk_action
+  T, T
+  Z, Z
+  n, Z
+  Z, T                       ; T = n
+  Z, Z
+  ONE, T, chk_action         ; n <= 1 -> stay
+  ONE, n
+
+chk_action:
+  ; --- Action: rising-edge detect -> mode = 1 - mode ---
+  cur, cur
+  IN_ACTION, cur
+  T, T
+  cur, T
+  prev_a, T
+  prev_a, prev_a
+  cur, prev_a
+  Z, T, compute
+  T, T
+  Z, Z
+  mode, Z
+  Z, T                       ; T = mode
+  Z, Z
+  mode, mode
+  T, mode                    ; mode = -old
+  NEG_ONE, mode              ; mode = 1 - old
+
+; --- p1 = F(n), p2 = F(n-1), fm2 = F(n-2) ----------------------------------
+compute:
+  p1, p1                     ; p1 = F(0) = 0
+  p2, p2
+  NEG_ONE, p2                ; p2 = F(-1) = 1
+  i, i
+  Z, Z
+  n, Z
+  Z, i                       ; i = n (>= 1)
+  Z, Z
+fib_loop:
+  nx, nx
+  p1, Z
+  p2, Z
+  Z, nx                      ; nx = p1 + p2
+  Z, Z
+  p2, p2
+  p1, Z
+  Z, p2                      ; p2 = p1
+  Z, Z
+  p1, p1
+  nx, Z
+  Z, p1                      ; p1 = nx
+  Z, Z
+  ONE, i, fib_done
+  Z, Z, fib_loop
+fib_done:
+  fm2, fm2
+  p1, Z
+  Z, fm2
+  Z, Z
+  p2, fm2                    ; fm2 = F(n) - F(n-1) = F(n-2)
+
+  ; --- pick segments by mode ---
+  T, T
+  Z, Z
+  mode, Z
+  Z, T                       ; T = mode
+  Z, Z
+  Z, T, plain_mode
+stack_mode:
+  s1, s1
+  Z, Z
+  p2, Z
+  Z, s1                      ; s1 = F(n-1)
+  s2, s2
+  Z, Z
+  fm2, Z
+  Z, s2                      ; s2 = F(n-2)
+  nc1, nc1
+  COL_CYAN, nc1
+  Z, Z, draw_hud
+plain_mode:
+  s1, s1
+  Z, Z
+  p1, Z
+  Z, s1                      ; s1 = F(n)
+  s2, s2                     ; s2 = 0
+  nc1, nc1
+  COL_YELLOW, nc1
+
+; --- HUD: 15 pips on row 1 at x = 1, 3, ..., 29 -----------------------------
+draw_hud:
+  ptr, ptr
+  NEG_PIP0, ptr
+  k, k
+  Z, Z
+  n, Z
+  Z, k                       ; k = n
+  j, j
+  NEG_MAX_N, j               ; j = 15 pips
+pip_loop:
+  negcol, negcol
+  T, T
+  Z, Z
+  k, Z
+  Z, T                       ; T = k
+  Z, Z
+  Z, T, pip_dim              ; k <= 0 -> past n
+  ONE, T, pip_cur            ; k == 1 -> this pip is n
+  Z, Z
+  nc1, Z
+  Z, negcol                  ; negcol = nc1 (lit, mode color)
+  Z, Z, pip_draw
+pip_cur:
+  COL_WHITE, negcol
+  Z, Z, pip_draw
+pip_dim:
+  COL_SLATE, negcol
+pip_draw:
+  Z, Z
+  cnt, cnt
+  NEG_ONE, cnt               ; cnt = 1
+  fill_ret + 2, fill_ret + 2
+  RET_PIP, fill_ret + 2
+  Z, Z, fill
+after_pip:
+  NEG_ONE, ptr               ; skip the gap cell (fill already advanced 1)
+  ONE, k
+  ONE, j, draw_area
+  Z, Z, pip_loop
+
+; --- area: s1 cells of color 1, s2 cells of color 2, rest black -------------
+draw_area:
+  ptr, ptr
+  NEG_AREA, ptr
   cnt, cnt
   Z, Z
-  a, Z
+  s1, Z
   Z, cnt
-
-bar_loop:
-  ; Clear cell then write bar_col
-  c_bar, c_bar
-  c_bar + 1, c_bar + 1
   Z, Z
-  ptr, Z
-  Z, c_bar
-  Z, c_bar + 1
-c_bar:
-  0, 0
-
-  w_bar + 1, w_bar + 1
+  negcol, negcol
   Z, Z
-  ptr, Z
-  Z, w_bar + 1
-  T, T
-  bar_col, T
-w_bar:
-  T, 0
-
-  NEG_ONE, ptr
-  ONE, cnt, bar_done
-  Z, Z, bar_loop
-
-bar_done:
-  ; Advance Fibonacci: next_f = a + b; a = b; b = next_f
-  next_f, next_f
+  nc1, Z
+  Z, negcol                  ; negcol = nc1
   Z, Z
-  a, Z
-  Z, next_f
+  fill_ret + 2, fill_ret + 2
+  RET_SEG1, fill_ret + 2
+  Z, Z, fill
+after_seg1:
+  cnt, cnt
   Z, Z
-  b, Z
-  Z, next_f
-
-  a, a
+  s2, Z
+  Z, cnt
   Z, Z
-  b, Z
-  Z, a
+  negcol, negcol
+  COL_MAGENTA, negcol
+  fill_ret + 2, fill_ret + 2
+  RET_SEG2, fill_ret + 2
+  Z, Z, fill
+after_seg2:
+  cnt, cnt
+  NEG_AREA_CELLS, cnt
+  s1, cnt
+  s2, cnt                    ; cnt = 896 - s1 - s2 (> 0, ends exactly at VRAM end)
+  negcol, negcol             ; black
+  fill_ret + 2, fill_ret + 2
+  RET_SEG3, fill_ret + 2
+  Z, Z, fill
+after_seg3:
+  ONE, SYNC_VBLANK, frame
 
-  b, b
-  Z, Z
-  next_f, Z
-  Z, b
-
-  ; Move down 3 rows (+96 words) and advance color
-  NEG_96, row_base
-  NEG_ONE, bar_col
-  T, T
-  NEG_16, T
-  bar_col, T, wrap_bar_col
-  Z, Z, next_bar
-wrap_bar_col:
-  bar_col, bar_col
-  NEG_8, bar_col
-
-next_bar:
-  ONE, steps, input_loop
-  Z, Z, fib_loop
-
-input_loop:
-  ; Space / Up -> Clean HALT (-1)!
-  T, T
-  NEG_ONE, T
-  IN_ACTION, T, HALT
-
-  ; Left -> shift palette -1
-  T, T
-  NEG_ONE, T
-  IN_LEFT, T, hue_prev
-  Z, Z, chk_hue_next
-hue_prev:
-  ONE, base_hue
+; ============================================================================
+; fill: write `cnt` cells of color -negcol starting at ptr; ptr += cnt.
+; Returns through fill_ret + 2 (patched by the caller). cnt <= 0 is a no-op.
+; ============================================================================
+fill:
   T, T
   Z, Z
-  base_hue, Z
+  cnt, Z
   Z, T
-  SEVEN, T, reset_hue_high
-  ONE, SYNC_VBLANK, redraw
-reset_hue_high:
-  base_hue, base_hue
-  NEG_15, base_hue
-  ONE, SYNC_VBLANK, redraw
+  Z, Z
+  Z, T, fill_ret             ; nothing to draw
+fill_loop:
+  f_clr, f_clr
+  f_clr + 1, f_clr + 1
+  f_wr + 1, f_wr + 1
+  ptr, Z
+  Z, f_clr
+  Z, f_clr + 1
+  Z, f_wr + 1
+  Z, Z
+f_clr:
+  0, 0                       ; mem[ptr] = 0
+f_wr:
+  negcol, 0                  ; mem[ptr] = -negcol = color
+  NEG_ONE, ptr
+  ONE, cnt, fill_ret
+  Z, Z, fill_loop
+fill_ret:
+  Z, Z, 0
 
-chk_hue_next:
-  ; Right -> shift palette +1
-  T, T
-  NEG_ONE, T
-  IN_RIGHT, T, hue_next
-  ONE, SYNC_VBLANK, input_loop
-
-hue_next:
-  NEG_ONE, base_hue
-  T, T
-  NEG_16, T
-  base_hue, T, reset_hue_low
-  ONE, SYNC_VBLANK, redraw
-reset_hue_low:
-  base_hue, base_hue
-  NEG_8, base_hue
-  ONE, SYNC_VBLANK, redraw
-
+; ============================================================================
+; Data
+; ============================================================================
 Z:              .word 0
 T:              .word 0
 ONE:            .word 1
-SEVEN:          .word 7
 NEG_ONE:        .word -1
-NEG_2:          .word -2
-NEG_8:          .word -8
-NEG_15:         .word -15
-NEG_16:         .word -16
-NEG_96:         .word -96
-NEG_START_VRAM: .word -(VRAM + 128)
+NEG_32:         .word -32
+NEG_MAX_N:      .word -MAX_N
+N_MAX_MINUS_1:  .word MAX_N - 1
+NEG_AREA_CELLS: .word -AREA_CELLS
+NEG_SEP_ROW:    .word -(VRAM + 96)
+NEG_PIP0:       .word -(VRAM + 33)
+NEG_AREA:       .word -AREA
+COL_WHITE:      .word 7
+COL_SLATE:      .word 5
+COL_YELLOW:     .word 10
+COL_CYAN:       .word 12
+COL_MAGENTA:    .word 14
+RET_SEP:        .word -after_sep
+RET_PIP:        .word -after_pip
+RET_SEG1:       .word -after_seg1
+RET_SEG2:       .word -after_seg2
+RET_SEG3:       .word -after_seg3
 
-a:        .word 1
-b:        .word 1
-next_f:   .word 0
-row_base: .word 0
-ptr:      .word 0
-cnt:      .word 0
-steps:    .word 0
-bar_col:  .word 8
-base_hue: .word 8
+n:       .word 8                ; current index (1..MAX_N), starts at F(8) = 21
+mode:    .word 0                ; 0 = plain, 1 = stack
+prev_l:  .word 0
+prev_r:  .word 0
+prev_a:  .word 0
+cur:     .word 0
+p1:      .word 0
+p2:      .word 0
+fm2:     .word 0
+nx:      .word 0
+i:       .word 0
+s1:      .word 0
+s2:      .word 0
+nc1:     .word 0
+k:       .word 0
+j:       .word 0
+ptr:     .word 0
+cnt:     .word 0
+negcol:  .word 0
