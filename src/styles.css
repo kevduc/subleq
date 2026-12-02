@@ -1856,3 +1856,15 @@ a:hover {
 .field-warning {
   color: #ffc55c;
 }
+
+/* Help "?" sits right after the editor heading: smaller, and its popup opens to the right */
+.editor-title-group .btn-help {
+  width: 22px;
+  height: 22px;
+}
+
+.editor-title-group .help-tooltip,
+.editor-title-group .syntax-help-popover {
+  right: auto;
+  left: 0;
+}

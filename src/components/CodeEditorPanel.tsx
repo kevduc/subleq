@@ -136,47 +136,6 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
           <span className="panel-heading panel-heading-icon">
             <FileCode2 size={14} /> SUBLEQ .ASM / RAW INSTRUCTION EDITOR
           </span>
-          {isDirty && <span className="dirty-pill">Unassembled edits</span>}
-          {iconWarning && (
-            <button
-              type="button"
-              className="dirty-pill icon-warning-pill"
-              onClick={() => setLocalFocus({ line: iconWarning.line, nonce: Date.now() })}
-              title="Jump to the @icon line"
-            >
-              {iconWarning.message}
-            </button>
-          )}
-        </div>
-        <div className="editor-actions">
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            onClick={onAskAi}
-            title="Ask AI (Gemini) about this program, or to write one"
-          >
-            <Sparkles size={13} /> Ask AI
-          </button>
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            onClick={onAssemblePaused}
-            title="Assemble into RAM and pause at PC=0"
-          >
-            <Hammer size={13} /> Assemble
-          </button>
-          <button
-            type="button"
-            className="btn-primary btn-sm"
-            onClick={onAssembleAndRun}
-            title="Assemble into RAM and run immediately (Ctrl+Enter)"
-          >
-            <span className="icon-combo" aria-hidden="true">
-              <Hammer size={13} />
-              <Play size={13} />
-            </span>
-            Assemble &amp; Run
-          </button>
           <div ref={helpWrapRef} className={`help-wrap ${showSyntaxHelp ? 'open' : ''}`}>
             <button
               type="button"
@@ -237,6 +196,47 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
               </div>
             )}
           </div>
+          {isDirty && <span className="dirty-pill">Unassembled edits</span>}
+          {iconWarning && (
+            <button
+              type="button"
+              className="dirty-pill icon-warning-pill"
+              onClick={() => setLocalFocus({ line: iconWarning.line, nonce: Date.now() })}
+              title="Jump to the @icon line"
+            >
+              {iconWarning.message}
+            </button>
+          )}
+        </div>
+        <div className="editor-actions">
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={onAskAi}
+            title="Ask AI (Gemini) about this program, or to write one"
+          >
+            <Sparkles size={13} /> Ask AI
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={onAssemblePaused}
+            title="Assemble into RAM and pause at PC=0"
+          >
+            <Hammer size={13} /> Assemble
+          </button>
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            onClick={onAssembleAndRun}
+            title="Assemble into RAM and run immediately (Ctrl+Enter)"
+          >
+            <span className="icon-combo" aria-hidden="true">
+              <Hammer size={13} />
+              <Play size={13} />
+            </span>
+            Assemble &amp; Run
+          </button>
         </div>
       </div>
 

@@ -143,15 +143,21 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
           <div className="library-tabs">
             <button
               type="button"
-              className={`lib-tab ${tab === 'builtin' ? 'active' : ''}`}
-              onClick={() => setTab('builtin')}
+              className={`lib-tab ${!q && tab === 'builtin' ? 'active' : ''}`}
+              onClick={() => {
+                setTab('builtin');
+                setQuery('');
+              }}
             >
               <Sparkles size={14} /> Built-in ROMs ({builtInPrograms.length})
             </button>
             <button
               type="button"
-              className={`lib-tab ${tab === 'saved' ? 'active' : ''}`}
-              onClick={() => setTab('saved')}
+              className={`lib-tab ${!q && tab === 'saved' ? 'active' : ''}`}
+              onClick={() => {
+                setTab('saved');
+                setQuery('');
+              }}
             >
               <HardDrive size={14} /> Saved ({savedPrograms.length})
             </button>
@@ -170,26 +176,44 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
         </div>
 
         <div className="modal-body library-list">
-          {tab === 'builtin' &&
-            (builtInSections.length === 0
-              ? noMatches
-              : builtInSections.map((section) => (
+          {/* A search looks through built-in and saved programs at once */}
+          {q &&
+            (builtInSections.length === 0 && savedMatches.length === 0 ? (
+              noMatches
+            ) : (
+              <>
+                {builtInSections.map((section) => (
                   <React.Fragment key={section.category}>
                     <div className="library-section-header">{section.category}</div>
                     {section.programs.map(programRow)}
                   </React.Fragment>
-                )))}
+                ))}
+                {savedMatches.length > 0 && (
+                  <>
+                    <div className="library-section-header">Saved</div>
+                    {savedMatches.map(programRow)}
+                  </>
+                )}
+              </>
+            ))}
 
-          {tab === 'saved' && savedPrograms.length === 0 && (
+          {!q &&
+            tab === 'builtin' &&
+            builtInSections.map((section) => (
+              <React.Fragment key={section.category}>
+                <div className="library-section-header">{section.category}</div>
+                {section.programs.map(programRow)}
+              </React.Fragment>
+            ))}
+
+          {!q && tab === 'saved' && savedPrograms.length === 0 && (
             <div className="empty-saved">
               No saved programs yet. Edit any program and click <strong>Save</strong> in the top
               bar, or import a <code>.asm</code> / <code>.subleq</code> / <code>.json</code> file.
             </div>
           )}
 
-          {tab === 'saved' && savedPrograms.length > 0 && savedMatches.length === 0 && noMatches}
-
-          {tab === 'saved' && savedMatches.map(programRow)}
+          {!q && tab === 'saved' && savedPrograms.map(programRow)}
         </div>
       </div>
     </div>
