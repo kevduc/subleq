@@ -1869,6 +1869,10 @@ textarea {
   gap: 6px;
 }
 
+.ai-quick > button {
+  text-align: start;
+}
+
 .ai-msg {
   overflow-wrap: anywhere;
   font-size: 13px;
