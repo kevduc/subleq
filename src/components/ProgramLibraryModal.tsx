@@ -2,7 +2,22 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, Trash2, X, Sparkles, HardDrive, Search } from 'lucide-react';
 import { ProgramEntry, ROM_CATEGORIES } from '../programs/presets';
 import { resolveRomIcon } from '../core/romIcon';
+import { romDescription } from '../core/romMeta';
+import { assemble } from '../core/assembler';
+import { MAX_MEM_SIZE } from '../core/memoryMap';
 import { RomIconBadge } from './RomIconBadge';
+
+/** Program size (assembled words, null if it doesn't assemble) and line count, cached per source. */
+const statsCache = new Map<string, { words: number | null; lines: number }>();
+function statsFor(prog: ProgramEntry) {
+  let stats = statsCache.get(prog.source);
+  if (!stats) {
+    const res = assemble(prog.source, MAX_MEM_SIZE);
+    stats = { words: res.ok ? res.words.length : null, lines: prog.source.split(/\r?\n/).length };
+    statsCache.set(prog.source, stats);
+  }
+  return stats;
+}
 
 interface ProgramLibraryModalProps {
   isOpen: boolean;
@@ -61,18 +76,40 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
     onClose();
   };
 
-  const builtInRow = (prog: ProgramEntry) => (
-    <div key={prog.id} className={`program-row ${prog.id === activeProgramId ? 'active' : ''}`}>
-      <RomIconBadge icon={resolveRomIcon(prog.source, prog.id)} size={30} />
-      <div className="program-info">
-        <div className="program-name">{prog.name}</div>
-        <p className="program-desc">{prog.description}</p>
+  /** Same row for built-in and saved programs; saved ones also show when they were saved. */
+  const programRow = (prog: ProgramEntry) => {
+    const stats = statsFor(prog);
+    const description = romDescription(prog.source) || prog.description;
+    return (
+      <div key={prog.id} className={`program-row ${prog.id === activeProgramId ? 'active' : ''}`}>
+        <RomIconBadge icon={resolveRomIcon(prog.source, prog.id)} size={30} />
+        <div className="program-info">
+          <div className="program-name">{prog.name}</div>
+          {description && <p className="program-desc">{description}</p>}
+          <p className="program-meta">
+            {stats.words === null ? 'does not assemble' : `${stats.words.toLocaleString()} words`} ·{' '}
+            {stats.lines.toLocaleString()} lines
+            {!prog.builtIn && <> · saved {new Date(prog.updatedAt).toLocaleString()}</>}
+          </p>
+        </div>
+        <div className="program-row-actions">
+          <button type="button" className="btn-primary btn-sm" onClick={() => loadAndClose(prog)}>
+            Load &amp; Run
+          </button>
+          {!prog.builtIn && (
+            <button
+              type="button"
+              className="btn-danger-icon"
+              title="Delete saved program"
+              onClick={() => onDeleteSavedProgram(prog.id)}
+            >
+              <Trash2 size={15} />
+            </button>
+          )}
+        </div>
       </div>
-      <button type="button" className="btn-primary btn-sm" onClick={() => loadAndClose(prog)}>
-        Load &amp; Run
-      </button>
-    </div>
-  );
+    );
+  };
 
   const noMatches = (
     <div className="empty-saved">
@@ -139,7 +176,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
               : builtInSections.map((section) => (
                   <React.Fragment key={section.category}>
                     <div className="library-section-header">{section.category}</div>
-                    {section.programs.map(builtInRow)}
+                    {section.programs.map(programRow)}
                   </React.Fragment>
                 )))}
 
@@ -152,42 +189,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
 
           {tab === 'saved' && savedPrograms.length > 0 && savedMatches.length === 0 && noMatches}
 
-          {tab === 'saved' &&
-            savedMatches.map((prog) => (
-              <div
-                key={prog.id}
-                className={`program-row ${prog.id === activeProgramId ? 'active' : ''}`}
-              >
-                <RomIconBadge icon={resolveRomIcon(prog.source, prog.id)} size={30} />
-                <div className="program-info">
-                  <div className="program-name">
-                    {prog.name}
-                    {prog.preferredMemSize && (
-                      <span className="rom-badge">
-                        {prog.preferredMemSize.toLocaleString()} words
-                      </span>
-                    )}
-                  </div>
-                  <p className="program-desc">
-                    Saved {new Date(prog.updatedAt).toLocaleString()} ·{' '}
-                    {prog.source.split(/\r?\n/).length} lines
-                  </p>
-                </div>
-                <div className="program-row-actions">
-                  <button type="button" className="btn-primary btn-sm" onClick={() => loadAndClose(prog)}>
-                    Load &amp; Run
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-danger-icon"
-                    title="Delete saved program"
-                    onClick={() => onDeleteSavedProgram(prog.id)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              </div>
-            ))}
+          {tab === 'saved' && savedMatches.map(programRow)}
         </div>
       </div>
     </div>

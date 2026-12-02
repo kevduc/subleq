@@ -1805,3 +1805,10 @@ textarea {
   font-size: 13.5px;
   line-height: 1.5;
 }
+
+.program-meta {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
