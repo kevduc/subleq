@@ -556,7 +556,15 @@ ${formatRawWords(compiled.words)}`,
     }
     setRenderTick((t) => t + 1);
   };
-  resetRef.current = handleReset;
+  // R resets; pressed again on a freshly reset, paused CPU, it runs instead
+  resetRef.current = () => {
+    if (cpu.status === 'PAUSED' && cpu.cycles === 0) {
+      cpu.status = 'RUNNING';
+      setRenderTick((t) => t + 1);
+    } else {
+      handleReset();
+    }
+  };
 
   const activeExecLine =
     cpu.pc >= 0 && cpu.pc < asmResult.addressToLine.length
@@ -773,7 +781,7 @@ ${formatRawWords(compiled.words)}`,
             type="button"
             className="btn-transport"
             onClick={handleReset}
-            title="Reset CPU registers, clear VRAM & reload initial RAM image (R)"
+            title="Reset CPU registers, clear VRAM & reload initial RAM image (R; press R again to run)"
           >
             <RotateCcw size={15} /> Reset <kbd className="kbd-hint">R</kbd>
           </button>
