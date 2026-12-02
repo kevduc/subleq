@@ -16,6 +16,7 @@ export interface ActiveWorkspaceSession {
   programBuiltIn: boolean;
   programDescription: string;
   title: string;
+  programSource?: string;
   editorSource: string;
   loadedSource: string;
   isRunning: boolean;
@@ -40,6 +41,7 @@ export function loadWorkspaceSession(): ActiveWorkspaceSession | null {
       programDescription:
         typeof parsed.programDescription === 'string' ? parsed.programDescription : '',
       title: parsed.title,
+      programSource: typeof parsed.programSource === 'string' ? parsed.programSource : undefined,
       editorSource: parsed.editorSource,
       loadedSource: parsed.loadedSource,
       isRunning: typeof parsed.isRunning === 'boolean' ? parsed.isRunning : true,

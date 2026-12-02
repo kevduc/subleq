@@ -112,18 +112,3 @@ export async function listGeminiModels(apiKey: string, signal?: AbortSignal): Pr
     .map((m) => ({ id: m.name!.replace(/^models\//, ''), displayName: m.displayName ?? m.name! }))
     .sort((a, b) => a.id.localeCompare(b.id));
 }
-
-/** Splits a reply into text and fenced code blocks, so code can be offered as "Use this code". */
-export function splitReply(text: string): Array<{ kind: 'text' | 'code'; content: string }> {
-  const parts: Array<{ kind: 'text' | 'code'; content: string }> = [];
-  const fence = /```[^\n]*\n([\s\S]*?)```/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = fence.exec(text)) !== null) {
-    if (m.index > last) parts.push({ kind: 'text', content: text.slice(last, m.index) });
-    parts.push({ kind: 'code', content: m[1].replace(/\s+$/, '') + '\n' });
-    last = fence.lastIndex;
-  }
-  if (last < text.length) parts.push({ kind: 'text', content: text.slice(last) });
-  return parts.filter((p) => p.content.trim());
-}

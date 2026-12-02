@@ -1,3 +1,4 @@
+; @title: Bee Garden
 ; @icon: 0E0-EAE-030
 ; @desc: Move a bee with the arrows and collect flowers. A first lesson in input, drawing, sound and random numbers.
 ; BEE GARDEN

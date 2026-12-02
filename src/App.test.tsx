@@ -315,7 +315,9 @@ describe('Ask AI', () => {
       const dialog = getByRole('dialog');
       const section = within(dialog).getByRole('region', { name: 'Ask AI' });
       expect(section.classList.contains('settings-section-highlight')).toBe(true);
-      expect(document.activeElement).toBe(within(section).getByLabelText('Gemini API key'));
+      const keyInput = within(section).getByLabelText('Gemini API key') as HTMLInputElement;
+      expect(document.activeElement).toBe(keyInput);
+      expect(keyInput.type).toBe('text');
 
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       fireEvent.click(getByRole('button', { name: 'Settings' }));
@@ -323,6 +325,44 @@ describe('Ask AI', () => {
       expect(regularSection.classList.contains('settings-section-highlight')).toBe(false);
     } finally {
       unmount();
+      localStorage.clear();
+    }
+  });
+
+  it('renders safe Markdown and assembles and runs a code block when clicked', async () => {
+    cleanup();
+    localStorage.clear();
+    saveSettings({ ...loadSettings(), aiApiKey: 'test-key' });
+    const source = '; @title: Test Pixel\n=-7, VRAM\n=1, SYNC_VBLANK, 3\n';
+    const text = [
+      '## Drawing',
+      '**Paint** the pixel. [Docs](https://example.com/) [Unsafe](javascript:alert%281%29)',
+      '![Tracking](https://example.com/pixel.png)',
+      '<img src="https://example.com/raw.png" onerror="alert(1)">',
+      `\`\`\`asm\n${source}\`\`\``,
+    ].join('\n\n');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text }] } }],
+    }))));
+    const app = render(<App />);
+    try {
+      fireEvent.click(app.getByRole('button', { name: 'Ask AI' }));
+      const chat = within(app.getByRole('region', { name: 'Ask AI chat' }));
+      fireEvent.change(chat.getByRole('textbox', { name: 'Message for Ask AI' }), { target: { value: 'Draw a pixel' } });
+      fireEvent.click(chat.getByRole('button', { name: 'Send' }));
+      const run = await chat.findByRole('button', { name: 'Use this code & run' }, { timeout: 5000 });
+      expect(chat.getByRole('heading', { name: 'Drawing' })).toBeTruthy();
+      expect(chat.getByText('Paint').tagName).toBe('STRONG');
+      expect(chat.getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe('https://example.com/');
+      expect(chat.queryByRole('link', { name: 'Unsafe' })).toBeNull();
+      expect(app.container.querySelector('.ai-markdown img')).toBeNull();
+      fireEvent.click(run);
+      expect(app.container.querySelector<HTMLTextAreaElement>('.editor-textarea')?.value).toBe(source);
+      expect(app.getByText(/Assembled & running/)).toBeTruthy();
+      expect(app.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    } finally {
+      app.unmount();
+      vi.unstubAllGlobals();
       localStorage.clear();
     }
   });
@@ -398,20 +438,22 @@ describe('top bar ROM icon', () => {
       fireEvent.change(editor, { target: { value: broken } });
     });
     const pill = container.querySelector('.icon-warning-pill') as HTMLButtonElement;
-    expect(pill?.textContent).toContain('line 1');
+    const iconStart = broken.indexOf('; @icon:');
+    const iconLine = broken.slice(0, iconStart).split('\n').length;
+    expect(pill?.textContent).toContain(`line ${iconLine}`);
 
     await act(async () => {
       fireEvent.click(pill);
     });
-    expect(editor.selectionStart).toBe(0);
-    expect(editor.selectionEnd).toBe(broken.split('\n')[0].length);
+    expect(editor.selectionStart).toBe(iconStart);
+    expect(editor.selectionEnd).toBe(broken.indexOf('\n', iconStart));
 
     // Typing elsewhere afterwards must not re-select the @icon line
     editor.setSelectionRange(broken.length, broken.length);
     await act(async () => {
       fireEvent.change(editor, { target: { value: broken + '\n; more' } });
     });
-    expect(editor.selectionStart).not.toBe(0);
+    expect(editor.selectionStart).not.toBe(iconStart);
 
     // Fixing the value clears the warning
     await act(async () => {
@@ -486,7 +528,7 @@ describe('clock picker', () => {
 });
 
 describe('unsaved changes', () => {
-  it('reloads the just-saved source and icon when saving before loading the same ROM', async () => {
+  it('reloads the just-saved source, title and icon when saving before loading the same ROM', async () => {
     cleanup();
     localStorage.clear();
     const source = '; @icon: 888-888-888\n0 0 -1';
@@ -515,8 +557,16 @@ describe('unsaved changes', () => {
     await loadSavedRom();
     const editor = container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
     expect(editor.value).toBe(source);
-    const edited = source.replace('888-888-888', '777-777-777') + '\n; keep this edit';
+    const title = getByRole('textbox', { name: 'Program Title' }) as HTMLInputElement;
+    expect(title.value).toBe('Reload Test');
+    fireEvent.change(title, { target: { value: 'New ' } });
+    expect(title.value).toBe('New ');
+    expect(editor.value).toMatch(/^; @title: New /);
+    fireEvent.change(title, { target: { value: 'New $&' } });
+    expect(editor.value).toContain('; @title: New $&');
+    const edited = editor.value.replace('New $&', 'A New Title').replace('888-888-888', '777-777-777') + '\n; keep this edit';
     fireEvent.change(editor, { target: { value: edited } });
+    expect(title.value).toBe('A New Title');
     const editedIcon = topbarIconColors(container);
 
     await loadSavedRom();
@@ -527,6 +577,8 @@ describe('unsaved changes', () => {
 
     expect(queryByText('Unsaved changes')).toBeNull();
     expect(editor.value).toBe(edited);
+    expect(title.value).toBe('A New Title');
+    expect((await listSavedPrograms())[0].name).toBe(title.value);
     expect(topbarIconColors(container)).toEqual(editedIcon);
   });
 
@@ -601,7 +653,7 @@ describe('ROM icon editor', () => {
     });
     const [saved] = await listSavedPrograms();
     expect(saved.name).toMatch(/\(Copy\)$/);
-    expect(saved.source).toBe(editedSource);
+    expect(saved.source).toBe(editedSource.replace(/^; @title: .*$/m, `; @title: ${saved.name}`));
     expect(topbarIconColors(container)).toEqual(editedIcon);
   });
 });

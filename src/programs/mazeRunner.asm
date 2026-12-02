@@ -1,3 +1,4 @@
+; @title: Maze Runner
 ; @icon: DDD-0AD-DDB
 ; @desc: Race through 5 mazes to the lime exit; the clock starts on your first move. Arrows run; Space restarts the level.
 ; ============================================================================

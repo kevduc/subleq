@@ -293,8 +293,8 @@ describe('Crate Pusher ROM (sokoban.asm)', () => {
     }
   });
 
-  it('has a distinct 3x3 icon on its first line', () => {
-    expect(source.split('\n')[0]).toMatch(/^; @icon: [0-9A-F]{3}-[0-9A-F]{3}-[0-9A-F]{3}\s*$/);
+  it('has a distinct 3x3 icon in its metadata', () => {
+    expect(source).toMatch(/^; @icon: [0-9A-F]{3}-[0-9A-F]{3}-[0-9A-F]{3}[ \t]*\r?$/m);
   });
 
   it('level data: 10 enclosed levels, crates = goals, and every listed solution solves its level', () => {

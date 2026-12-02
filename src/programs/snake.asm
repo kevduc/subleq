@@ -1,3 +1,4 @@
+; @title: Snake
 ; @icon: 0B0-0B8-0B0
 ; @desc: Classic snake: eat the red food to grow, don't hit the walls or yourself. Arrows steer; Space restarts.
 ; ============================================================================

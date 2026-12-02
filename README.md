@@ -18,6 +18,15 @@ A browser-based **OISC (One-Instruction Set Computer)** CPU emulator powered exc
   - Export as `.asm`, raw `.subleq` words, or `.json` bundles.
 - **Hardware Fault Diagnostics**: Detects and reports out-of-bounds reads (`MEM_READ_OOB`), invalid writes (`MEM_WRITE_OOB`), read-only MMIO writes (`MEM_WRITE_READONLY`), invalid jump targets (`PC_OUT_OF_BOUNDS`), and optional runaway loop watchdogs with source-line & memory linking.
 
+## Drawing a moving pixel
+
+Open [Bouncing Ball](docs/bouncing-ball.asm) in the emulator and choose **Assemble & Run**. The example is also in Ask AI's system prompt.
+
+- The display is row-major. The pixel at `(x, y)` lives at `VRAM + 32*y + x`. The example stores the row offset directly and moves it by 32 words at a time.
+- Write the pixel's address to `paint + 1`, the destination word of `paint: =-7, 0`. Preserve the literal in the first operand. For `erase: 0, 0`, write the address into both operand words to clear the pixel by subtracting it from itself. Plain `0` is address zero. `=0` refers to a literal zero, so subtracting it leaves the destination unchanged.
+- Draw, yield with `=1, SYNC_VBLANK, erase`, erase the old pixel, then update the position. A negative step increases the position because SUBLEQ subtracts it.
+- Put `; @title: Bouncing Ball`, `; @icon: …`, and `; @desc: …` at the top to include the ROM's metadata with its source.
+
 ## ROM cheat-mode conventions
 
 - Use **Left, Right, Left, Right, Up, Up, then Space**. Count fresh directional presses so holding Up counts once. Breakout accepts the combination while waiting to serve. Crate Pusher and Rift Relay accept it during play, restart the current level on activation, and autoplay the remaining levels.

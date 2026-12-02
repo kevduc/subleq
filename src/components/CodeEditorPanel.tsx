@@ -202,6 +202,12 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
                   frame), <code>MEM_SIZE</code>, <code>HALT</code>.
                 </div>
                 <div>
+                  <strong>Moving pixels:</strong> calculate <code>VRAM + 32 * y + x</code> and
+                  patch the actual instruction words. Set <code>draw + 1</code> for{' '}
+                  <code>draw: =-7, 0</code>. To clear, patch both operands of <code>erase: 0, 0</code>.
+                  Draw the pixel, wait for VBlank, then erase and move.
+                </div>
+                <div>
                   <strong>Sound Chip:</strong> 3 square-wave channels, <code>SND0</code>..
                   <code>SND2</code>. <code>SNDn_NOTE</code> = piano key 1..88 (49 = A4 440 Hz,
                   0 = silent), <code>SNDn_VOL</code> = 0..15, <code>SNDn_LEN</code> = frames until
@@ -212,6 +218,7 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
                 </div>
                 <div>
                   <strong>ROM Metadata:</strong> comment lines travel with the code.{' '}
+                  <code>; @title: My ROM</code> sets the ROM name.{' '}
                   <code>; @icon: 89B-0A0-CCC</code> sets the 3×3 icon (9 palette colors, row by
                   row, hex 0..F); <code>; @desc: ...</code> sets the description.
                 </div>

@@ -65,7 +65,14 @@ describe('Rift Relay ROM', () => {
     const keyPixels = [[11, 23], [10, 24], [12, 24], [13, 24], [14, 24], [11, 25], [14, 25]] as const;
     expect(keyPixels.map(([x, y]) => pixel(x, y))).toEqual([9, 9, 10, 10, 10, 9, 9]);
     expect(pixel(11, 24)).toBe(1); // the hollow head
-    for (let i = 0; i < 9; i++) move('R');
+    for (let i = 0; i < 9; i++) {
+      const before = get('cells');
+      move('R');
+      if (get('cells') > before) {
+        expect([get('SND0_NOTE'), get('SND1_NOTE')]).toEqual([82, 63]);
+        expect([get('SND0_LEN'), get('SND1_LEN')]).toEqual([2, 5]);
+      }
+    }
     expect(get('cells')).toBe(1);
     expect(pixel(0, 0)).toBe(11);
     const center = address('world') + 56 * 96 + 12;
@@ -157,6 +164,7 @@ describe('Rift Relay ROM', () => {
       }
       expect(get('room'), `station ${room + 1}, ended at (${get('px')}, ${get('py')}) with ${get('cells')} cells`).toBe(room + 1);
       expect(portalOpened).toBe(true);
+      expect([get('SND0_NOTE'), get('SND1_NOTE')]).toEqual([52, 46]);
     }
     expect(scrolling).toEqual(new Set(['left', 'right', 'up', 'down']));
     expect(checkedLiftColors).toBe(true);
@@ -170,6 +178,7 @@ describe('Rift Relay ROM', () => {
     expect(get('SND2_NOTE')).toBe(57);
     expect(get('SND2_VOL')).toBe(6);
     frame({ left: true });
+    expect([get('SND0_NOTE'), get('SND1_NOTE')]).toEqual([54, 44]);
     for (let f = 0; f < 6; f++) frame();
     expect(get('room')).toBe(6);
     expect(pixel(16, 21)).toBe(0); // previous pose erased

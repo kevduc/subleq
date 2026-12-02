@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Copy, FileInput, GripHorizontal, Settings } from 'lucide-react';
-import { GeminiError, GeminiTurn, askGemini, splitReply } from '../ai/gemini';
+import { Send, GripHorizontal, Settings } from 'lucide-react';
+import { GeminiError, GeminiTurn, askGemini } from '../ai/gemini';
 import { SUBLEQ_GUIDE } from '../ai/subleqGuide';
+import { AiMessageContent } from './AiMessageContent';
 
 interface AiAssistPanelProps {
   isOpen: boolean;
@@ -9,7 +10,7 @@ interface AiAssistPanelProps {
   model: string;
   source: string;
   errorDraft: { text: string } | null;
-  onUseCode: (code: string) => void;
+  onUseCodeAndRun: (code: string) => void;
   onOpenSettings: () => void;
 }
 
@@ -31,7 +32,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
   model,
   source,
   errorDraft,
-  onUseCode,
+  onUseCodeAndRun,
   onOpenSettings,
 }) => {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -127,36 +128,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
 
         {messages.map((m, i) => (
           <div key={i} className={`ai-msg ai-msg-${m.role}`}>
-            {m.role === 'user'
-              ? m.text
-              : splitReply(m.text).map((part, j) =>
-                  part.kind === 'text' ? (
-                    <p key={j} className="ai-text">
-                      {part.content.trim()}
-                    </p>
-                  ) : (
-                    <div key={j} className="ai-code">
-                      <pre className="mono">{part.content}</pre>
-                      <div className="ai-code-actions">
-                        <button
-                          type="button"
-                          className="btn-primary btn-sm"
-                          onClick={() => onUseCode(part.content)}
-                          title="Replace the editor code with this (then Assemble to run it)"
-                        >
-                          <FileInput size={13} /> Use this code
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-secondary btn-sm"
-                          onClick={() => void navigator.clipboard?.writeText(part.content)}
-                        >
-                          <Copy size={13} /> Copy
-                        </button>
-                      </div>
-                    </div>
-                  )
-                )}
+            <AiMessageContent text={m.text} onUseCodeAndRun={m.role === 'model' ? onUseCodeAndRun : undefined} />
           </div>
         ))}
         {busy && <div className="ai-msg ai-msg-model ai-thinking">Thinking…</div>}
@@ -173,7 +145,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
         <textarea
           ref={inputRef}
           className="input-text ai-input"
-          rows={2}
+          rows={1}
           aria-label="Message for Ask AI"
           value={draft}
           placeholder={apiKey ? 'e.g. "Make the ball faster" (Enter to send, Shift+Enter for a new line)' : 'Add a Gemini key in Settings first'}

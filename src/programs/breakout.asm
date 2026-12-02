@@ -1,3 +1,4 @@
+; @title: Breakout
 ; @icon: 89B-0A0-CCC
 ; @desc: Classic brick breaker with music. Left/Right move the paddle; Space serves the ball.
 ; ============================================================================

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, Trash2, X, Sparkles, HardDrive, Search } from 'lucide-react';
 import { ProgramEntry, ROM_CATEGORIES } from '../programs/presets';
 import { resolveRomIcon } from '../core/romIcon';
-import { romDescription } from '../core/romMeta';
+import { romDescription, romTitle } from '../core/romMeta';
 import { assemble } from '../core/assembler';
 import { MAX_MEM_SIZE, formatBytes } from '../core/memoryMap';
 import { RomIconBadge } from './RomIconBadge';
@@ -33,7 +33,7 @@ interface ProgramLibraryModalProps {
 
 const matchesQuery = (prog: ProgramEntry, query: string) => {
   if (!query) return true;
-  const haystack = `${prog.name} ${prog.description} ${prog.category ?? ''}`.toLowerCase();
+  const haystack = `${romTitle(prog.source) || prog.name} ${prog.description} ${prog.category ?? ''}`.toLowerCase();
   return query
     .toLowerCase()
     .split(/\s+/)
@@ -109,7 +109,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
         <RomIconBadge icon={resolveRomIcon(prog.source, prog.id)} size={30} />
         <div className="program-info">
           <div className="program-name">
-            <span>{prog.name}</span>
+            <span>{romTitle(prog.source) || prog.name}</span>
             {showHint && <span id="bee-garden-start-hint" className="program-start-hint">Start here</span>}
           </div>
           {description && <p className="program-desc">{description}</p>}

@@ -1,3 +1,4 @@
+; @title: Rift Relay
 ; @icon: 0CB-0B0-BC0
 ; @desc: Explore six scrolling relay stations. Jump gaps, dodge patrols and collect three gold keys to unlock each portal.
 ; ============================================================================
@@ -43,6 +44,7 @@
 
 start:
   room, room
+  warp_left, warp_left
 load_room:
   cells, cells
   cheat_idx, cheat_idx
@@ -243,6 +245,9 @@ vertical:
   =0, grounded, vertical_step
   rise, rise
   =-JUMP, rise
+  =0, warp_left, jump_sound
+  Z, Z, vertical_step
+jump_sound:
   SND0_NOTE, SND0_NOTE
   =-56, SND0_NOTE
   SND0_VOL, SND0_VOL
@@ -333,12 +338,20 @@ collect:
   Z, Z, stamp_sprite
 charge_relay:
   =-1, cells
+  ; A short high strike over a slightly longer, lower metallic ring.
+  warp_left, warp_left
+  SND0_NOTE, SND0_NOTE
+  =-82, SND0_NOTE
+  SND0_VOL, SND0_VOL
+  =-10, SND0_VOL
+  SND0_LEN, SND0_LEN
+  =-3, SND0_LEN
   SND1_NOTE, SND1_NOTE
-  =-69, SND1_NOTE
+  =-63, SND1_NOTE
   SND1_VOL, SND1_VOL
-  =-7, SND1_VOL
+  =-5, SND1_VOL
   SND1_LEN, SND1_LEN
-  =-8, SND1_LEN
+  =-6, SND1_LEN
   T, T
   =-CELLS, T
   cells, T, open_hatch
@@ -359,6 +372,7 @@ set_hatch:
   Z, Z, body_next
 
 crash:
+  warp_left, warp_left
   SND1_NOTE, SND1_NOTE
   =-22, SND1_NOTE
   SND1_VOL, SND1_VOL
@@ -367,12 +381,21 @@ crash:
   =-17, SND1_LEN
   Z, Z, load_room
 room_done:
+  ; Two pitches sweep apart through the transition. Station music has channel 2.
+  warp_left, warp_left
+  =-13, warp_left
+  SND0_NOTE, SND0_NOTE
+  =-50, SND0_NOTE
+  SND0_VOL, SND0_VOL
+  =-6, SND0_VOL
+  SND0_LEN, SND0_LEN
+  =-10, SND0_LEN
   SND1_NOTE, SND1_NOTE
-  =-76, SND1_NOTE
+  =-48, SND1_NOTE
   SND1_VOL, SND1_VOL
-  =-9, SND1_VOL
+  =-8, SND1_VOL
   SND1_LEN, SND1_LEN
-  =-22, SND1_LEN
+  =-15, SND1_LEN
   =-1, room
   T, T
   =-ROOMS, T
@@ -380,7 +403,6 @@ room_done:
   Z, Z, load_room
 victory_hud:
   bot, bot
-  SND1_VOL, SND1_VOL
   SND2_VOL, SND2_VOL
   ; All six station lights turn lime.
   =-OPEN, VRAM + 26
@@ -457,11 +479,28 @@ win_draw_pose:
 win_animation_done:
   =-1, win_finished
 win_sync:
+  =0, warp_left, win_vblank
+  warp_return + 2, warp_return + 2
+  =-win_vblank, warp_return + 2
+  Z, Z, warp_step
+win_vblank:
   =1, SYNC_VBLANK, win_frame
 
 sync:
-  Z, Z
+  =0, warp_left, game_vblank
+  warp_return + 2, warp_return + 2
+  =-game_vblank, warp_return + 2
+  Z, Z, warp_step
+game_vblank:
   =1, SYNC_VBLANK, frame
+
+warp_step:
+  =-2, SND0_NOTE
+  =2, SND1_NOTE
+  =1, warp_left
+warp_return:
+  Z, Z, 0
+warp_left: .word 0
 
 ; ============================================================================
 ; HELPERS

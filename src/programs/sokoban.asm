@@ -1,3 +1,4 @@
+; @title: Crate Pusher
 ; @icon: 656-A99-949
 ; @desc: Box-pushing puzzle with 10 levels. Arrows walk and push; Space restarts the level.
 ; ============================================================================

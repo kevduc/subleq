@@ -50,7 +50,14 @@ import { IconEditor } from './components/IconEditor';
 import { RetroDisplay } from './components/RetroDisplay';
 import { RomIconBadge } from './components/RomIconBadge';
 import { SoundOutput, readSoundChannels } from './core/soundOutput';
-import { romDescription } from './core/romMeta';
+import {
+  ensureSourceHasRomTitle,
+  formatTitleComment,
+  romDescription,
+  romTitle,
+  romTitleText,
+  setSourceRomTitle,
+} from './core/romMeta';
 import {
   ensureSourceHasRomIcon,
   formatIconComment,
@@ -80,7 +87,20 @@ export const App: React.FC = () => {
     () => BUILTIN_PROGRAMS.find((p) => p.id === DEFAULT_PROGRAM_ID) ?? BUILTIN_PROGRAMS[0],
     []
   );
-  const restoredSession = useMemo(() => loadWorkspaceSession(), []);
+  const restoredSession = useMemo(() => {
+    const session = loadWorkspaceSession();
+    const builtin = BUILTIN_PROGRAMS.find((prog) => prog.id === session?.programId);
+    // Upgrade an open built-in if its loaded source only predates the title directive.
+    if (!session || !builtin || romTitleText(session.loadedSource) !== null ||
+        setSourceRomTitle(session.loadedSource, builtin.name) !== builtin.source) return session;
+    return {
+      ...session,
+      loadedSource: builtin.source,
+      editorSource: romTitleText(session.editorSource) === null
+        ? setSourceRomTitle(session.editorSource, session.title || builtin.name)
+        : session.editorSource,
+    };
+  }, []);
 
   const initialProgramEntry = useMemo<ProgramEntry>(() => {
     if (!restoredSession) return defaultProgram;
@@ -90,7 +110,7 @@ export const App: React.FC = () => {
       id: restoredSession.programId,
       name: restoredSession.title,
       description: restoredSession.programDescription,
-      source: restoredSession.loadedSource,
+      source: restoredSession.programSource ?? restoredSession.loadedSource,
       builtIn: restoredSession.programBuiltIn,
       autoRun: restoredSession.isRunning,
       updatedAt: Date.now(),
@@ -99,15 +119,13 @@ export const App: React.FC = () => {
 
   const [settings, setSettings] = useState<EmulatorSettings>(initialSettings);
   const [activeProgram, setActiveProgram] = useState<ProgramEntry>(initialProgramEntry);
-  const [programTitle, setProgramTitle] = useState<string>(
-    restoredSession ? restoredSession.title : defaultProgram.name
-  );
   const [editorSource, setEditorSource] = useState<string>(
     restoredSession ? restoredSession.editorSource : defaultProgram.source
   );
   const [loadedSource, setLoadedSource] = useState<string>(
     restoredSession ? restoredSession.loadedSource : defaultProgram.source
   );
+  const programTitle = useMemo(() => romTitleText(editorSource) ?? activeProgram.name, [editorSource, activeProgram.name]);
   const [savedPrograms, setSavedPrograms] = useState<ProgramEntry[]>([]);
   // A custom program counts as saved only while it exists in IndexedDB (deleting it makes it unsaved)
   const isActiveSaved =
@@ -214,12 +232,13 @@ export const App: React.FC = () => {
       programId: activeProgram.id,
       programBuiltIn: activeProgram.builtIn,
       programDescription: activeProgram.description,
-      title: programTitle,
+      title: activeProgram.name,
+      programSource: activeProgram.builtIn ? undefined : activeProgram.source,
       editorSource,
       loadedSource,
       isRunning: isCpuRunning,
     });
-  }, [activeProgram, programTitle, editorSource, loadedSource, isCpuRunning]);
+  }, [activeProgram, editorSource, loadedSource, isCpuRunning]);
 
   // Keyboard Arcade Controls (disabled while typing in editor/inputs)
   useEffect(() => {
@@ -407,23 +426,44 @@ export const App: React.FC = () => {
     [settings.memSize, showNotice]
   );
 
+  const assembleAndRun = useCallback((source: string) => {
+    const count = compileAndLoad(source, true);
+    if (count !== null) {
+      showNotice(`Assembled & running (${count.toLocaleString()} words)`);
+    }
+  }, [compileAndLoad, showNotice]);
+
+  const useAiCodeAndRun = useCallback((source: string) => {
+    setEditorSource(source);
+    assembleAndRun(source);
+  }, [assembleAndRun]);
+
   const loadProgramNow = (prog: ProgramEntry) => {
     const nextMem = memSizeForProgram(prog, settings.memSize);
     if (nextMem !== settings.memSize) {
       updateSettings({ memSize: nextMem });
     }
     setActiveProgram(prog);
-    setProgramTitle(prog.name);
     setEditorSource(prog.source);
     const count = compileAndLoad(prog.source, prog.autoRun ?? true, nextMem);
     if (count !== null) {
-      showNotice(`Loaded "${prog.name}" (${count.toLocaleString()} words)`);
+      showNotice(`Loaded "${romTitle(prog.source) || prog.name}" (${count.toLocaleString()} words)`);
     }
   };
 
-  /** Replace the editor source after an icon-comment rewrite; comments don't change the RAM image. */
+  /** Update source metadata without resetting the running ROM. */
   const applySourceRewrite = (next: string) => {
-    if (editorSource === loadedSource) setLoadedSource(next);
+    if (next === editorSource) return;
+    if (editorSource === loadedSource) {
+      setLoadedSource(next);
+      const movedLines = next.split('\n').length !== editorSource.split('\n').length;
+      const remapped = movedLines ? assemble(next, cpuRef.current.layout.memSize) : null;
+      if (remapped?.ok) loadedAddressToLine.current = remapped.addressToLine;
+      if (diagnosticSource.current === editorSource) {
+        diagnosticSource.current = next;
+        if (remapped) setAsmResult(remapped);
+      }
+    }
     setEditorSource(next);
   };
 
@@ -432,7 +472,8 @@ export const App: React.FC = () => {
     const cleanTitle = programTitle.trim() || 'Untitled SUBLEQ Program';
     const isExistingUserProg = !activeProgram.builtIn;
     const id = isExistingUserProg ? activeProgram.id : `user:${Date.now()}`;
-    const { source } = ensureSourceHasRomIcon(editorSource, activeIcon);
+    const withTitle = ensureSourceHasRomTitle(editorSource, cleanTitle);
+    const { source } = ensureSourceHasRomIcon(withTitle, activeIcon);
     applySourceRewrite(source);
     const saved = await saveUserProgram({
       id,
@@ -445,7 +486,6 @@ export const App: React.FC = () => {
       updatedAt: Date.now(),
     });
     setActiveProgram(saved);
-    setProgramTitle(saved.name);
     const all = await listSavedPrograms();
     setSavedPrograms(all);
     showNotice(`Saved "${saved.name}"`);
@@ -454,7 +494,8 @@ export const App: React.FC = () => {
 
   const handleSaveCopyLocal = async () => {
     const cleanTitle = `${programTitle.trim() || 'Program'} (Copy)`;
-    const { source } = ensureSourceHasRomIcon(editorSource, activeIcon);
+    const withTitle = setSourceRomTitle(editorSource, cleanTitle);
+    const { source } = ensureSourceHasRomIcon(withTitle, activeIcon);
     applySourceRewrite(source);
     const saved = await saveUserProgram({
       id: `user:${Date.now()}`,
@@ -467,7 +508,6 @@ export const App: React.FC = () => {
       updatedAt: Date.now(),
     });
     setActiveProgram(saved);
-    setProgramTitle(saved.name);
     const all = await listSavedPrograms();
     setSavedPrograms(all);
     showNotice(`Saved new copy "${saved.name}"`);
@@ -493,14 +533,15 @@ export const App: React.FC = () => {
         id: `imported:${Date.now()}`,
         name: imported.name,
         description: romDescription(imported.source) || imported.description,
-        source: ensureSourceHasRomIcon(imported.source).source,
+        source: ensureSourceHasRomIcon(
+          ensureSourceHasRomTitle(imported.source, imported.name)
+        ).source,
         builtIn: false,
         autoRun: true,
         preferredMemSize: nextMem,
         updatedAt: Date.now(),
       };
       setActiveProgram(newProg);
-      setProgramTitle(newProg.name);
       setEditorSource(newProg.source);
       const count = compileAndLoad(newProg.source, true, nextMem);
       if (count !== null) {
@@ -529,9 +570,10 @@ export const App: React.FC = () => {
 
   const handleExport = (kind: 'asm' | 'subleq' | 'json') => {
     setExportMenuOpen(false);
-    const slug = slugifyFilename(programTitle);
-    // Exports always carry the icon shown in the UI, so re-importing keeps it
-    const exportSource = ensureSourceHasRomIcon(editorSource, activeIcon).source;
+    const title = programTitle.trim() || 'SUBLEQ Program';
+    const slug = slugifyFilename(title);
+    const withTitle = ensureSourceHasRomTitle(editorSource, title);
+    const exportSource = ensureSourceHasRomIcon(withTitle, activeIcon).source;
     if (kind === 'asm') {
       triggerDownload(`${slug}.asm`, exportSource, 'text/plain');
       showNotice(`Exported ${slug}.asm`);
@@ -547,7 +589,8 @@ export const App: React.FC = () => {
     if (kind === 'subleq') {
       triggerDownload(
         `${slug}.subleq`,
-        `${formatIconComment(activeIcon)}
+        `${formatTitleComment(title)}
+${formatIconComment(activeIcon)}
 ${formatRawWords(compiled.words)}`,
         'text/plain'
       );
@@ -556,7 +599,7 @@ ${formatRawWords(compiled.words)}`,
     }
     const bundle: ExportBundleJson = {
       format: 'subleq-program-v1',
-      name: programTitle.trim() || 'SUBLEQ Program',
+      name: title,
       description: activeProgram.description,
       memSize: settings.memSize,
       icon: activeIcon,
@@ -768,9 +811,9 @@ ${formatRawWords(compiled.words)}`,
             type="text"
             className="program-title-input"
             value={programTitle}
-            onChange={(e) => setProgramTitle(e.target.value)}
+            onChange={(e) => applySourceRewrite(setSourceRomTitle(editorSource, e.target.value))}
             aria-label="Program Title"
-            title="Click to rename program before saving/exporting"
+            title="Rename the ROM (writes the @title line in the code)"
           />
 
           <button
@@ -1004,12 +1047,7 @@ ${formatRawWords(compiled.words)}`,
           errors={asmResult.errors}
           focusLineRequest={focusLineReq}
           onChangeSource={setEditorSource}
-          onAssembleAndRun={() => {
-            const count = compileAndLoad(editorSource, true);
-            if (count !== null) {
-              showNotice(`Assembled & running (${count.toLocaleString()} words)`);
-            }
-          }}
+          onAssembleAndRun={() => assembleAndRun(editorSource)}
           isAiOpen={isAiOpen}
           onToggleAi={() => setIsAiOpen((open) => !open)}
           aiChat={
@@ -1019,10 +1057,7 @@ ${formatRawWords(compiled.words)}`,
               model={settings.aiModel}
               source={editorSource}
               errorDraft={aiErrorDraft}
-              onUseCode={(code) => {
-                setEditorSource(code);
-                showNotice('Code from Ask AI is in the editor: Assemble to run it');
-              }}
+              onUseCodeAndRun={useAiCodeAndRun}
               onOpenSettings={() => setSettingsView('ask-ai')}
             />
           }
@@ -1082,7 +1117,7 @@ ${formatRawWords(compiled.words)}`,
               <p className="confirm-text">
                 “{programTitle}” has changes that aren't saved.{' '}
                 {pendingLoad.kind === 'load'
-                  ? `Loading “${pendingLoad.prog.name}” will replace them.`
+                  ? `Loading “${romTitle(pendingLoad.prog.source) || pendingLoad.prog.name}” will replace them.`
                   : `Importing “${pendingLoad.file.name}” will replace them.`}
               </p>
               <div className="modal-footer">
@@ -1091,7 +1126,7 @@ ${formatRawWords(compiled.words)}`,
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="btn-secondary btn-danger"
                   onClick={() => {
                     const action = pendingLoad;
                     setPendingLoad(null);

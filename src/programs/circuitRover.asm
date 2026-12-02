@@ -1,3 +1,4 @@
+; @title: Circuit Rover
 ; @icon: DDD-C58-DDD
 ; @desc: Maze chase: sweep up sparks, dodge the drones. Arrows steer; Space pauses.
 ; ============================================================================

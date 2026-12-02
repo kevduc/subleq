@@ -10,7 +10,7 @@ import beeGardenAsm from './beeGarden.asm?raw';
 import snakeAsm from './snake.asm?raw';
 import droneSiegeAsm from './droneSiege.asm?raw';
 import riftRelayAsm from './riftRelay.asm?raw';
-import { romDescription } from '../core/romMeta';
+import { romDescription, romTitle } from '../core/romMeta';
 
 export interface ProgramEntry {
   id: string;
@@ -46,7 +46,7 @@ export const DEFAULT_PROGRAM_ID = 'preset:breakout';
 export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   {
     id: 'preset:bee-garden',
-    name: 'Bee Garden',
+    name: romTitle(beeGardenAsm),
     category: 'Tutorials',
     description: romDescription(beeGardenAsm),
     source: beeGardenAsm,
@@ -56,7 +56,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:breakout',
-    name: 'Breakout',
+    name: romTitle(breakoutAsm),
     category: 'Games',
     minMemSize: 8192, // music, text and effects need ~3.4K words of program RAM
     description: romDescription(breakoutAsm),
@@ -67,7 +67,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:circuit-rover',
-    name: 'Circuit Rover',
+    name: romTitle(circuitRoverAsm),
     category: 'Games',
     description: romDescription(circuitRoverAsm),
     source: circuitRoverAsm,
@@ -77,7 +77,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:crate-pusher',
-    name: 'Crate Pusher',
+    name: romTitle(sokobanAsm),
     category: 'Games',
     description: romDescription(sokobanAsm),
     source: sokobanAsm,
@@ -87,7 +87,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:drone-siege',
-    name: 'Drone Siege',
+    name: romTitle(droneSiegeAsm),
     category: 'Games',
     minMemSize: 8192,
     description: romDescription(droneSiegeAsm),
@@ -98,7 +98,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:signal-steps',
-    name: 'Rift Relay',
+    name: romTitle(riftRelayAsm),
     category: 'Games',
     minMemSize: 16384, // the scrolling world uses a 96x64 scratch buffer
     description: romDescription(riftRelayAsm),
@@ -109,7 +109,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:snake',
-    name: 'Snake',
+    name: romTitle(snakeAsm),
     category: 'Games',
     description: romDescription(snakeAsm),
     source: snakeAsm,
@@ -119,7 +119,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:maze-runner',
-    name: 'Maze Runner',
+    name: romTitle(mazeRunnerAsm),
     category: 'Games',
     description: romDescription(mazeRunnerAsm),
     source: mazeRunnerAsm,
@@ -129,7 +129,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:bouncer',
-    name: 'Prism Weaver',
+    name: romTitle(bouncerAsm),
     category: 'Demos',
     description: romDescription(bouncerAsm),
     source: bouncerAsm,
@@ -139,7 +139,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:palette',
-    name: '16-Color Plasma',
+    name: romTitle(paletteAsm),
     category: 'Demos',
     description: romDescription(paletteAsm),
     source: paletteAsm,
@@ -149,7 +149,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:fibonacci',
-    name: 'Fibonacci Explorer',
+    name: romTitle(fibonacciAsm),
     category: 'Demos',
     description: romDescription(fibonacciAsm),
     source: fibonacciAsm,
@@ -159,7 +159,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:fault-demo',
-    name: 'Fault Tester',
+    name: romTitle(faultDemoAsm),
     category: 'Diagnostics',
     description: romDescription(faultDemoAsm),
     source: faultDemoAsm,

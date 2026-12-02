@@ -1,3 +1,4 @@
+; @title: Fibonacci Explorer
 ; @icon: 600-AA0-CCE
 ; @desc: Fibonacci numbers as pixel bars. Arrows step through n; Space shows how F(n-1) + F(n-2) builds F(n).
 ; ============================================================================

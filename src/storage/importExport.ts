@@ -1,5 +1,6 @@
 import { validateMemSize } from '../core/memoryMap';
 import { formatIconComment, normalizeIconCode } from '../core/romIcon';
+import { romTitle } from '../core/romMeta';
 
 export const ACCEPTED_IMPORT_EXTENSIONS = '.asm,.s,.subleq,.sq,.txt,.json';
 
@@ -82,7 +83,7 @@ export function parseImportedFile(filename: string, content: string): ImportedPr
         typeof rawMem === 'number' && validateMemSize(rawMem).valid ? rawMem : undefined;
 
       if (typeof obj.source === 'string') {
-        return { name, description, source: obj.source, preferredMemSize };
+        return { name: romTitle(obj.source) || name, description, source: obj.source, preferredMemSize };
       }
       if (Array.isArray(obj.words) && obj.words.every((n) => typeof n === 'number')) {
         const raw = formatRawWords((obj.words as number[]).map((n) => n | 0));
@@ -108,7 +109,7 @@ ${raw}` : raw,
   }
 
   return {
-    name: baseName,
+    name: romTitle(content) || baseName,
     description: `Imported from ${filename}`,
     source: content,
   };

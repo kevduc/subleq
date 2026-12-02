@@ -25,6 +25,13 @@ describe('Import / Export (.asm, .subleq, .json)', () => {
     expect(imported.source).toBe('subleq 0, 0, -1');
   });
 
+  it('prefers the source title over the filename and JSON bundle name', () => {
+    const source = '// @Title:  A new ROM  \r\n0 0 -1';
+    expect(parseImportedFile('old-name.subleq', source).name).toBe('A new ROM');
+    expect(parseImportedFile('old-name.json', JSON.stringify({ name: 'Old Name', source })).name)
+      .toBe('A new ROM');
+  });
+
   it('imports raw JSON numeric arrays and formats them into 3-word SUBLEQ lines', () => {
     const imported = parseImportedFile('raw.json', '[3, 3, -1, 42]');
     expect(imported.source).toContain('3');

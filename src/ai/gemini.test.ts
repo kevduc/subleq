@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askGemini, listGeminiModels, readReply, splitReply } from './gemini';
+import { askGemini, listGeminiModels, readReply } from './gemini';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -62,14 +62,5 @@ describe('Gemini client', () => {
     await expect(askGemini({ apiKey: 'k', model: 'gemini-nano-banana-2.1', system: '', turns: [] }))
       .rejects.toThrow(/text chat model/);
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('splits replies into text and code blocks', () => {
-    const parts = splitReply('Here:\n```asm\nZ, Z, HALT\n```\nDone.');
-    expect(parts).toEqual([
-      { kind: 'text', content: 'Here:\n' },
-      { kind: 'code', content: 'Z, Z, HALT\n' },
-      { kind: 'text', content: '\nDone.' },
-    ]);
   });
 });

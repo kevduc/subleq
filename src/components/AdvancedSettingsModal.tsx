@@ -339,9 +339,11 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               <input
                 id="ai-key-input"
                 ref={apiKeyRef}
-                type="password"
+                type="text"
                 autoComplete="off"
-                className="input-text mono"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="input-text mono api-key-input"
                 value={aiKey}
                 onChange={(e) => setAiKey(e.target.value)}
                 placeholder="Paste your key"

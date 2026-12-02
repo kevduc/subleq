@@ -1,3 +1,4 @@
+; @title: 16-Color Plasma
 ; @icon: 89A-9AB-ABC
 ; @desc: Animated 16-color raster waves. Up/Down rotate the flow, Left/Right change speed; hold Space to mirror.
 ; ============================================================================
