@@ -44,6 +44,7 @@ start:
 ; place the keeper, reset effects, then render the frame.
 ; ============================================================================
 load_cur:
+  cheat_idx, cheat_idx
   src, src
   NEG_LEVELS, src
   k, k
@@ -135,7 +136,8 @@ ld_done:
   NEG_SPR_BOXG, spr_tab + 5  ; crates on goals drawn plain (not sparkling)
   flt, flt
   NEG_ONE, flt
-  Z, Z, render
+  Z, bot, render
+  Z, Z, cheat_load_route
 
 ; ============================================================================
 ; Per-frame loop
@@ -206,6 +208,7 @@ d_repeat:
 d_fresh:
   rep, rep
   NEG_REP_DELAY, rep
+  Z, bot, cheat_track
 d_done:
 
   ; --- dispatch on mode: 0 playing, 1 celebrating, 2 win screen ---
@@ -260,6 +263,7 @@ cel_end:
   Z, T
   Z, Z
   NINE, T, load_cur          ; level <= 9 -> play it
+  bot, bot                   ; the win screen ends autoplay
   NEG_TWO, mode              ; all solved -> win screen (level 10 = win art)
   SND0_NOTE, SND0_NOTE
   NEG_64, SND0_NOTE
@@ -298,7 +302,12 @@ fl_tog:
   Z, Z, render
 
 playing:
+  Z, bot, pl_manual
+  Z, Z, cheat_play
+pl_manual:
   Z, aedge, pl_dir           ; no fresh Action
+  Z, Z, cheat_confirm
+restart_cur:
   SND1_NOTE, SND1_NOTE       ; restart blip
   NEG_37, SND1_NOTE
   SND1_VOL, SND1_VOL
@@ -858,3 +867,163 @@ levels:
 ;   ____@_____
   .word 0, 0, 360, 2880, 2925, 23400, 2925, 23400, 2925, 23400
   .word 365, 23360, 45, 23040, 5, 20480, 0, 0, 6, 0
+
+; ============================================================================
+; CHEAT MODE: Left, Right, Left, Right, Up, Up, then Space.
+; Restart the current level and play its route, then each remaining level.
+; ============================================================================
+
+.const BOT_STEP_FRAMES = 4
+.const RUN_STRIDE = 16
+
+; Check fresh arrow presses using the same direction IDs as the manual controls.
+cheat_track:
+  Z, mode, cheat_read        ; only track the combo while playing
+  Z, Z, d_done
+cheat_read:
+  rd_cheat, rd_cheat
+  =-cheat_seq, rd_cheat
+  cheat_idx, Z
+  Z, rd_cheat
+  Z, Z
+  T, T
+rd_cheat:
+  0, T
+  dir, Z
+  Z, T                       ; T = dir - expected
+  Z, Z
+  Z, T, cheat_match_check
+  Z, Z, cheat_miss
+cheat_match_check:
+  NEG_ONE, T, cheat_miss      ; difference < 0
+  NEG_ONE, cheat_idx
+  Z, Z, d_done
+cheat_miss:
+  cheat_idx, cheat_idx
+  T, T
+  =-1, T
+  dir, T, cheat_prefix       ; a Left can start the next attempt
+  Z, Z, d_done
+cheat_prefix:
+  NEG_ONE, cheat_idx
+  Z, Z, d_done
+
+; Space starts autoplay only after the full six-arrow combo.
+cheat_confirm:
+  T, T
+  =-6, T
+  cheat_idx, T, cheat_on
+  Z, Z, restart_cur
+cheat_on:
+  NEG_ONE, bot
+  Z, Z, load_cur
+
+cheat_load_route:
+  rd_route, rd_route
+  =-cheat_routes, rd_route
+  level, Z
+  Z, rd_route
+  Z, Z
+  bot_ptr, bot_ptr
+rd_route:
+  0, Z
+  Z, bot_ptr
+  Z, Z
+  bot_wait, bot_wait
+  bot_run, bot_run
+  Z, Z, render
+
+; Take one ordinary move every BOT_STEP_FRAMES.
+cheat_play:
+  ONE, bot_wait, bot_step
+  Z, Z, sync
+bot_step:
+  bot_wait, bot_wait
+  =-BOT_STEP_FRAMES, bot_wait
+  Z, bot_run, bot_read_run
+  Z, Z, bot_move
+bot_read_run:
+  rd_run, rd_run
+  bot_ptr, Z
+  Z, rd_run
+  Z, Z
+  bot_run, bot_run
+rd_run:
+  0, Z
+  Z, bot_run
+  Z, Z
+  Z, bot_run, bot_exhausted   ; guard against a route ending before the level is solved
+  NEG_ONE, bot_ptr
+  rd_offset, rd_offset
+  =-bot_offsets, rd_offset
+bot_decode:
+  =RUN_STRIDE, bot_run, bot_offset
+  NEG_ONE, rd_offset
+  Z, Z, bot_decode
+bot_offset:
+  =-RUN_STRIDE, bot_run
+  bot_delta, bot_delta
+rd_offset:
+  0, Z
+  Z, bot_delta
+  Z, Z
+bot_move:
+  ONE, bot_run
+  dofs, dofs
+  bot_delta, Z
+  Z, dofs
+  Z, Z, do_move
+bot_exhausted:
+  bot, bot
+  Z, Z, load_cur
+
+bot:         .word 0
+cheat_idx:   .word 0
+bot_ptr:     .word 0
+bot_wait:    .word 0
+bot_run:     .word 0
+bot_delta:   .word 0
+cheat_seq:   .word 1, 2, 1, 2, 3, 3, 0
+bot_offsets: .word -1, 1, -10, 10
+cheat_routes:
+  .word cheat_route_1, cheat_route_2, cheat_route_3, cheat_route_4, cheat_route_5
+  .word cheat_route_6, cheat_route_7, cheat_route_8, cheat_route_9, cheat_route_10
+
+; Each word is 16 * direction index (L/R/U/D) + run length (1..16).
+; Zero marks the end of a route.
+cheat_route_1:
+  .word 18, 0
+cheat_route_2:
+  .word 34, 18, 49, 17, 49, 18, 34, 1, 49, 2, 33, 2, 49, 20, 33, 17
+  .word 49, 0
+cheat_route_3:
+  .word 1, 49, 1, 35, 17, 49, 33, 19, 50, 1, 49, 17, 35, 1, 49, 0
+cheat_route_4:
+  .word 18, 34, 3, 19, 50, 4, 35, 51, 18, 33, 49, 18, 34, 3, 17, 50
+  .word 2, 34, 0
+cheat_route_5:
+  .word 17, 51, 1, 50, 19, 36, 1, 17, 52, 2, 33, 17, 49, 18, 34, 1
+  .word 34, 1, 33, 2, 49, 17, 50, 1, 50, 20, 34, 1, 34, 1, 33, 1
+  .word 50, 33, 19, 52, 2, 33, 1, 18, 49, 17, 33, 0
+cheat_route_6:
+  .word 49, 2, 35, 17, 33, 17, 33, 18, 49, 3, 18, 49, 2, 18, 33, 17
+  .word 49, 2, 50, 17, 33, 1, 34, 18, 49, 2, 19, 49, 2, 33, 1, 50
+  .word 17, 49, 2, 0
+cheat_route_7:
+  .word 1, 34, 17, 34, 1, 17, 50, 2, 34, 50, 17, 50, 20, 36, 2, 33
+  .word 1, 49, 2, 50, 19, 3, 34, 18, 49, 33, 2, 50, 18, 1, 50, 17
+  .word 33, 0
+cheat_route_8:
+  .word 17, 34, 3, 50, 2, 36, 18, 33, 17, 49, 18, 33, 18, 49, 2, 33
+  .word 2, 50, 34, 18, 49, 1, 33, 1, 49, 3, 52, 18, 34, 17, 1, 50
+  .word 2, 36, 19, 49, 33, 20, 52, 1, 49, 1, 34, 51, 3, 35, 0
+cheat_route_9:
+  .word 33, 1, 33, 18, 1, 50, 17, 1, 34, 17, 49, 17, 49, 33, 2, 50
+  .word 1, 17, 34, 1, 49, 1, 33, 50, 33, 18, 49, 1, 17, 34, 18, 50
+  .word 34, 2, 50, 17, 49, 1, 35, 17, 49, 1, 50, 18, 2, 34, 17, 49
+  .word 33, 17, 49, 0
+cheat_route_10:
+  .word 3, 34, 17, 1, 50, 21, 35, 2, 49, 17, 33, 17, 49, 18, 50, 1
+  .word 50, 3, 50, 3, 34, 17, 34, 1, 34, 19, 33, 20, 51, 4, 20, 34
+  .word 2, 49, 34, 2, 49, 17, 33, 17, 49, 18, 50, 2, 17, 50, 3, 50
+  .word 3, 34, 22, 0

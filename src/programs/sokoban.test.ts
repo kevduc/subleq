@@ -462,6 +462,34 @@ describe('Crate Pusher ROM (sokoban.asm)', () => {
     expect(r.pip(1)).toEqual([SLATE, SLATE]);
   });
 
+  it('plays all ten levels after entering the Breakout cheat combo', () => {
+    const r = boot(4096);
+    r.frame();
+    for (const move of 'LRLRU') r.tap(KEY[move as Dir]);
+    r.tap('action');
+    expect(r.sym('bot')).toBe(0);
+
+    for (const move of 'LRLRUU') r.tap(KEY[move as Dir]);
+    expect(r.sym('bot')).toBe(0);
+    r.frame({ action: true });
+    expect(r.sym('bot')).toBe(1);
+    expect(r.board()).toEqual(decode(LEVELS[0].rows).board);
+
+    for (const [i, { rows, solution }] of LEVELS.entries()) {
+      expect(r.sym('level')).toBe(i);
+      const frameLimit = 4 * solution.length + 1;
+      for (let f = 0; f < frameLimit && r.sym('mode') === 0; f++) r.frame();
+      expect(r.sym('mode'), `level ${i + 1} wasn't solved`).toBe(1);
+      expect(r.board()).toEqual(simulate(rows, solution).board);
+      for (let f = 0; f < CEL_FRAMES; f++) r.frame();
+    }
+    expect(r.sym('mode')).toBe(2);
+    expect(r.sym('bot')).toBe(0);
+    r.tap('action');
+    expect(r.sym('level')).toBe(0);
+    expect(r.board()).toEqual(decode(LEVELS[0].rows).board);
+  });
+
   it('plays sounds: footstep tick, push thud, goal chime', () => {
     const r = boot();
     r.frame();
