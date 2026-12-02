@@ -381,6 +381,13 @@ do_ball_step:
   Z, Z, commit_x
 
 bounce_wall_x:
+  ; sound: wall tick (F4)
+  SND1_NOTE, SND1_NOTE
+  SN_45, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  SN_5, SND1_VOL
+  SND1_LEN, SND1_LEN
+  SN_2, SND1_LEN
   ; Negate ball_dx: ball_dx = -ball_dx
   T1, T1
   ball_dx, T1                ; T1 = -ball_dx
@@ -477,6 +484,13 @@ step_vertical:
   Z, Z, check_paddle_hit
 
 bounce_ceiling:
+  ; sound: ceiling tick (F4)
+  SND1_NOTE, SND1_NOTE
+  SN_45, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  SN_5, SND1_VOL
+  SND1_LEN, SND1_LEN
+  SN_2, SND1_LEN
   ball_dy, ball_dy
   NEG_ONE, ball_dy           ; ball_dy = +1 (downward)
   cand_y, cand_y
@@ -521,6 +535,13 @@ pad_ge_left:
   Z, Z, apply_cand_y         ; missed right of paddle
 
 paddle_bounced:
+  ; sound: paddle bonk (C5)
+  SND0_NOTE, SND0_NOTE
+  SN_52, SND0_NOTE
+  SND0_VOL, SND0_VOL
+  SN_10, SND0_VOL
+  SND0_LEN, SND0_LEN
+  SN_3, SND0_LEN
   ball_dy, ball_dy
   ONE, ball_dy               ; ball_dy = -1 (upward)
   cand_y, cand_y
@@ -632,6 +653,13 @@ erase_life_2:
   VRAM + 3, VRAM + 3
 
 after_life_pip:
+  ; sound: life lost: low buzz (C3)
+  SND2_NOTE, SND2_NOTE
+  SN_28, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  SN_12, SND2_VOL
+  SND2_LEN, SND2_LEN
+  SN_24, SND2_LEN
   ; Death animation: paddle flashes crimson 3 times
   anim_i, anim_i
   NEG_3, anim_i
@@ -711,12 +739,26 @@ after_draw_ball:
 ; The score on Row 0 is left intact; the banner is painted on Row 31.
 ; ============================================================================
 win_screen:
+  ; sound: victory tone (A5)
+  SND2_NOTE, SND2_NOTE
+  SN_61, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  SN_12, SND2_VOL
+  SND2_LEN, SND2_LEN
+  SN_40, SND2_LEN
   neg_banner, neg_banner
   ELEVEN, neg_banner         ; Neon Lime victory band
   neg_curtain, neg_curtain
   THREE, neg_curtain         ; Emerald curtain
   Z, Z, end_round
 game_over_screen:
+  ; sound: game over drone (E2)
+  SND2_NOTE, SND2_NOTE
+  SN_20, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  SN_12, SND2_VOL
+  SND2_LEN, SND2_LEN
+  SN_50, SND2_LEN
   neg_banner, neg_banner
   EIGHT, neg_banner          ; Crimson game over band
   neg_curtain, neg_curtain
@@ -847,6 +889,13 @@ wait_for_key:
 ; SUBROUTINE: destroy_brick_at (aligns hit_x to 4-pixel boundary & clears 4px)
 ; ============================================================================
 destroy_brick_at:
+  ; sound: brick break blip (E6)
+  SND0_NOTE, SND0_NOTE
+  SN_64, SND0_NOTE
+  SND0_VOL, SND0_VOL
+  SN_10, SND0_VOL
+  SND0_LEN, SND0_LEN
+  SN_4, SND0_LEN
   ; Align hit_x down to multiple of 4: aligned_x = (hit_x / 4) * 4
   aligned_x, aligned_x
   rem_x, rem_x
@@ -1137,6 +1186,13 @@ blink_ball:
   bl_i, bl_i
   NEG_3, bl_i
 blink_loop:
+  ; sound: get-ready beep (C#5) on each blink
+  SND1_NOTE, SND1_NOTE
+  SN_57, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  SN_7, SND1_VOL
+  SND1_LEN, SND1_LEN
+  SN_4, SND1_LEN
   plot_x, plot_x
   Z, Z
   ball_x, Z
@@ -1177,6 +1233,23 @@ ret_blink:
 ; CONSTANTS & VARIABLES
 ; ============================================================================
 Z:          .word 0
+SN_2:      .word -2
+SN_3:      .word -3
+SN_4:      .word -4
+SN_5:      .word -5
+SN_7:      .word -7
+SN_10:     .word -10
+SN_12:     .word -12
+SN_20:     .word -20
+SN_24:     .word -24
+SN_28:     .word -28
+SN_40:     .word -40
+SN_45:     .word -45
+SN_50:     .word -50
+SN_52:     .word -52
+SN_57:     .word -57
+SN_61:     .word -61
+SN_64:     .word -64
 T1:         .word 0
 ONE:        .word 1
 FOUR:       .word 4

@@ -155,6 +155,38 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(cpu.mem[vram + 8 + scorePips]).toBe(0);
   });
 
+  it('Breakout plays sound effects: blink beeps, paddle/brick blips, and a low tone on a lost life', () => {
+    const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
+    const asm = assemble(breakout.source, 65536);
+    const cpu = new SubleqCPU({ memSize: 65536 });
+    cpu.loadProgram(asm.words, true);
+    const reg = (name: string) => cpu.mem[asm.symbols.get(name)!];
+    const sym = (name: string) => cpu.mem[asm.symbols.get(name)!];
+    const heard = new Set<string>();
+    const listen = () => {
+      for (const ch of [0, 1, 2]) {
+        if (reg(`SND${ch}_VOL`) > 0) heard.add(`${ch}:${reg(`SND${ch}_NOTE`)}`);
+      }
+    };
+    // Track the ball for a while (blink beeps, paddle and brick blips)...
+    for (let f = 0; f < 400; f++) {
+      cpu.setInputs({ left: sym('ball_x') < sym('paddle_x') + 2, right: sym('ball_x') > sym('paddle_x') + 3 });
+      expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+      listen();
+    }
+    // ...then let a ball through
+    const lives = sym('lives');
+    for (let f = 0; f < 2000 && sym('lives') === lives; f++) {
+      cpu.setInputs({ left: sym('paddle_x') > 0, right: false });
+      cpu.runSlice(100_000);
+      listen();
+    }
+    expect(heard).toContain('1:57'); // get-ready beep
+    expect(heard).toContain('0:52'); // paddle
+    expect(heard).toContain('0:64'); // brick
+    expect(heard).toContain('2:28'); // life lost
+  });
+
   it('runs Prism Weaver with non-repeating trajectory, directional steering, and Space pause', () => {
     const prism = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:bouncer')!;
     const asm = assemble(prism.source, 4096);

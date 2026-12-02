@@ -22,7 +22,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:breakout',
     name: 'Breakout (SUBLEQ Arcade)',
     description:
-      'Playable 32×32 Breakout clone in 100% SUBLEQ. Left/Right (A/D) moves paddle; Space/Up restarts after Win/Game Over. Your best score stays on the HUD in navy until a full reset; animated start, death and game over.',
+      'Playable 32×32 Breakout clone in 100% SUBLEQ. Left/Right (A/D) moves paddle; Space/Up restarts after Win/Game Over. Best score stays on the HUD in navy until a full reset; animated, with sound effects.',
     source: breakoutAsm,
     builtIn: true,
     autoRun: true,
