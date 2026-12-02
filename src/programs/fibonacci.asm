@@ -1,313 +1,361 @@
-; @icon: CCC-CEE-000
+; @icon: 600-AA0-CCE
 ; ============================================================================
 ; FIBONACCI EXPLORER
 ; ============================================================================
-; Shows F(n) as an "area bar": exactly F(n) pixels filling the 28 lower rows
-; left-to-right, top-to-bottom (896 cells, so up to F(15) = 610 fits).
-; Row 1 is a HUD of 15 pips: one per index, the current index n in white,
-; earlier ones lit in the mode color, later ones dim slate.
+; The sequence as a vertical list of bars: F(k) is a bar of exactly F(k) pixels
+; (long bars wrap onto the next rows), one item under the other.
 ;
-; Stack mode splits the same area into two runs laid end to end:
-;   F(n-1) pixels in cyan, then F(n-2) pixels in magenta
-; which together cover exactly the F(n) cells: F(n) = F(n-1) + F(n-2).
-; (Using F(0) = 0 and F(-1) = 1, the identity holds from n = 1.)
+; Stack mode (Space): every bar F(k) is split into F(k-1) cyan pixels followed
+; by F(k-2) magenta pixels, i.e. the two bars above it laid end to end.
 ;
-; Controls (one step per key press, holding does not repeat):
-;   Right (D)            -> next Fibonacci number (n + 1, stops at n = 15)
-;   Left  (A)            -> previous Fibonacci number (n - 1, stops at n = 1)
-;   Action (Space)       -> toggle stack mode on / off
+; Row 0 shows the first visible index n as white pips (and a magenta pip on the
+; right in stack mode).
+;
+; Controls (one step per press):
+;   Right / Down  -> scroll to later numbers
+;   Left  / Up    -> scroll back
+;   Space         -> toggle stack mode
+;
+; Written with `=value` literals (no hand-made NEG_* constants) and without the
+; optional `subleq` mnemonic.
 ; ============================================================================
 
-.const AREA       = VRAM + 128          ; first cell of row 4
-.const AREA_CELLS = 896                 ; rows 4..31
-.const MAX_N      = 15                  ; F(15) = 610 <= 896 < F(16) = 987
+.const MAX_N = 16                 ; F(16) = 987 still fits on screen alone
+.const END = VRAM + 1024          ; one past the last VRAM cell
 
-; --- one-time setup: navy separator line on row 3 ---------------------------
-start:
-  ptr, ptr
-  NEG_SEP_ROW, ptr
-  cnt, cnt
-  NEG_32, cnt
-  negcol, negcol
-  ONE, negcol                ; negcol = -1 (navy)
-  fill_ret + 2, fill_ret + 2
-  RET_SEP, fill_ret + 2
-  Z, Z, fill
-after_sep:
-
-; ============================================================================
-; Per-frame loop
-; ============================================================================
 frame:
-  ; --- Right: rising-edge detect -> n += 1 (clamped at MAX_N) ---
-  cur, cur
-  IN_RIGHT, cur              ; cur = -right
+  ; ---- Right/Down: next (edge detected) -----------------------------------
   T, T
-  cur, T                     ; T = right
-  prev_r, T                  ; T = right - prev_r  (> 0 only on a fresh press)
-  prev_r, prev_r
-  cur, prev_r                ; prev_r = right
-  Z, T, chk_left
+  IN_RIGHT, T
+  IN_DOWN, T                       ; T = -(right + down)
+  =-1, T, next_held                ; T + 1 <= 0 -> held
+  next_prev, next_prev
+  Z, Z, check_back
+next_held:
+  T, T
+  Z, Z
+  next_prev, Z
+  Z, T                             ; T = held last frame?
+  next_prev, next_prev
+  =-1, next_prev
+  =0, T, do_next                   ; not held before -> fresh press
+  Z, Z, check_back
+do_next:
+  T, T
+  =-MAX_N, T                       ; T = MAX_N
+  n, T, check_back                 ; MAX_N - n <= 0 -> already at the end
+  =-1, n                           ; n += 1
+
+  ; ---- Left/Up: back (edge detected) -------------------------------------
+check_back:
+  T, T
+  IN_LEFT, T
+  IN_UP, T
+  =-1, T, back_held
+  back_prev, back_prev
+  Z, Z, check_action
+back_held:
+  T, T
+  Z, Z
+  back_prev, Z
+  Z, T
+  back_prev, back_prev
+  =-1, back_prev
+  =0, T, do_back
+  Z, Z, check_action
+do_back:
   T, T
   Z, Z
   n, Z
-  Z, T                       ; T = n
-  Z, Z
-  N_MAX_MINUS_1, T, inc_n    ; n <= MAX_N - 1 -> may step
-  Z, Z, chk_left
-inc_n:
-  NEG_ONE, n
+  Z, T                             ; T = n
+  =1, T, check_action              ; n - 1 <= 0 -> already at the start
+  =1, n                            ; n -= 1
 
-chk_left:
-  ; --- Left: rising-edge detect -> n -= 1 (clamped at 1) ---
-  cur, cur
-  IN_LEFT, cur
+  ; ---- Space: toggle stack mode (edge detected) --------------------------
+check_action:
   T, T
-  cur, T
-  prev_l, T
-  prev_l, prev_l
-  cur, prev_l
-  Z, T, chk_action
+  =-1, T
+  IN_ACTION, T, act_held           ; 1 - action <= 0 -> held
+  act_prev, act_prev
+  Z, Z, draw
+act_held:
   T, T
+  Z, Z
+  act_prev, Z
+  Z, T
+  act_prev, act_prev
+  =-1, act_prev
+  =0, T, toggle
+  Z, Z, draw
+toggle:
+  T, T
+  Z, Z
+  stack, Z
+  Z, T                             ; T = stack
+  stack, stack
+  =-1, stack
+  T, stack                         ; stack = 1 - stack
+
+  ; ---- Draw ---------------------------------------------------------------
+draw:
+  ; clear the screen
+  f_ptr, f_ptr
+  =-VRAM, f_ptr
+  f_len, f_len
+  =-1024, f_len
+  f_neg, f_neg
+  ret_fill + 2, ret_fill + 2
+  =-after_clear, ret_fill + 2
+  Z, Z, fill
+after_clear:
+  ; HUD: n white pips on row 0
+  f_ptr, f_ptr
+  =-VRAM, f_ptr
+  f_len, f_len
   Z, Z
   n, Z
-  Z, T                       ; T = n
-  Z, Z
-  ONE, T, chk_action         ; n <= 1 -> stay
-  ONE, n
-
-chk_action:
-  ; --- Action: rising-edge detect -> mode = 1 - mode ---
-  cur, cur
-  IN_ACTION, cur
-  T, T
-  cur, T
-  prev_a, T
-  prev_a, prev_a
-  cur, prev_a
-  Z, T, compute
+  Z, f_len
+  f_neg, f_neg
+  =7, f_neg
+  ret_fill + 2, ret_fill + 2
+  =-after_hud, ret_fill + 2
+  Z, Z, fill
+after_hud:
+  ; stack mode marker: magenta pip at the right end of row 0
   T, T
   Z, Z
-  mode, Z
-  Z, T                       ; T = mode
-  Z, Z
-  mode, mode
-  T, mode                    ; mode = -old
-  NEG_ONE, mode              ; mode = 1 - old
+  stack, Z
+  Z, T
+  =0, T, skip_marker
+  VRAM + 31, VRAM + 31
+  =-14, VRAM + 31
+skip_marker:
 
-; --- p1 = F(n), p2 = F(n-1), fm2 = F(n-2) ----------------------------------
-compute:
-  p1, p1                     ; p1 = F(0) = 0
-  p2, p2
-  NEG_ONE, p2                ; p2 = F(-1) = 1
-  i, i
-  Z, Z
-  n, Z
-  Z, i                       ; i = n (>= 1)
-  Z, Z
-fib_loop:
-  nx, nx
-  p1, Z
-  p2, Z
-  Z, nx                      ; nx = p1 + p2
-  Z, Z
-  p2, p2
-  p1, Z
-  Z, p2                      ; p2 = p1
-  Z, Z
-  p1, p1
-  nx, Z
-  Z, p1                      ; p1 = nx
-  Z, Z
-  ONE, i, fib_done
-  Z, Z, fib_loop
-fib_done:
-  fm2, fm2
-  p1, Z
-  Z, fm2
-  Z, Z
-  p2, fm2                    ; fm2 = F(n) - F(n-1) = F(n-2)
-
-  ; --- pick segments by mode ---
-  T, T
-  Z, Z
-  mode, Z
-  Z, T                       ; T = mode
-  Z, Z
-  Z, T, plain_mode
-stack_mode:
-  s1, s1
-  Z, Z
-  p2, Z
-  Z, s1                      ; s1 = F(n-1)
-  s2, s2
-  Z, Z
-  fm2, Z
-  Z, s2                      ; s2 = F(n-2)
-  nc1, nc1
-  COL_CYAN, nc1
-  Z, Z, draw_hud
-plain_mode:
-  s1, s1
-  Z, Z
-  p1, Z
-  Z, s1                      ; s1 = F(n)
-  s2, s2                     ; s2 = 0
-  nc1, nc1
-  COL_YELLOW, nc1
-
-; --- HUD: 15 pips on row 1 at x = 1, 3, ..., 29 -----------------------------
-draw_hud:
-  ptr, ptr
-  NEG_PIP0, ptr
+  ; F(0) = 0 and F(-1) = 1, so starting from a = 1, b = 0 gives F(1) = 1, F(2) = 1, ...
+  a, a
+  =-1, a
+  b, b
   k, k
+  =-1, k
+  ; fast-forward to the first visible item n
+skip_loop:
+  T, T
   Z, Z
   n, Z
-  Z, k                       ; k = n
-  j, j
-  NEG_MAX_N, j               ; j = 15 pips
-pip_loop:
-  negcol, negcol
+  Z, T
+  k, T, items                      ; n - k <= 0 -> reached n
+  ret_step + 2, ret_step + 2
+  =-skip_loop, ret_step + 2
+  Z, Z, step
+
+items:
+  odd, odd                         ; first visible item is always yellow
+  row_start, row_start
+  =-(VRAM + 32), row_start         ; first item on row 1
+item_loop:
+  ; stop when the next item would start below the screen
+  T, T
+  =-END, T
+  row_start, T, frame_end          ; END - row_start <= 0
+  ; c = a + b = F(k)
+  c, c
+  Z, Z
+  a, Z
+  b, Z
+  Z, c
+
+  ; stack mode splits items k >= 3; F(1), F(2) stay plain
+  T, T
+  Z, Z
+  stack, Z
+  Z, T
+  =0, T, plain
   T, T
   Z, Z
   k, Z
-  Z, T                       ; T = k
-  Z, Z
-  Z, T, pip_dim              ; k <= 0 -> past n
-  ONE, T, pip_cur            ; k == 1 -> this pip is n
-  Z, Z
-  nc1, Z
-  Z, negcol                  ; negcol = nc1 (lit, mode color)
-  Z, Z, pip_draw
-pip_cur:
-  COL_WHITE, negcol
-  Z, Z, pip_draw
-pip_dim:
-  COL_SLATE, negcol
-pip_draw:
-  Z, Z
-  cnt, cnt
-  NEG_ONE, cnt               ; cnt = 1
-  fill_ret + 2, fill_ret + 2
-  RET_PIP, fill_ret + 2
-  Z, Z, fill
-after_pip:
-  NEG_ONE, ptr               ; skip the gap cell (fill already advanced 1)
-  ONE, k
-  ONE, j, draw_area
-  Z, Z, pip_loop
+  Z, T
+  =2, T, plain                     ; k - 2 <= 0
 
-; --- area: s1 cells of color 1, s2 cells of color 2, rest black -------------
-draw_area:
-  ptr, ptr
-  NEG_AREA, ptr
-  cnt, cnt
+  ; F(k-1) cyan, then F(k-2) magenta right after it
+  f_ptr, f_ptr
   Z, Z
-  s1, Z
-  Z, cnt
+  row_start, Z
+  Z, f_ptr
+  f_len, f_len
   Z, Z
-  negcol, negcol
-  Z, Z
-  nc1, Z
-  Z, negcol                  ; negcol = nc1
-  Z, Z
-  fill_ret + 2, fill_ret + 2
-  RET_SEG1, fill_ret + 2
+  b, Z
+  Z, f_len
+  f_neg, f_neg
+  =12, f_neg
+  ret_fill + 2, ret_fill + 2
+  =-after_left, ret_fill + 2
   Z, Z, fill
-after_seg1:
-  cnt, cnt
+after_left:
+  f_ptr, f_ptr
   Z, Z
-  s2, Z
-  Z, cnt
+  row_start, Z
+  b, Z
+  Z, f_ptr                         ; right after the F(k-1) part
+  f_len, f_len
   Z, Z
-  negcol, negcol
-  COL_MAGENTA, negcol
-  fill_ret + 2, fill_ret + 2
-  RET_SEG2, fill_ret + 2
+  a, Z
+  Z, f_len
+  f_neg, f_neg
+  =14, f_neg
+  ret_fill + 2, ret_fill + 2
+  =-advance, ret_fill + 2
   Z, Z, fill
-after_seg2:
-  cnt, cnt
-  NEG_AREA_CELLS, cnt
-  s1, cnt
-  s2, cnt                    ; cnt = 896 - s1 - s2 (> 0, ends exactly at VRAM end)
-  negcol, negcol             ; black
-  fill_ret + 2, fill_ret + 2
-  RET_SEG3, fill_ret + 2
-  Z, Z, fill
-after_seg3:
-  ONE, SYNC_VBLANK, frame
 
-; ============================================================================
-; fill: write `cnt` cells of color -negcol starting at ptr; ptr += cnt.
-; Returns through fill_ret + 2 (patched by the caller). cnt <= 0 is a no-op.
-; ============================================================================
-fill:
+plain:
+  ; alternate yellow / orange between items so neighbours stay distinct
+  f_neg, f_neg
+  =10, f_neg
   T, T
   Z, Z
-  cnt, Z
+  odd, Z
   Z, T
+  =0, T, plain_draw
+  f_neg, f_neg
+  =9, f_neg
+plain_draw:
+  T, T
   Z, Z
-  Z, T, fill_ret             ; nothing to draw
-fill_loop:
-  f_clr, f_clr
-  f_clr + 1, f_clr + 1
-  f_wr + 1, f_wr + 1
-  ptr, Z
-  Z, f_clr
-  Z, f_clr + 1
-  Z, f_wr + 1
+  k, Z
+  Z, T
+  =2, T, small                     ; F(1), F(2) in stack mode use slate
+  Z, Z, plain_go
+small:
+  T, T
   Z, Z
-f_clr:
-  0, 0                       ; mem[ptr] = 0
-f_wr:
-  negcol, 0                  ; mem[ptr] = -negcol = color
-  NEG_ONE, ptr
-  ONE, cnt, fill_ret
-  Z, Z, fill_loop
-fill_ret:
+  stack, Z
+  Z, T
+  =0, T, plain_go
+  f_neg, f_neg
+  =6, f_neg
+plain_go:
+  f_ptr, f_ptr
+  Z, Z
+  row_start, Z
+  Z, f_ptr
+  f_len, f_len
+  Z, Z
+  c, Z
+  Z, f_len
+  ret_fill + 2, ret_fill + 2
+  =-advance, ret_fill + 2
+  Z, Z, fill
+
+advance:
+  ; move row_start past the rows this bar used, plus one empty row
+  rem, rem
+  Z, Z
+  c, Z
+  Z, rem
+rows_loop:
+  =-32, row_start
+  =32, rem, rows_done              ; rem - 32 <= 0 -> last row of the bar
+  Z, Z, rows_loop
+rows_done:
+  =-32, row_start                  ; gap row
+  ; flip the colour parity, then step the sequence
+  T, T
+  Z, Z
+  odd, Z
+  Z, T
+  odd, odd
+  =-1, odd
+  T, odd                           ; odd = 1 - odd
+  ret_step + 2, ret_step + 2
+  =-item_loop, ret_step + 2
+  Z, Z, step
+
+frame_end:
+  =1, SYNC_VBLANK, frame
+
+; ============================================================================
+; step: (a, b) <- (b, a + b), k += 1
+; ============================================================================
+step:
+  T, T
+  Z, Z
+  a, Z
+  b, Z
+  Z, T                             ; T = a + b
+  a, a
+  Z, Z
+  b, Z
+  Z, a                             ; a = b
+  b, b
+  Z, Z
+  T, Z
+  Z, b                             ; b = a + b
+  =-1, k
+ret_step:
   Z, Z, 0
 
 ; ============================================================================
-; Data
+; fill: writes color -f_neg into f_len cells from f_ptr, clipped to the screen
 ; ============================================================================
-Z:              .word 0
-T:              .word 0
-ONE:            .word 1
-NEG_ONE:        .word -1
-NEG_32:         .word -32
-NEG_MAX_N:      .word -MAX_N
-N_MAX_MINUS_1:  .word MAX_N - 1
-NEG_AREA_CELLS: .word -AREA_CELLS
-NEG_SEP_ROW:    .word -(VRAM + 96)
-NEG_PIP0:       .word -(VRAM + 33)
-NEG_AREA:       .word -AREA
-COL_WHITE:      .word 7
-COL_SLATE:      .word 5
-COL_YELLOW:     .word 10
-COL_CYAN:       .word 12
-COL_MAGENTA:    .word 14
-RET_SEP:        .word -after_sep
-RET_PIP:        .word -after_pip
-RET_SEG1:       .word -after_seg1
-RET_SEG2:       .word -after_seg2
-RET_SEG3:       .word -after_seg3
+fill:
+  T2, T2
+  =-END, T2
+  f_ptr, T2                        ; T2 = cells left on screen
+  =0, T2, ret_fill
+  T3, T3
+  Z, Z
+  T2, Z
+  Z, T3
+  f_len, T3, clip                  ; room - len <= 0 -> clip to room
+  Z, Z, f_check
+clip:
+  f_len, f_len
+  Z, Z
+  T2, Z
+  Z, f_len
+f_check:
+  T3, T3
+  Z, Z
+  f_len, Z
+  Z, T3
+  =0, T3, ret_fill                 ; nothing to draw
+f_loop:
+  f_clr, f_clr
+  f_clr + 1, f_clr + 1
+  Z, Z
+  f_ptr, Z
+  Z, f_clr
+  Z, f_clr + 1
+f_clr:
+  0, 0
+  f_wr + 1, f_wr + 1
+  Z, Z
+  f_ptr, Z
+  Z, f_wr + 1
+f_wr:
+  f_neg, 0
+  =-1, f_ptr
+  =1, f_len, ret_fill
+  Z, Z, f_loop
+ret_fill:
+  Z, Z, 0
 
-n:       .word 8                ; current index (1..MAX_N), starts at F(8) = 21
-mode:    .word 0                ; 0 = plain, 1 = stack
-prev_l:  .word 0
-prev_r:  .word 0
-prev_a:  .word 0
-cur:     .word 0
-p1:      .word 0
-p2:      .word 0
-fm2:     .word 0
-nx:      .word 0
-i:       .word 0
-s1:      .word 0
-s2:      .word 0
-nc1:     .word 0
-k:       .word 0
-j:       .word 0
-ptr:     .word 0
-cnt:     .word 0
-negcol:  .word 0
+; ============================================================================
+Z:         .word 0
+T:         .word 0
+T2:        .word 0
+T3:        .word 0
+n:         .word 8                 ; first visible index
+stack:     .word 0
+odd:       .word 0
+next_prev: .word 0
+back_prev: .word 0
+act_prev:  .word 0
+a:         .word 0
+b:         .word 0
+c:         .word 0
+k:         .word 0
+rem:       .word 0
+row_start: .word 0
+f_ptr:     .word 0
+f_len:     .word 0
+f_neg:     .word 0
