@@ -205,26 +205,26 @@ after_left:
   Z, Z, fill
 
 plain:
-  ; color by index: bar_colors[(k - 1) mod 8], so each F(k) keeps its color while scrolling
+  ; color by index: bar_colors[(k - 1) mod 15], so each F(k) keeps its color while scrolling
   T, T
   Z, Z
   k, Z
   Z, T
   =1, T                            ; T = k - 1
-mod8:
+mod15:
   T2, T2
-  =-7, T2                          ; T2 = 7
-  T, T2, mod8_sub                  ; 7 - T <= 0 ... (T >= 7) -> maybe subtract
-  Z, Z, mod8_done
-mod8_sub:
+  =-14, T2                         ; T2 = 14
+  T, T2, mod15_sub                  ; 14 - T <= 0 -> T >= 14, maybe subtract
+  Z, Z, mod15_done
+mod15_sub:
   T2, T2
-  =-8, T2
-  T, T2, mod8_take                 ; 8 - T <= 0 -> T >= 8, subtract 8
-  Z, Z, mod8_done                  ; T == 7
-mod8_take:
-  =8, T
-  Z, Z, mod8
-mod8_done:
+  =-15, T2
+  T, T2, mod15_take                 ; 15 - T <= 0 -> T >= 15, subtract 15
+  Z, Z, mod15_done                  ; T == 14
+mod15_take:
+  =15, T
+  Z, Z, mod15
+mod15_done:
   rd_col, rd_col
   =-bar_colors, rd_col
   Z, Z
@@ -466,8 +466,8 @@ Z:         .word 0
 T:         .word 0
 T2:        .word 0
 T3:        .word 0
-n:         .word 8                 ; first visible index
-bar_colors: .word 8, 9, 10, 11, 3, 12, 13, 14  ; crimson orange yellow lime emerald cyan indigo magenta
+n:         .word 1                 ; first visible index: start at the beginning
+bar_colors: .word 8, 9, 10, 11, 3, 12, 1, 13, 14, 2, 4, 15, 7, 6, 5  ; all 15 non-black colors
 stack:     .word 0
 odd:       .word 0
 next_prev: .word 0
