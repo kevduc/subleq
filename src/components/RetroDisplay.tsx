@@ -27,6 +27,7 @@ import { RETRO_PALETTE } from '../core/palette';
 
 interface RetroDisplayProps {
   cpu: SubleqCPU;
+  clockRunning: boolean;
   renderTick: number;
   showPixelGrid: boolean;
   onToggleGrid: () => void;
@@ -43,6 +44,7 @@ const CANVAS_H = DISPLAY_HEIGHT * CELL_PX; // 512
 
 export const RetroDisplay: React.FC<RetroDisplayProps> = ({
   cpu,
+  clockRunning,
   renderTick,
   showPixelGrid,
   onToggleGrid,
@@ -217,7 +219,7 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
             <button
               ref={clockButtonRef}
               type="button"
-              className={`status-badge status-clock ${cpu.status === 'RUNNING' ? 'clock-running' : 'clock-idle'}`}
+              className={`status-badge status-clock ${clockRunning ? 'clock-running' : 'clock-idle'}`}
               aria-label={`CPU clock speed: ${clockLabel}`}
               aria-expanded={clockOpen}
               onClick={() => setClockOpen((open) => !open)}

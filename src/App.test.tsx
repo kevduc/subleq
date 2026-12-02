@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { App } from './App';
+import { SoundOutput } from './core/soundOutput';
 import { listSavedPrograms, loadSettings, saveSettings, saveUserProgram } from './storage/programStore';
 
 beforeAll(() => {
@@ -63,6 +64,73 @@ describe('ROM library onboarding', () => {
       expect(returnVisit.queryByText('Start here')).toBeNull();
     } finally {
       returnVisit.unmount();
+      localStorage.clear();
+    }
+  });
+});
+
+describe('background pause', () => {
+  it('stops CPU frames and sound while unfocused or hidden, and respects manual pause', () => {
+    cleanup();
+    localStorage.clear();
+    const pendingFrames = new Map<number, FrameRequestCallback>();
+    let nextFrameId = 0;
+    const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      const id = ++nextFrameId;
+      pendingFrames.set(id, callback);
+      return id;
+    });
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      pendingFrames.delete(id);
+    });
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const silence = vi.spyOn(SoundOutput.prototype, 'silence');
+    const app = render(<App />);
+    const cycles = () => app.getByText(/^Cycles:/).querySelector('strong')?.textContent;
+    const advance = () => {
+      act(() => {
+        const callbacks = [...pendingFrames.values()];
+        pendingFrames.clear();
+        for (const callback of callbacks) callback(performance.now());
+      });
+    };
+    try {
+      const initialCycles = cycles();
+      advance();
+      expect(cycles()).not.toBe(initialCycles);
+      const runningCycles = cycles();
+      fireEvent.keyDown(window, { code: 'ArrowRight' });
+      expect(app.container.querySelector('.dpad-right')?.classList.contains('pressed')).toBe(true);
+
+      fireEvent(window, new Event('blur'));
+      expect(pendingFrames.size).toBe(0);
+      expect(silence).toHaveBeenCalled();
+      expect(app.container.querySelector('.dpad-right')?.classList.contains('pressed')).toBe(false);
+      expect(app.container.querySelector('.status-clock')?.classList.contains('clock-idle')).toBe(true);
+      advance();
+      expect(cycles()).toBe(runningCycles);
+
+      hidden.mockReturnValue(true);
+      fireEvent(document, new Event('visibilitychange'));
+      fireEvent(window, new Event('focus'));
+      expect(pendingFrames.size).toBe(0);
+      hidden.mockReturnValue(false);
+      fireEvent(document, new Event('visibilitychange'));
+      expect(pendingFrames.size).toBe(1);
+      advance();
+      expect(cycles()).not.toBe(runningCycles);
+
+      fireEvent.click(app.getByRole('button', { name: 'Pause' }));
+      const pausedCycles = cycles();
+      fireEvent(window, new Event('blur'));
+      fireEvent(window, new Event('focus'));
+      advance();
+      expect(cycles()).toBe(pausedCycles);
+      expect(app.getByRole('button', { name: 'Run' })).toBeTruthy();
+    } finally {
+      app.unmount();
+      for (const mock of [request, cancel, focus, hidden, silence]) mock.mockRestore();
       localStorage.clear();
     }
   });

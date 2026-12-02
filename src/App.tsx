@@ -147,6 +147,7 @@ export const App: React.FC = () => {
   );
   const [asmResult, setAsmResult] = useState<AssembleResult>(initialBoot.asm);
   const [renderTick, setRenderTick] = useState(1);
+  const [backgroundPaused, setBackgroundPaused] = useState(() => document.hidden || !document.hasFocus());
 
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [settingsView, setSettingsView] = useState<'general' | 'ask-ai' | null>(null);
@@ -252,27 +253,24 @@ export const App: React.FC = () => {
       }
     };
 
-    const onBlur = () => {
-      cpuRef.current.setInputs({ left: false, right: false, up: false, down: false, action: false });
-    };
-
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
     };
   }, []);
 
   // Main Emulator Execution Loop
   useEffect(() => {
-    let rafId = 0;
+    let rafId: number | null = null;
     let lastTime = performance.now();
     let subStepAccumulator = 0;
+    let windowFocused = document.hasFocus();
 
     const tick = (now: number) => {
+      rafId = null;
+      if (document.hidden || !windowFocused) return;
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
       const cpu = cpuRef.current;
@@ -314,8 +312,39 @@ export const App: React.FC = () => {
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    // Suspend the scheduler without changing the CPU's Run/Pause state.
+    const syncFocus = () => {
+      const paused = document.hidden || !windowFocused;
+      setBackgroundPaused(paused);
+      if (paused) {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        rafId = null;
+        cpuRef.current.setInputs({ left: false, right: false, up: false, down: false, action: false });
+        soundRef.current.silence();
+      } else if (rafId === null) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    const onBlur = () => {
+      windowFocused = false;
+      syncFocus();
+    };
+    const onFocus = () => {
+      windowFocused = true;
+      syncFocus();
+    };
+
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', syncFocus);
+    syncFocus();
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', syncFocus);
+    };
   }, [settings.clockSpeed]);
 
   const updateSettings = useCallback((patch: Partial<EmulatorSettings>) => {
@@ -855,6 +884,7 @@ ${formatRawWords(compiled.words)}`,
       <main className="workbench">
         <RetroDisplay
           cpu={cpu}
+          clockRunning={isCpuRunning && !backgroundPaused}
           renderTick={renderTick}
           showPixelGrid={settings.showPixelGrid}
           onToggleGrid={() => updateSettings({ showPixelGrid: !settings.showPixelGrid })}
