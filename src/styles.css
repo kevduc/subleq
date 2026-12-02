@@ -661,10 +661,13 @@ textarea {
   border: 1px solid rgba(255, 255, 255, 0.14);
   display: grid;
   place-items: center;
-  font-size: 9px;
+  font-size: 10px;
+  font-weight: 700;
   font-family: var(--font-mono);
-  color: rgba(255, 255, 255, 0.75);
-  text-shadow: 0 1px 2px #000;
+  color: #fff;
+  /* crisp dark outline (fill painted over the stroke) readable on every palette color */
+  -webkit-text-stroke: 2.5px #000;
+  paint-order: stroke fill;
 }
 
 /* Editor Panel */
@@ -833,7 +836,7 @@ textarea {
   background: rgba(41, 173, 255, 0.32);
 }
 
-.tok-comment { color: #5f6f8c; font-style: italic; }
+.tok-comment { color: #8592aa; font-style: italic; }
 .tok-meta { color: #ff77a8; font-style: italic; }
 .tok-label { color: #ffcc66; }
 .tok-mnemonic { color: #ff77a8; }
@@ -979,14 +982,16 @@ textarea {
 }
 
 .mem-cells {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(var(--mem-cols, 3), minmax(0, 1fr));
   flex: 1;
+  min-width: 0;
   gap: 5px;
 }
 
 .mem-cell {
-  flex: 1;
-  min-width: 52px;
+  min-width: 0;
+  overflow: hidden;
   height: 22px;
   background: var(--bg-1);
   border: 1px solid var(--border);
@@ -1040,7 +1045,17 @@ textarea {
   color: var(--text-muted);
 }
 
+.mem-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
 .op-tag {
+  flex-shrink: 0;
   font-style: normal;
   font-size: 9.5px;
   color: #62708f;
@@ -1509,4 +1524,31 @@ textarea {
   width: 100%;
   margin-left: auto;
   margin-right: auto;
+}
+
+/* Panel headings with an icon / a second line */
+.panel-heading-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.panel-heading-stacked {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.panel-subheading {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #7d8aa3;
+}
+
+/* "Unassembled edits" sits on its own line under the editor heading */
+.editor-title-group {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }

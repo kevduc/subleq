@@ -113,8 +113,9 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
       <div className="display-header">
         <div className="display-title-group">
           <span className="crt-dot" />
-          <span className="panel-heading">
-            VRAM MONITOR · <span className="nowrap">32×32 (16-COLOR)</span>
+          <span className="panel-heading panel-heading-stacked">
+            VRAM MONITOR
+            <span className="panel-subheading">32×32 (16-COLOR)</span>
           </span>
         </div>
         <div className="display-meta">

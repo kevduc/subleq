@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Crosshair, Edit3, Check, X } from 'lucide-react';
+import { Crosshair, Check, X, MemoryStick } from 'lucide-react';
 import { SubleqCPU } from '../core/cpu';
 import { formatHexAddr } from '../core/memoryMap';
 
@@ -148,7 +148,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
           </span>
         )}
 
-        <div className="mem-cells">
+        <div className="mem-cells" style={{ '--mem-cols': stepPerRow } as React.CSSProperties}>
           {Array.from({ length: stepPerRow }).map((_, offset) => {
             const addr = baseAddr + offset;
             if (addr >= cpu.layout.memSize) {
@@ -199,7 +199,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
                 {mode === 'triples' && (
                   <em className="op-tag">{offset === 0 ? 'A' : offset === 1 ? 'B' : 'C'}</em>
                 )}
-                <span>{val}</span>
+                <span className="mem-val">{val}</span>
               </button>
             );
           })}
@@ -212,7 +212,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
     <div className="inspector-card">
       <div className="inspector-header">
         <div className="inspector-title">
-          <Edit3 size={14} />
+          <MemoryStick size={14} />
           <span>
             LIVE MEMORY INSPECTOR ({cpu.layout.memSize.toLocaleString()} WORDS — CLICK ANY WORD TO
             POKE)

@@ -10,6 +10,7 @@ import {
   Upload,
   Download,
   Settings,
+  Copy,
   Cpu,
 } from 'lucide-react';
 import { AssembleResult, assemble } from './core/assembler';
@@ -101,6 +102,9 @@ export const App: React.FC = () => {
     restoredSession ? restoredSession.loadedSource : defaultProgram.source
   );
   const [savedPrograms, setSavedPrograms] = useState<ProgramEntry[]>([]);
+  // A custom program counts as saved only while it exists in IndexedDB (deleting it makes it unsaved)
+  const isActiveSaved =
+    !activeProgram.builtIn && savedPrograms.some((p) => p.id === activeProgram.id);
   const activeIcon = useMemo(
     () =>
       resolveRomIcon(
@@ -575,23 +579,29 @@ ${formatRawWords(compiled.words)}`,
             <FolderOpen size={14} /> Load ({BUILTIN_PROGRAMS.length + savedPrograms.length})
           </button>
 
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            onClick={handleSaveLocal}
-            title="Save locally in browser IndexedDB"
-          >
-            <Save size={14} /> Save
-          </button>
-
           {!activeProgram.builtIn && (
             <button
               type="button"
               className="btn-secondary btn-sm"
-              onClick={handleSaveCopyLocal}
-              title="Save as a new local copy"
+              onClick={handleSaveLocal}
+              title="Save locally in browser IndexedDB"
             >
-              Save Copy
+              <Save size={14} /> Save
+            </button>
+          )}
+
+          {(activeProgram.builtIn || isActiveSaved) && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={handleSaveCopyLocal}
+              title={
+                activeProgram.builtIn
+                  ? 'Built-in ROMs are read-only: save your version as a new local program'
+                  : 'Save as a new local copy'
+              }
+            >
+              {activeProgram.builtIn ? <Save size={14} /> : <Copy size={14} />} Save Copy
             </button>
           )}
 

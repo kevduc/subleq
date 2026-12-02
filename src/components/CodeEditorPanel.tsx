@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, HelpCircle, Hammer } from 'lucide-react';
+import { Play, HelpCircle, Hammer, FileCode2 } from 'lucide-react';
 import { AssemblerDiagnostic } from '../core/assembler';
 import { highlightLine } from '../core/highlight';
 
@@ -119,7 +119,9 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     <div className="editor-card">
       <div className="editor-toolbar">
         <div className="editor-title-group">
-          <span className="panel-heading">SUBLEQ .ASM / RAW INSTRUCTION EDITOR</span>
+          <span className="panel-heading panel-heading-icon">
+            <FileCode2 size={14} /> SUBLEQ .ASM / RAW INSTRUCTION EDITOR
+          </span>
           {isDirty && <span className="dirty-pill">Unassembled edits</span>}
         </div>
         <div className="editor-actions">
