@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, HelpCircle, Hammer, FileCode2 } from 'lucide-react';
+import { Play, HelpCircle, Hammer, FileCode2, Sparkles } from 'lucide-react';
 import { AssemblerDiagnostic } from '../core/assembler';
 import { highlightLine } from '../core/highlight';
 
@@ -14,6 +14,7 @@ interface CodeEditorPanelProps {
   onChangeSource: (next: string) => void;
   onAssembleAndRun: () => void;
   onAssemblePaused: () => void;
+  onAskAi: () => void;
 }
 
 export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
@@ -27,6 +28,7 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   onChangeSource,
   onAssembleAndRun,
   onAssemblePaused,
+  onAskAi,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -147,6 +149,14 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
           )}
         </div>
         <div className="editor-actions">
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={onAskAi}
+            title="Ask AI (Gemini) about this program, or to write one"
+          >
+            <Sparkles size={13} /> Ask AI
+          </button>
           <button
             type="button"
             className="btn-secondary btn-sm"

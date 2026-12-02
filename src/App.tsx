@@ -46,6 +46,7 @@ import { CodeEditorPanel } from './components/CodeEditorPanel';
 import { FaultBanner } from './components/FaultBanner';
 import { MemoryInspector } from './components/MemoryInspector';
 import { ProgramLibraryModal } from './components/ProgramLibraryModal';
+import { AiAssistModal } from './components/AiAssistModal';
 import { RetroDisplay } from './components/RetroDisplay';
 import { RomIconBadge } from './components/RomIconBadge';
 import { SoundOutput, readSoundChannels } from './core/soundOutput';
@@ -156,6 +157,7 @@ export const App: React.FC = () => {
 
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [isAiOpen, setIsAiOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
@@ -871,6 +873,7 @@ ${formatRawWords(compiled.words)}`,
               showNotice(`Assembled & running (${count.toLocaleString()} words)`);
             }
           }}
+          onAskAi={() => setIsAiOpen(true)}
           onAssemblePaused={() => {
             const count = compileAndLoad(editorSource, false);
             if (count !== null) {
@@ -905,6 +908,22 @@ ${formatRawWords(compiled.words)}`,
         onClose={() => setIsLibraryOpen(false)}
         onSelectProgram={handleSelectProgram}
         onDeleteSavedProgram={handleDeleteSaved}
+      />
+
+      <AiAssistModal
+        isOpen={isAiOpen}
+        apiKey={settings.aiApiKey}
+        model={settings.aiModel}
+        source={editorSource}
+        onClose={() => setIsAiOpen(false)}
+        onUseCode={(code) => {
+          setEditorSource(code);
+          showNotice('Code from Ask AI is in the editor: Assemble to run it');
+        }}
+        onOpenSettings={() => {
+          setIsAiOpen(false);
+          setIsAdvancedOpen(true);
+        }}
       />
 
       <AdvancedSettingsModal

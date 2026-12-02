@@ -1,3 +1,4 @@
+import { DEFAULT_GEMINI_MODEL } from '../ai/gemini';
 import { DEFAULT_MEM_SIZE, validateMemSize } from '../core/memoryMap';
 import { ProgramEntry } from '../programs/presets';
 
@@ -63,6 +64,9 @@ export interface EmulatorSettings {
   clockSpeed: ClockSpeedId;
   showPixelGrid: boolean;
   soundMuted: boolean;
+  /** Gemini API key for Ask AI (stays in this browser) */
+  aiApiKey: string;
+  aiModel: string;
 }
 
 export const DEFAULT_SETTINGS: EmulatorSettings = {
@@ -72,6 +76,8 @@ export const DEFAULT_SETTINGS: EmulatorSettings = {
   clockSpeed: 'vblank60',
   showPixelGrid: true,
   soundMuted: false,
+  aiApiKey: '',
+  aiModel: DEFAULT_GEMINI_MODEL,
 };
 
 export function loadSettings(): EmulatorSettings {
@@ -100,6 +106,9 @@ export function loadSettings(): EmulatorSettings {
           : DEFAULT_SETTINGS.showPixelGrid,
       soundMuted:
         typeof parsed.soundMuted === 'boolean' ? parsed.soundMuted : DEFAULT_SETTINGS.soundMuted,
+      aiApiKey: typeof parsed.aiApiKey === 'string' ? parsed.aiApiKey : '',
+      aiModel:
+        typeof parsed.aiModel === 'string' && parsed.aiModel.trim() ? parsed.aiModel : DEFAULT_GEMINI_MODEL,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

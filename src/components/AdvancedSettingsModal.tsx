@@ -9,6 +9,7 @@ import {
   validateMemSize,
 } from '../core/memoryMap';
 import { EmulatorSettings } from '../storage/programStore';
+import { DEFAULT_GEMINI_MODEL, GEMINI_KEY_URL } from '../ai/gemini';
 
 interface AdvancedSettingsModalProps {
   isOpen: boolean;
@@ -37,12 +38,16 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   const [strictMmio, setStrictMmio] = useState<boolean>(settings.strictReadOnlyMmio);
   const [watchdogInput, setWatchdogInput] = useState<string>(String(settings.watchdogCycles));
   const [applyError, setApplyError] = useState<string | null>(null);
+  const [aiKey, setAiKey] = useState<string>(settings.aiApiKey);
+  const [aiModel, setAiModel] = useState<string>(settings.aiModel);
 
   React.useEffect(() => {
     if (isOpen) {
       setMemInput(String(settings.memSize));
       setStrictMmio(settings.strictReadOnlyMmio);
       setWatchdogInput(String(settings.watchdogCycles));
+      setAiKey(settings.aiApiKey);
+      setAiModel(settings.aiModel);
       setApplyError(null);
     }
   }, [isOpen, settings]);
@@ -79,6 +84,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       memSize: parsedMem,
       strictReadOnlyMmio: strictMmio,
       watchdogCycles: parsedWatchdog,
+      aiApiKey: aiKey.trim(),
+      aiModel: aiModel.trim() || DEFAULT_GEMINI_MODEL,
     });
     if (err) {
       setApplyError(err);
@@ -258,6 +265,39 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               Optional: raise a <code>CYCLE_WATCHDOG</code> fault if this many consecutive
               instructions run without hitting <code>SYNC_VBLANK</code> or <code>HALT</code>.
             </p>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="ai-key-input" className="form-label">
+              Ask AI: Gemini API key
+            </label>
+            <input
+              id="ai-key-input"
+              type="password"
+              autoComplete="off"
+              className="input-text mono"
+              value={aiKey}
+              onChange={(e) => setAiKey(e.target.value)}
+              placeholder="Paste your key (free at Google AI Studio)"
+            />
+            <p className="form-hint">
+              Get a free key at{' '}
+              <a href={GEMINI_KEY_URL} target="_blank" rel="noreferrer">
+                aistudio.google.com/apikey
+              </a>
+              . It is stored only in this browser and sent only to Google's Gemini API.
+            </p>
+            <label htmlFor="ai-model-input" className="form-label">
+              Gemini model
+            </label>
+            <input
+              id="ai-model-input"
+              type="text"
+              className="input-text mono"
+              value={aiModel}
+              onChange={(e) => setAiModel(e.target.value)}
+              placeholder={DEFAULT_GEMINI_MODEL}
+            />
           </div>
 
           {applyError && <div className="field-error-box">{applyError}</div>}
