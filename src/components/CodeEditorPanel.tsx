@@ -6,6 +6,7 @@ import { highlightLine } from '../core/highlight';
 interface CodeEditorPanelProps {
   source: string;
   isDirty: boolean;
+  iconWarning: { line: number; message: string } | null;
   activeExecLine: number | null;
   faultLine: number | null;
   errors: AssemblerDiagnostic[];
@@ -18,6 +19,7 @@ interface CodeEditorPanelProps {
 export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   source,
   isDirty,
+  iconWarning,
   activeExecLine,
   faultLine,
   errors,
@@ -65,11 +67,21 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     return map;
   }, [errors]);
 
+  // Jump requests come from the app (fault banner) or locally (icon warning). Only a NEW request
+  // moves the selection; depending on `source` here would re-select the line on every keystroke.
+  const [localFocus, setLocalFocus] = useState<{ line: number; nonce: number } | null>(null);
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+
   useEffect(() => {
-    if (!focusLineRequest || !textareaRef.current) return;
+    if (focusLineRequest) setLocalFocus(focusLineRequest);
+  }, [focusLineRequest]);
+
+  useEffect(() => {
+    if (!localFocus || !textareaRef.current) return;
     const ta = textareaRef.current;
-    const lines = source.split(/\r?\n/);
-    const targetIdx = Math.max(0, Math.min(lines.length - 1, focusLineRequest.line - 1));
+    const lines = sourceRef.current.split(/\r?\n/);
+    const targetIdx = Math.max(0, Math.min(lines.length - 1, localFocus.line - 1));
     let charOffset = 0;
     for (let i = 0; i < targetIdx; i++) {
       charOffset += lines[i].length + 1;
@@ -79,7 +91,7 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     const lineHeight = 20;
     ta.scrollTop = Math.max(0, targetIdx * lineHeight - 100);
     syncScroll();
-  }, [focusLineRequest, source]);
+  }, [localFocus]);
 
   function syncScroll() {
     const ta = textareaRef.current;
@@ -123,6 +135,16 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
             <FileCode2 size={14} /> SUBLEQ .ASM / RAW INSTRUCTION EDITOR
           </span>
           {isDirty && <span className="dirty-pill">Unassembled edits</span>}
+          {iconWarning && (
+            <button
+              type="button"
+              className="dirty-pill icon-warning-pill"
+              onClick={() => setLocalFocus({ line: iconWarning.line, nonce: Date.now() })}
+              title="Jump to the @icon line"
+            >
+              {iconWarning.message}
+            </button>
+          )}
         </div>
         <div className="editor-actions">
           <button

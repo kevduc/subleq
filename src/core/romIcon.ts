@@ -1,9 +1,10 @@
-const ICON_LINE_RE = /^\s*(?:;|#|\/\/)\s*@icon\s*:\s*([0-9a-fA-F][0-9a-fA-F-\s]{7,20})\s*$/m;
+/** Any `; @icon: ...` comment line (also `#` / `//`, any case, colon optional), anywhere in the source. */
+const ICON_LINE_RE = /^[ \t]*(?:;|#|\/\/)[ \t]*@icon\b[ \t]*:?[ \t]*([^\r\n]*?)[ \t]*\r?$/im;
 
 const VIBRANT_INDICES = ['2', '3', '7', '8', '9', 'A', 'B', 'C', 'E', 'F'];
 
 export function normalizeIconCode(raw: string): string | null {
-  const hex = raw.replace(/[-\s]/g, '').toUpperCase();
+  const hex = raw.replace(/[-\s_,.|/]/g, '').toUpperCase();
   if (/^[0-9A-F]{9}$/.test(hex)) {
     return hex;
   }
@@ -15,11 +16,25 @@ export function formatIconComment(icon9: string): string {
   return `; @icon: ${clean.slice(0, 3)}-${clean.slice(3, 6)}-${clean.slice(6, 9)}`;
 }
 
-export function extractRomIcon(source: string): string | null {
-  const head = source.split(/\r?\n/).slice(0, 25).join('\n');
-  const match = head.match(ICON_LINE_RE);
+export interface RomIconLine {
+  /** 1-based source line of the `@icon` comment */
+  line: number;
+  /** Text after `@icon:` */
+  value: string;
+  /** Normalized 9-digit code, or null when the value is not 9 hex digits */
+  icon: string | null;
+}
+
+/** Locates the first `@icon` comment line, valid or not, so the UI can flag a malformed one. */
+export function findRomIconLine(source: string): RomIconLine | null {
+  const match = ICON_LINE_RE.exec(source);
   if (!match) return null;
-  return normalizeIconCode(match[1]);
+  const line = source.slice(0, match.index).split('\n').length;
+  return { line, value: match[1], icon: normalizeIconCode(match[1]) };
+}
+
+export function extractRomIcon(source: string): string | null {
+  return findRomIconLine(source)?.icon ?? null;
 }
 
 /**

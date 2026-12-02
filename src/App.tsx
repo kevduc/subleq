@@ -48,6 +48,7 @@ import {
   ensureSourceHasRomIcon,
   formatIconComment,
   generateRandomRomIcon,
+  findRomIconLine,
   resolveRomIcon,
   setSourceRomIcon,
 } from './core/romIcon';
@@ -499,6 +500,14 @@ ${formatRawWords(compiled.words)}`,
 
   const cpu = cpuRef.current;
   const isDirty = editorSource !== loadedSource;
+  const iconLine = findRomIconLine(editorSource);
+  const iconWarning =
+    iconLine && !iconLine.icon
+      ? {
+          line: iconLine.line,
+          message: `@icon on line ${iconLine.line} needs 9 hex digits (e.g. 89B-0A0-CCC)`,
+        }
+      : null;
 
   const toggleRunPause = () => {
     if (cpu.status === 'RUNNING') {
@@ -828,6 +837,7 @@ ${formatRawWords(compiled.words)}`,
         <CodeEditorPanel
           source={editorSource}
           isDirty={isDirty}
+          iconWarning={iconWarning}
           activeExecLine={activeExecLine}
           faultLine={faultLine}
           errors={asmResult.errors}

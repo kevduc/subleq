@@ -1618,3 +1618,11 @@ textarea {
   align-items: flex-start;
   gap: 4px;
 }
+
+.icon-warning-pill {
+  cursor: pointer;
+  background: rgba(255, 42, 95, 0.16);
+  color: #ff9db5;
+  border: 1px solid rgba(255, 42, 95, 0.5);
+  font-family: inherit;
+}

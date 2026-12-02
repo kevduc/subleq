@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ensureSourceHasRomIcon,
   extractRomIcon,
+  findRomIconLine,
   generateRandomRomIcon,
   resolveRomIcon,
   setSourceRomIcon,
@@ -38,5 +39,24 @@ describe('ROM icons', () => {
 
   it('falls back to a stable icon when the source has none', () => {
     expect(resolveRomIcon('', 'user:1')).toBe(resolveRomIcon('', 'user:1'));
+  });
+});
+
+describe('@icon parsing', () => {
+  it('accepts any case, separators, CRLF, and lines anywhere in the file', () => {
+    const pad = Array.from({ length: 40 }, () => 'Z, Z').join('\n');
+    expect(extractRomIcon(`${pad}\n; @ICON: 123-456-789`)).toBe('123456789');
+    expect(extractRomIcon('# @icon 1 2 3 4 5 6 7 8 9')).toBe('123456789');
+    expect(extractRomIcon('// @icon: abc_def_012\r\nZ, Z')).toBe('ABCDEF012');
+    expect(extractRomIcon('; @icon: 89B-0A0-CCC\r\n  dead, dead')).toBe('89B0A0CCC');
+  });
+
+  it('reports a malformed @icon line with its line number', () => {
+    expect(findRomIconLine('Z, Z\n; @icon: 89B-0A0-CC\n')).toEqual({
+      line: 2,
+      value: '89B-0A0-CC',
+      icon: null,
+    });
+    expect(findRomIconLine('Z, Z')).toBeNull();
   });
 });
