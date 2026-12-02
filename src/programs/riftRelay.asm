@@ -1,10 +1,10 @@
 ; @icon: 0CB-0B0-BC0
-; @desc: Explore six scrolling relay stations. Jump gaps, dodge patrols and collect three signal cells to unlock each portal.
+; @desc: Explore six scrolling relay stations. Jump gaps, dodge patrols and collect three gold antennas to unlock each portal.
 ; ============================================================================
 ; RIFT RELAY
 ; ============================================================================
 ; Left/Right or A/D: move. Space or Up: jump.
-; Gold cells power each portal. A silver center means locked, lime means open.
+; Gold antennas power each portal. A silver center means locked, lime means open.
 ; Avoid red floor patrols, green lift patrols, and lavender spikes.
 ; Falls and hits retry the station.
 ; The robot's four visible pixels are its collision box.
@@ -298,8 +298,8 @@ check_contact:
   =1, contact, room_done
   =(LIFT_LENS - OPEN), contact, crash
   =(PORTAL_FRAME - LIFT_LENS), contact, body_next
-  ; The four rim IDs share the same displayed color. Their offsets lead
-  ; back to the center so touching any gold pixel takes the entire cell.
+  ; Each antenna pixel has its own offset back to the center.
+  ; Touch any part to collect and erase the whole antenna.
   sprite_base, sprite_base
   Z, Z
   body_read, Z
@@ -307,13 +307,13 @@ check_contact:
   =(CELL_TOP - PORTAL_FRAME), contact, collect_top
   =16, contact, collect_right
   =16, contact, collect_bottom
-  =-1, sprite_base
+  =-(2 * WIDTH + 1), sprite_base
   Z, Z, collect
 collect_top:
   =-WIDTH, sprite_base
   Z, Z, collect
 collect_right:
-  =1, sprite_base
+  =-(2 * WIDTH - 1), sprite_base
   Z, Z, collect
 collect_bottom:
   =WIDTH, sprite_base
@@ -534,8 +534,13 @@ view_read:
   =0, Z, view_sky
   =15, Z, view_store
   =(PORTAL_FRAME - 15), Z, view_tagged_color
+  =(CELL_TOP - PORTAL_FRAME), Z, view_antenna_stem
   T, T
-  =ENEMY, T                       ; pickup rims all display amber
+  =ENEMY, T                       ; antenna tips and feet are amber
+  Z, Z, view_store
+view_antenna_stem:
+  T, T
+  =CELL, T
   Z, Z, view_store
 view_tagged_color:
   =-16, T                         ; patrol and portal tags use the low palette color
@@ -1032,7 +1037,7 @@ lift_pixels:
 enemy_erase_pixels:
   .word -WIDTH, 0, 1 - WIDTH, 0, 0, 0, 1, 0, -999
 cell_erase_pixels:
-  .word -WIDTH, 0, 1, 0, WIDTH, 0, -1, 0, 0, 0, -999
+  .word -WIDTH, 0, 1 - 2 * WIDTH, 0, WIDTH, 0, -1 - 2 * WIDTH, 0, 0, 0, -999
 
 ; Station header: spawn address, feet row, hatch address, patrol table.
 ; The following spans are (world address, width, color), ending in zero.
@@ -1050,19 +1055,19 @@ dockline:
   .word world + 49 * WIDTH + 71, 25, TERRAIN
   .word world + 50 * WIDTH + 71, 25, 3
   .word world + 55 * WIDTH + 12, 1, CELL_TOP
-  .word world + 56 * WIDTH + 11, 1, CELL_LEFT
+  .word world + 54 * WIDTH + 11, 1, CELL_LEFT
   .word world + 56 * WIDTH + 12, 1, CELL
-  .word world + 56 * WIDTH + 13, 1, CELL_RIGHT
+  .word world + 54 * WIDTH + 13, 1, CELL_RIGHT
   .word world + 57 * WIDTH + 12, 1, CELL_BOTTOM
   .word world + 52 * WIDTH + 36, 1, CELL_TOP
-  .word world + 53 * WIDTH + 35, 1, CELL_LEFT
+  .word world + 51 * WIDTH + 35, 1, CELL_LEFT
   .word world + 53 * WIDTH + 36, 1, CELL
-  .word world + 53 * WIDTH + 37, 1, CELL_RIGHT
+  .word world + 51 * WIDTH + 37, 1, CELL_RIGHT
   .word world + 54 * WIDTH + 36, 1, CELL_BOTTOM
   .word world + 46 * WIDTH + 80, 1, CELL_TOP
-  .word world + 47 * WIDTH + 79, 1, CELL_LEFT
+  .word world + 45 * WIDTH + 79, 1, CELL_LEFT
   .word world + 47 * WIDTH + 80, 1, CELL
-  .word world + 47 * WIDTH + 81, 1, CELL_RIGHT
+  .word world + 45 * WIDTH + 81, 1, CELL_RIGHT
   .word world + 48 * WIDTH + 80, 1, CELL_BOTTOM
   .word world + 46 * WIDTH + 93, 1, PORTAL_FRAME
   .word world + 47 * WIDTH + 92, 1, PORTAL_FRAME
@@ -1090,19 +1095,19 @@ freight_lift:
   .word world + 29 * WIDTH + 83, 13, TERRAIN
   .word world + 30 * WIDTH + 83, 13, 4
   .word world + 55 * WIDTH + 11, 1, CELL_TOP
-  .word world + 56 * WIDTH + 10, 1, CELL_LEFT
+  .word world + 54 * WIDTH + 10, 1, CELL_LEFT
   .word world + 56 * WIDTH + 11, 1, CELL
-  .word world + 56 * WIDTH + 12, 1, CELL_RIGHT
+  .word world + 54 * WIDTH + 12, 1, CELL_RIGHT
   .word world + 57 * WIDTH + 11, 1, CELL_BOTTOM
   .word world + 44 * WIDTH + 43, 1, CELL_TOP
-  .word world + 45 * WIDTH + 42, 1, CELL_LEFT
+  .word world + 43 * WIDTH + 42, 1, CELL_LEFT
   .word world + 45 * WIDTH + 43, 1, CELL
-  .word world + 45 * WIDTH + 44, 1, CELL_RIGHT
+  .word world + 43 * WIDTH + 44, 1, CELL_RIGHT
   .word world + 46 * WIDTH + 43, 1, CELL_BOTTOM
   .word world + 32 * WIDTH + 77, 1, CELL_TOP
-  .word world + 33 * WIDTH + 76, 1, CELL_LEFT
+  .word world + 31 * WIDTH + 76, 1, CELL_LEFT
   .word world + 33 * WIDTH + 77, 1, CELL
-  .word world + 33 * WIDTH + 78, 1, CELL_RIGHT
+  .word world + 31 * WIDTH + 78, 1, CELL_RIGHT
   .word world + 34 * WIDTH + 77, 1, CELL_BOTTOM
   .word world + 39 * WIDTH + 58, 2, ENEMY
   .word world + 40 * WIDTH + 58, 2, ENEMY_BODY
@@ -1141,19 +1146,19 @@ relay_spine:
   .word world + 18 * WIDTH + 0, 14, TERRAIN
   .word world + 19 * WIDTH + 0, 14, 2
   .word world + 51 * WIDTH + 28, 1, CELL_TOP
-  .word world + 52 * WIDTH + 27, 1, CELL_LEFT
+  .word world + 50 * WIDTH + 27, 1, CELL_LEFT
   .word world + 52 * WIDTH + 28, 1, CELL
-  .word world + 52 * WIDTH + 29, 1, CELL_RIGHT
+  .word world + 50 * WIDTH + 29, 1, CELL_RIGHT
   .word world + 53 * WIDTH + 28, 1, CELL_BOTTOM
   .word world + 39 * WIDTH + 88, 1, CELL_TOP
-  .word world + 40 * WIDTH + 87, 1, CELL_LEFT
+  .word world + 38 * WIDTH + 87, 1, CELL_LEFT
   .word world + 40 * WIDTH + 88, 1, CELL
-  .word world + 40 * WIDTH + 89, 1, CELL_RIGHT
+  .word world + 38 * WIDTH + 89, 1, CELL_RIGHT
   .word world + 41 * WIDTH + 88, 1, CELL_BOTTOM
   .word world + 21 * WIDTH + 44, 1, CELL_TOP
-  .word world + 22 * WIDTH + 43, 1, CELL_LEFT
+  .word world + 20 * WIDTH + 43, 1, CELL_LEFT
   .word world + 22 * WIDTH + 44, 1, CELL
-  .word world + 22 * WIDTH + 45, 1, CELL_RIGHT
+  .word world + 20 * WIDTH + 45, 1, CELL_RIGHT
   .word world + 23 * WIDTH + 44, 1, CELL_BOTTOM
   .word world + 44 * WIDTH + 61, 1, SPIKE
   .word world + 45 * WIDTH + 60, 3, SPIKE
@@ -1199,19 +1204,19 @@ lower_circuit:
   .word world + 26 * WIDTH + 91, 5, TERRAIN
   .word world + 27 * WIDTH + 91, 5, 4
   .word world + 28 * WIDTH + 25, 1, CELL_TOP
-  .word world + 29 * WIDTH + 24, 1, CELL_LEFT
+  .word world + 27 * WIDTH + 24, 1, CELL_LEFT
   .word world + 29 * WIDTH + 25, 1, CELL
-  .word world + 29 * WIDTH + 26, 1, CELL_RIGHT
+  .word world + 27 * WIDTH + 26, 1, CELL_RIGHT
   .word world + 30 * WIDTH + 25, 1, CELL_BOTTOM
   .word world + 48 * WIDTH + 55, 1, CELL_TOP
-  .word world + 49 * WIDTH + 54, 1, CELL_LEFT
+  .word world + 47 * WIDTH + 54, 1, CELL_LEFT
   .word world + 49 * WIDTH + 55, 1, CELL
-  .word world + 49 * WIDTH + 56, 1, CELL_RIGHT
+  .word world + 47 * WIDTH + 56, 1, CELL_RIGHT
   .word world + 50 * WIDTH + 55, 1, CELL_BOTTOM
   .word world + 51 * WIDTH + 91, 1, CELL_TOP
-  .word world + 52 * WIDTH + 90, 1, CELL_LEFT
+  .word world + 50 * WIDTH + 90, 1, CELL_LEFT
   .word world + 52 * WIDTH + 91, 1, CELL
-  .word world + 52 * WIDTH + 92, 1, CELL_RIGHT
+  .word world + 50 * WIDTH + 92, 1, CELL_RIGHT
   .word world + 53 * WIDTH + 91, 1, CELL_BOTTOM
   .word world + 29 * WIDTH + 29, 1, SPIKE
   .word world + 30 * WIDTH + 28, 3, SPIKE
@@ -1259,19 +1264,19 @@ switchyard:
   .word world + 8 * WIDTH + 0, 10, TERRAIN
   .word world + 9 * WIDTH + 0, 10, 2
   .word world + 50 * WIDTH + 25, 1, CELL_TOP
-  .word world + 51 * WIDTH + 24, 1, CELL_LEFT
+  .word world + 49 * WIDTH + 24, 1, CELL_LEFT
   .word world + 51 * WIDTH + 25, 1, CELL
-  .word world + 51 * WIDTH + 26, 1, CELL_RIGHT
+  .word world + 49 * WIDTH + 26, 1, CELL_RIGHT
   .word world + 52 * WIDTH + 25, 1, CELL_BOTTOM
   .word world + 27 * WIDTH + 87, 1, CELL_TOP
-  .word world + 28 * WIDTH + 86, 1, CELL_LEFT
+  .word world + 26 * WIDTH + 86, 1, CELL_LEFT
   .word world + 28 * WIDTH + 87, 1, CELL
-  .word world + 28 * WIDTH + 88, 1, CELL_RIGHT
+  .word world + 26 * WIDTH + 88, 1, CELL_RIGHT
   .word world + 29 * WIDTH + 87, 1, CELL_BOTTOM
   .word world + 13 * WIDTH + 34, 1, CELL_TOP
-  .word world + 14 * WIDTH + 33, 1, CELL_LEFT
+  .word world + 12 * WIDTH + 33, 1, CELL_LEFT
   .word world + 14 * WIDTH + 34, 1, CELL
-  .word world + 14 * WIDTH + 35, 1, CELL_RIGHT
+  .word world + 12 * WIDTH + 35, 1, CELL_RIGHT
   .word world + 15 * WIDTH + 34, 1, CELL_BOTTOM
   .word world + 45 * WIDTH + 42, 1, SPIKE
   .word world + 46 * WIDTH + 41, 3, SPIKE
@@ -1335,19 +1340,19 @@ beacon_crown:
   .word world + 9 * WIDTH + 89, 7, TERRAIN
   .word world + 10 * WIDTH + 89, 7, 3
   .word world + 37 * WIDTH + 91, 1, CELL_TOP
-  .word world + 38 * WIDTH + 90, 1, CELL_LEFT
+  .word world + 36 * WIDTH + 90, 1, CELL_LEFT
   .word world + 38 * WIDTH + 91, 1, CELL
-  .word world + 38 * WIDTH + 92, 1, CELL_RIGHT
+  .word world + 36 * WIDTH + 92, 1, CELL_RIGHT
   .word world + 39 * WIDTH + 91, 1, CELL_BOTTOM
   .word world + 11 * WIDTH + 4, 1, CELL_TOP
-  .word world + 12 * WIDTH + 3, 1, CELL_LEFT
+  .word world + 10 * WIDTH + 3, 1, CELL_LEFT
   .word world + 12 * WIDTH + 4, 1, CELL
-  .word world + 12 * WIDTH + 5, 1, CELL_RIGHT
+  .word world + 10 * WIDTH + 5, 1, CELL_RIGHT
   .word world + 13 * WIDTH + 4, 1, CELL_BOTTOM
   .word world + 6 * WIDTH + 58, 1, CELL_TOP
-  .word world + 7 * WIDTH + 57, 1, CELL_LEFT
+  .word world + 5 * WIDTH + 57, 1, CELL_LEFT
   .word world + 7 * WIDTH + 58, 1, CELL
-  .word world + 7 * WIDTH + 59, 1, CELL_RIGHT
+  .word world + 5 * WIDTH + 59, 1, CELL_RIGHT
   .word world + 8 * WIDTH + 58, 1, CELL_BOTTOM
   .word world + 50 * WIDTH + 45, 1, SPIKE
   .word world + 51 * WIDTH + 44, 3, SPIKE
@@ -1373,7 +1378,7 @@ beacon_crown_patrols:
   .word world + 33 * WIDTH + 76, world + 33 * WIDTH + 74, world + 33 * WIDTH + 78, -1
   .word world + 9 * WIDTH + 67, world + 4 * WIDTH + 67, world + 17 * WIDTH + 67, WIDTH
 
-; Victory screen: WIN banner with an animated relay robot and sparkles.
+; Victory screen: WIN banner with an animated relay robot and antennas.
 victory_art:
   .word VRAM + 6 * 32 + 1, 2, OPEN
   .word VRAM + 7 * 32 + 1, 2, OPEN
@@ -1444,44 +1449,50 @@ victory_sequence:
   .word 0
 victory_erase:
   .word 559, 0, 560, 0, 591, 0, 592, 0
-  .word 616, 0, 623, 0, 624, 0, 631, 0
-  .word 647, 0, 648, 0, 649, 0, 655, 0
-  .word 656, 0, 662, 0, 663, 0, 664, 0
-  .word 679, 0, 680, 0, 681, 0, 687, 0
-  .word 688, 0, 694, 0, 695, 0, 696, 0
-  .word 711, 0, 712, 0, 713, 0, 719, 0
-  .word 720, 0, 726, 0, 727, 0, 728, 0
-  .word 744, 0, 759, 0
+  .word 615, 0, 617, 0, 623, 0, 624, 0
+  .word 630, 0, 632, 0, 647, 0, 648, 0
+  .word 649, 0, 655, 0, 656, 0, 662, 0
+  .word 663, 0, 664, 0, 679, 0, 680, 0
+  .word 681, 0, 687, 0, 688, 0, 694, 0
+  .word 695, 0, 696, 0, 712, 0, 719, 0
+  .word 720, 0, 727, 0, 744, 0, 759, 0
+  .word 776, 0, 791, 0
   .word -999
 victory_pose_1:
   .word 719, BODY, 720, BODY, 687, BODY, 688, LENS
-  .word 712, CELL, 663, CELL
+  .word 679, ENEMY, 681, ENEMY, 712, CELL, 744, CELL
+  .word 776, ENEMY, 694, ENEMY, 696, ENEMY, 727, CELL
+  .word 759, CELL, 791, ENEMY
   .word -999
 victory_pose_2:
   .word 655, BODY, 656, BODY, 623, BODY, 624, LENS
-  .word 680, OPEN, 679, CELL, 681, CELL, 648, CELL
-  .word 712, CELL, 695, OPEN, 694, CELL, 696, CELL
-  .word 663, CELL, 727, CELL
+  .word 647, ENEMY, 649, ENEMY, 680, CELL, 712, CELL
+  .word 744, ENEMY, 662, ENEMY, 664, ENEMY, 695, CELL
+  .word 727, CELL, 759, ENEMY
   .word -999
 victory_pose_3:
   .word 591, BODY, 592, BODY, 559, BODY, 560, LENS
-  .word 648, CELL, 727, CELL
+  .word 615, ENEMY, 617, ENEMY, 648, CELL, 680, CELL
+  .word 712, ENEMY, 630, ENEMY, 632, ENEMY, 663, CELL
+  .word 695, CELL, 727, ENEMY
   .word -999
 victory_pose_4:
   .word 655, BODY, 656, BODY, 623, BODY, 624, LENS
-  .word 712, OPEN, 711, CELL, 713, CELL, 680, CELL
-  .word 744, CELL, 663, OPEN, 662, CELL, 664, CELL
-  .word 631, CELL, 695, CELL
+  .word 647, ENEMY, 649, ENEMY, 680, CELL, 712, CELL
+  .word 744, ENEMY, 662, ENEMY, 664, ENEMY, 695, CELL
+  .word 727, CELL, 759, ENEMY
   .word -999
 victory_pose_5:
   .word 719, BODY, 720, BODY, 687, BODY, 688, LENS
-  .word 680, CELL, 695, CELL
+  .word 679, ENEMY, 681, ENEMY, 712, CELL, 744, CELL
+  .word 776, ENEMY, 694, ENEMY, 696, ENEMY, 727, CELL
+  .word 759, CELL, 791, ENEMY
   .word -999
 victory_pose_6:
   .word 719, BODY, 720, BODY, 687, BODY, 688, LENS
-  .word 648, OPEN, 647, CELL, 649, CELL, 616, CELL
-  .word 680, CELL, 727, OPEN, 726, CELL, 728, CELL
-  .word 695, CELL, 759, CELL
+  .word 679, ENEMY, 681, ENEMY, 712, CELL, 744, CELL
+  .word 776, ENEMY, 694, ENEMY, 696, ENEMY, 727, CELL
+  .word 759, CELL, 791, ENEMY
   .word -999
 win_finished:    .word 0
 win_timer:       .word 0
@@ -1654,22 +1665,22 @@ route_relay_spine:
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
-  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1
-  .word -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, 0, 1, 1, 1, 9
-  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, 1, 1, 1
   .word 0, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, -1, -1, -1, -1, 99
+  .word -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word 1, 0, 0, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, -1, -1, 99
 route_lower_circuit:
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-  .word 1, 1, 1, 11, 1, 1, 1, 0, -1, 0, 0, 0, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 11, 1, 1, 1, 1, -1, -1, 0, 0, 1, 1, 1, 1, 1, 1
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-  .word 1, 1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-  .word 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-  .word 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1
-  .word 0, 1, 1, 1, 11, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, 10, 0
-  .word 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 0, 1, 1, 1
+  .word 1, 1, 1, 1, 1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1
+  .word 0, 1, 1, 1, 11, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, 11, 0
+  .word -1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 0, 1, 1, 1
   .word 1, 1, 1, 1, 99
 route_switchyard:
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
@@ -1677,27 +1688,27 @@ route_switchyard:
   .word 1, 1, 1, 0, 0, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
   .word 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 11, 1, 1
   .word 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, 0, 0, 11, 1, 1, 1, 1
-  .word 1, 1, 1, 1, 1, 1, 1, 1, -1, 10, -1, -1, -1, -1, -1, -1, -1, -1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 9, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1
+  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1
+  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1
   .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1, -1
-  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1, -1
-  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1, -1
-  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1, -1, -1
-  .word -1, -1, -1, 0, 0, 1, -1, -1, -1, -1, 99
+  .word -1, -1, -1, -1, -1, -1, 1, 1, -1, -1, -1, 99
 route_beacon_crown:
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
   .word 1, 1, 1, 1, 1, 0, -1, 0, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
-  .word 0, 0, 1, 1, 1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, 0, 0, 1, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, -1, -1, -1, -1, 0, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
-  .word -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, 1, 1, 1, 1
-  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
-  .word 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-  .word 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-  .word 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1
-  .word 0, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, 0, -1, 11, 1, 1
-  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, 99
+  .word 0, 0, 1, 1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, 0, 1, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, 0, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9
+  .word -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 0, 1, 1
+  .word 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 11, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, -1, -1, 0, 11, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, -1, 99

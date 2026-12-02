@@ -58,20 +58,23 @@ describe('Rift Relay ROM', () => {
     expect(get('py')).toBe(55);
   });
 
-  it('collects a cell and restarts the room after a fall', () => {
+  it('draws and collects an antenna, then restores it after a fall', () => {
     const { cpu, address, get, pixel, move } = boot();
     expect(pixel(3, 25)).toBe(12);
     expect(get('cam_y')).toBe(32);
+    const antenna = [[11, 22], [13, 22], [12, 23], [12, 24], [12, 25]] as const;
+    expect(antenna.map(([x, y]) => pixel(x, y))).toEqual([9, 9, 10, 10, 9]);
     for (let i = 0; i < 9; i++) move('R');
     expect(get('cells')).toBe(1);
     expect(pixel(0, 0)).toBe(11);
     const center = address('world') + 56 * 96 + 12;
-    expect([0, 1, -1, 96, -96].map((offset) => cpu.mem[center + offset])).toEqual([0, 0, 0, 0, 0]);
+    expect([0, 1 - 192, -1 - 192, 96, -96].map((offset) => cpu.mem[center + offset])).toEqual([0, 0, 0, 0, 0]);
     for (let i = 0; i < 8; i++) move('R');
     expect(get('cam_x')).toBe(5);
     for (let i = 0; i < 5; i++) move('.');
     expect(get('px')).toBe(3);
     expect(get('cells')).toBe(0);
+    expect(antenna.map(([x, y]) => pixel(x, y))).toEqual([9, 9, 10, 10, 9]);
     expect(cpu.mem[address('world') + 56 * 96 + 12]).toBe(10);
     expect(get('SND1_VOL')).toBeGreaterThan(0);
   });
@@ -82,10 +85,10 @@ describe('Rift Relay ROM', () => {
     const routes = [
       'RRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRRRR',
       'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRR.R.JRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRR',
-      'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRLLLLLLLLLLKLLLLLL.RRRKLLLLLLLLLLLLLLLLLLLLKLLLLLLLRLLLLLLLLLLLKLLLLLLLLLLL.R.KLLLLLLLLLLLLLLLLLLLLLL',
-      'RRRRRRRRRRRRRRRRRRRRRJRRR.L...RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRLLRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRLLLLKLLLLLL.RRRJRRRRLLLLLLLU..RRRRRRRRRRJRR.RRRRRRR',
-      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRR..JRRRRRRRRRRRRRRJRRRRRRRRRRR.JRRRRRRRRRRLLL..JRRRRRRRRRRRRLULLLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLKLLLLLL..RLLLL',
-      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRR.L.JRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRR..RRRLLLLLKLLLLLLLLL..RULLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLL.KLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLKLLLLLLLRLLLRRRRRRRRRRRRRRRRRRRJRRRR.RRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRR.L.JRRRRRRRRRRL.LJRRRRRRRRRRRL',
+      'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRLLLLLLLLLLLKLLLLLLRRR.KLLLLLLLLLLLLLLLLLLLLKLLLLLLLRLLLLLLLLLLLKLLLLLLLLLLLR..KLLLLLLLLLLLLLLLLLLLLLL',
+      'RRRRRRRRRRRRRRRRRRRRRJRRRRLL..RRRRRRRRRRRRRRRRRRRRRRRRRRRRRLRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRLLLLLKLLLLLL.RRRJRRRRLLLLLLLJ.L.RRRRRRRRRJRR.RRRRRRR',
+      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRR..JRRRRRRRRRRRRRRJRRRRRRRRRRR.JRRRRRRRRRRLLL..JRRRRRRRRRRRRRKLLLLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLKLLLLLLLLRRLLL',
+      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRR.L.JRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRR..RRLLLLKLLLLLLLLLL.RULLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLL.KLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLKLLLLLLLRLLRRRRRRRRRRRRRRRRRRJRRRR.RR.RRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRJRRRRRRRRR....JRRRRRRRRRRLL.JRRRRRRRRRRRL',
     ];
     const firstNotes = [40, 33, 37, 30, 35, 33];
     const tempos = [22, 18, 16, 25, 12, 14];
@@ -159,6 +162,7 @@ describe('Rift Relay ROM', () => {
     expect([pixel(29, 0), pixel(30, 0), pixel(31, 0)]).toEqual([11, 11, 11]);
     expect(pixel(1, 6)).toBe(11); // WIN banner
     expect(pixel(16, 21)).toBe(15); // starting pose
+    expect([pixel(7, 21), pixel(9, 21), pixel(8, 22), pixel(8, 23), pixel(8, 24)]).toEqual([9, 9, 10, 10, 9]);
     expect(pixel(6, 26)).toBe(0); // clear lower part of the screen
     expect(get('SND2_NOTE')).toBe(57);
     expect(get('SND2_VOL')).toBe(6);
@@ -167,6 +171,8 @@ describe('Rift Relay ROM', () => {
     expect(get('room')).toBe(6);
     expect(pixel(16, 21)).toBe(0); // previous pose erased
     expect(pixel(16, 19)).toBe(15); // robot hops
+    expect(pixel(7, 21)).toBe(0);
+    expect(pixel(7, 20)).toBe(9); // the antenna bobs alongside the robot
     expect(get('SND2_NOTE')).toBe(61);
     for (let f = 0; f < 70; f++) frame();
     expect(get('win_finished')).toBe(1);
