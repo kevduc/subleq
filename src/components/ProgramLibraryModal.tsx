@@ -7,6 +7,8 @@ import { assemble } from '../core/assembler';
 import { MAX_MEM_SIZE, formatBytes } from '../core/memoryMap';
 import { RomIconBadge } from './RomIconBadge';
 
+const START_HINT_SEEN = 'subleq.rom-library.start-hint-seen';
+
 /** Program size (assembled words, null if it doesn't assemble) and line count, cached per source. */
 const statsCache = new Map<string, { words: number | null; lines: number }>();
 function statsFor(prog: ProgramEntry) {
@@ -49,14 +51,32 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
 }) => {
   const [tab, setTab] = useState<'builtin' | 'saved'>('builtin');
   const [query, setQuery] = useState('');
+  const [showStartHint, setShowStartHint] = useState(false);
+  const seenStartHint = useRef(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      requestAnimationFrame(() => searchRef.current?.focus());
+    if (!isOpen) {
+      setShowStartHint(false);
+      return;
     }
-  }, [isOpen]);
+    setQuery('');
+    const focusRequest = requestAnimationFrame(() => searchRef.current?.focus());
+
+    if (!seenStartHint.current && builtInPrograms.some((prog) => prog.id === 'preset:bee-garden')) {
+      seenStartHint.current = true;
+      try {
+        if (localStorage.getItem(START_HINT_SEEN) !== '1') {
+          localStorage.setItem(START_HINT_SEEN, '1');
+          setShowStartHint(true);
+        }
+      } catch {
+        // If browser storage is unavailable, show it once for this app session.
+        setShowStartHint(true);
+      }
+    }
+    return () => cancelAnimationFrame(focusRequest);
+  }, [isOpen, builtInPrograms]);
 
   const q = query.trim();
   const builtInSections = useMemo(
@@ -80,11 +100,18 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
   const programRow = (prog: ProgramEntry) => {
     const stats = statsFor(prog);
     const description = romDescription(prog.source) || prog.description;
+    const showHint = showStartHint && prog.id === 'preset:bee-garden';
     return (
-      <div key={prog.id} className={`program-row ${prog.id === activeProgramId ? 'active' : ''}`}>
+      <div
+        key={prog.id}
+        className={`program-row${prog.id === activeProgramId ? ' active' : ''}${showHint ? ' program-row-start' : ''}`}
+      >
         <RomIconBadge icon={resolveRomIcon(prog.source, prog.id)} size={30} />
         <div className="program-info">
-          <div className="program-name">{prog.name}</div>
+          <div className="program-name">
+            <span>{prog.name}</span>
+            {showHint && <span id="bee-garden-start-hint" className="program-start-hint">Start here</span>}
+          </div>
           {description && <p className="program-desc">{description}</p>}
           <p className="program-meta">
             {stats.words === null ? 'does not assemble' : `ROM ${formatBytes(stats.words)}`} ·{' '}
@@ -93,7 +120,12 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
           </p>
         </div>
         <div className="program-row-actions">
-          <button type="button" className="btn-primary btn-sm" onClick={() => loadAndClose(prog)}>
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            aria-describedby={showHint ? 'bee-garden-start-hint' : undefined}
+            onClick={() => loadAndClose(prog)}
+          >
             Load &amp; Run
           </button>
           {!prog.builtIn && (
@@ -147,6 +179,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
               onClick={() => {
                 setTab('builtin');
                 setQuery('');
+                setShowStartHint(false);
               }}
             >
               <Sparkles size={14} /> Built-in ROMs ({builtInPrograms.length})
@@ -157,6 +190,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
               onClick={() => {
                 setTab('saved');
                 setQuery('');
+                setShowStartHint(false);
               }}
             >
               <HardDrive size={14} /> Saved ({savedPrograms.length})
@@ -169,7 +203,10 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
               type="search"
               placeholder="Search programs…"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setShowStartHint(false);
+              }}
               aria-label="Search programs"
             />
           </label>

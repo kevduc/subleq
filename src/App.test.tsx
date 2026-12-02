@@ -35,6 +35,39 @@ const topbarIconColors = (container: HTMLElement) =>
     (el) => (el as HTMLElement).style.backgroundColor
   );
 
+describe('ROM library onboarding', () => {
+  it('highlights Bee Garden on the first opening and remembers an ignored hint', () => {
+    cleanup();
+    localStorage.clear();
+    const firstVisit = render(<App />);
+    try {
+      const openLibrary = () => fireEvent.click(firstVisit.getByRole('button', { name: /^Load \(/ }));
+      openLibrary();
+      const beeGarden = firstVisit.getByText('Bee Garden').closest<HTMLElement>('.program-row')!;
+      expect(within(beeGarden).getByText('Start here')).toBeTruthy();
+      expect(beeGarden.classList.contains('program-row-start')).toBe(true);
+      expect(within(beeGarden).getByRole('button', { name: 'Load & Run' }).getAttribute('aria-describedby'))
+        .toBe('bee-garden-start-hint');
+
+      fireEvent.click(firstVisit.getByRole('button', { name: 'Close modal' }));
+      openLibrary();
+      expect(firstVisit.queryByText('Start here')).toBeNull();
+    } finally {
+      firstVisit.unmount();
+    }
+
+    const returnVisit = render(<App />);
+    try {
+      fireEvent.click(returnVisit.getByRole('button', { name: /^Load \(/ }));
+      expect(returnVisit.getByText('Bee Garden')).toBeTruthy();
+      expect(returnVisit.queryByText('Start here')).toBeNull();
+    } finally {
+      returnVisit.unmount();
+      localStorage.clear();
+    }
+  });
+});
+
 describe('Ask AI', () => {
   it('highlights Ask AI settings and focuses the key field from the chat shortcut', () => {
     cleanup();

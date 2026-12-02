@@ -1381,8 +1381,40 @@ textarea {
   font-weight: 700;
   font-size: 13.5px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.program-start-hint {
+  position: relative;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #193f53;
+  color: #c2ecff;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.program-start-hint::before {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  transform: translateY(-50%);
+  border: 4px solid transparent;
+  border-right-color: #193f53;
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .program-row-start {
+    animation: program-start-pulse 750ms ease-in-out 2;
+  }
+}
+
+@keyframes program-start-pulse {
+  50% { box-shadow: inset 0 0 0 2px var(--accent); }
 }
 
 .rom-badge {
