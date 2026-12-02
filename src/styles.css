@@ -464,7 +464,7 @@ textarea {
 
 @media (max-width: 1023px) {
   .workbench {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1724,26 +1724,91 @@ textarea {
 }
 
 /* Ask AI */
+.ai-toggle[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: rgba(41, 173, 255, 0.16);
+  color: var(--accent);
+}
+
 .ai-panel {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  max-height: min(36vh, 320px);
+  container-type: inline-size;
+  min-height: 152px;
+  height: min(34vh, 280px);
+  max-height: 60vh;
   background: var(--bg-0);
   border: 1px solid var(--border);
   border-radius: 7px;
   margin-bottom: 8px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1360px) {
   .ai-panel + .editor-surface {
     min-height: 120px;
   }
 }
 
+@media (max-width: 1359px) {
+  .editor-card-with-chat {
+    display: grid;
+    grid-template-areas: 'toolbar toolbar' 'code chat';
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+
+  .editor-card-with-chat > .editor-toolbar { grid-area: toolbar; }
+
+  .editor-card-with-chat > .editor-surface {
+    grid-area: code;
+    min-height: 0;
+  }
+
+  .editor-card-with-chat > .ai-panel {
+    grid-area: chat;
+    align-self: start;
+    min-height: min(152px, 100%);
+    max-height: 100%;
+    margin: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .editor-actions {
+    flex-wrap: wrap;
+  }
+
+  .editor-card-with-chat > .editor-surface {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+}
+
+.ai-resize-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+  background: var(--bg-1);
+  color: var(--text-muted);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.ai-resize-handle:hover,
+.ai-resize-handle:focus-visible {
+  background: var(--bg-2);
+  color: var(--accent);
+}
+
 .ai-model-tag {
   align-self: flex-start;
   margin: 8px 10px 0;
+  overflow-wrap: anywhere;
   font-size: 10.5px;
   color: var(--text-muted);
   border: 1px solid var(--border);
@@ -1768,6 +1833,7 @@ textarea {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
+  overflow-wrap: anywhere;
 }
 
 .ai-quick {
@@ -1825,6 +1891,7 @@ textarea {
 
 .ai-code-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 6px 8px;
   border-top: 1px solid var(--border);
@@ -1846,11 +1913,21 @@ textarea {
 
 .ai-input {
   flex: 1;
-  resize: vertical;
+  resize: none;
   min-height: 40px;
   min-width: 0;
   max-height: 100px;
   font-family: var(--font-sans);
+}
+
+@container (max-width: 220px) {
+  .ai-input-row {
+    flex-direction: column;
+  }
+
+  .ai-input {
+    align-self: stretch;
+  }
 }
 
 .confirm-text {

@@ -152,7 +152,7 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   }
 
   return (
-    <div className="editor-card">
+    <div className={isAiOpen ? 'editor-card editor-card-with-chat' : 'editor-card'}>
       <div className="editor-toolbar">
         <div className="editor-title-group">
           <span className="panel-heading panel-heading-icon">
@@ -233,7 +233,7 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
         <div className="editor-actions">
           <button
             type="button"
-            className="btn-secondary btn-sm"
+            className="btn-secondary btn-sm ai-toggle"
             onClick={onToggleAi}
             onKeyDown={(e) => e.stopPropagation()}
             aria-expanded={isAiOpen}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Copy, FileInput, Settings } from 'lucide-react';
+import { Send, Copy, FileInput, GripHorizontal, Settings } from 'lucide-react';
 import { GeminiError, GeminiTurn, askGemini, splitReply } from '../ai/gemini';
 import { SUBLEQ_GUIDE } from '../ai/subleqGuide';
 
@@ -38,7 +38,10 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [height, setHeight] = useState<number>();
   const abortRef = useRef<AbortController | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const resizeDrag = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -90,9 +93,11 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
 
   return (
     <section
+      ref={panelRef}
       id="editor-ai-chat"
       className="ai-panel"
       aria-label="Ask AI chat"
+      style={{ height }}
       onKeyDown={(e) => e.stopPropagation()}
     >
       {apiKey && <div className="ai-model-tag mono">{model}</div>}
@@ -185,6 +190,36 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
           <Send size={14} /> Send
         </button>
       </form>
+      <button
+        type="button"
+        className="ai-resize-handle"
+        aria-label="Resize Ask AI chat"
+        title="Drag or use Up and Down to resize chat"
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0 || !panelRef.current) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          resizeDrag.current = {
+            pointerId: e.pointerId,
+            startY: e.clientY,
+            startHeight: panelRef.current.getBoundingClientRect().height,
+          };
+        }}
+        onPointerMove={(e) => {
+          const drag = resizeDrag.current;
+          if (drag?.pointerId !== e.pointerId) return;
+          setHeight(Math.max(0, drag.startHeight + e.clientY - drag.startY));
+        }}
+        onLostPointerCapture={() => { resizeDrag.current = null; }}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          if (!panelRef.current) return;
+          e.preventDefault();
+          const step = e.key === 'ArrowUp' ? -24 : 24;
+          setHeight(Math.max(0, panelRef.current.getBoundingClientRect().height + step));
+        }}
+      >
+        <GripHorizontal size={16} aria-hidden="true" />
+      </button>
     </section>
   );
 };

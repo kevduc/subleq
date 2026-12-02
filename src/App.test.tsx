@@ -327,7 +327,7 @@ describe('Ask AI', () => {
     }
   });
 
-  it('toggles the chat above the code and keeps the draft when hidden', () => {
+  it('toggles the chat in the editor and keeps the draft and resized height when hidden', () => {
     cleanup();
     localStorage.clear();
     saveSettings({ ...loadSettings(), aiApiKey: 'test-key' });
@@ -341,6 +341,9 @@ describe('Ask AI', () => {
       const chat = getByRole('region', { name: 'Ask AI chat' });
       expect(chat.nextElementSibling).toBe(editor);
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      vi.spyOn(chat, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 240));
+      fireEvent.keyDown(getByRole('button', { name: 'Resize Ask AI chat' }), { key: 'ArrowDown' });
+      expect(chat.style.height).toBe('264px');
       fireEvent.change(getByRole('textbox', { name: 'Message for Ask AI' }), {
         target: { value: 'Explain this program' },
       });
@@ -351,6 +354,7 @@ describe('Ask AI', () => {
       fireEvent.click(toggle);
       const draft = getByRole('textbox', { name: 'Message for Ask AI' }) as HTMLTextAreaElement;
       expect(draft.value).toBe('Explain this program');
+      expect(getByRole('region', { name: 'Ask AI chat' }).style.height).toBe('264px');
     } finally {
       unmount();
       localStorage.clear();
