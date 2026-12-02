@@ -32,11 +32,11 @@ describe('Fibonacci Explorer ROM', () => {
   it('lists F(n), F(n+1), ... as bars stacked vertically, wrapping long bars', () => {
     const { row } = boot();
     // n = 8: F(8) = 21 on row 1, gap, F(9) = 34 on rows 3-4, gap, F(10) = 55 on rows 6-7
-    expect(row(1).filter((c) => c === 10)).toHaveLength(21);
+    expect(row(1).filter((c) => c === 14)).toHaveLength(21);
     expect(row(2).every((c) => c === 0)).toBe(true);
-    expect(row(3).filter((c) => c === 9)).toHaveLength(32);
-    expect(row(4).filter((c) => c === 9)).toHaveLength(2);
-    expect(row(6).filter((c) => c === 10).length + row(7).filter((c) => c === 10).length).toBe(55);
+    expect(row(3).filter((c) => c === 8)).toHaveLength(32);
+    expect(row(4).filter((c) => c === 8)).toHaveLength(2);
+    expect(row(6).filter((c) => c === 9).length + row(7).filter((c) => c === 9).length).toBe(55);
     expect(row(0).filter((c) => c === 7)).toHaveLength(8); // index pips
   });
 
@@ -68,7 +68,7 @@ describe('Fibonacci Explorer ROM', () => {
     expect(row(7).slice(21).every((c) => c === 0)).toBe(true);
     expect(row(0).slice(8).every((c) => c === 0)).toBe(true); // no stray marker pixels
     tap('action');
-    expect(row(1).filter((c) => c === 10)).toHaveLength(21);
+    expect(row(1).filter((c) => c === 14)).toHaveLength(21);
   });
 
   it('never faults under random input', () => {
