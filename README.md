@@ -6,6 +6,7 @@ A browser-based **OISC (One-Instruction Set Computer)** CPU emulator powered exc
 
 ## Features
 
+- **Installable web app**: Use your browser's install command, or **Share → Add to Home Screen** in Safari on iPhone. After the first online visit, the emulator and built-in ROMs can run offline. Ask AI needs a connection to Gemini.
 - **Pure Single-Instruction CPU**: Executes `mem[B] = mem[B] - mem[A]; if (mem[B] <= 0) PC = C else PC += 3` (`PC = -1` halts cleanly).
 - **Starts Immediately in Breakout**: Playable with `A` / `D` or `Left` / `Right` arrows (plus on-screen arcade buttons).
 - **Edit Instructions Live**:
