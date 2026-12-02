@@ -4,12 +4,13 @@
 ; RIFT RELAY
 ; ============================================================================
 ; Left/Right or A/D: move. Space or Up: jump.
-; Yellow cells power each hatch. Silver means locked, lime means open.
-; Avoid orange patrols and crimson spikes. Falls and hits retry the station.
+; Gold cells power each hatch. Silver means locked, lime means open.
+; Avoid red patrols and spikes. Falls and hits retry the station.
+; The robot's four visible pixels are its collision box.
 ; The camera follows on both axes. Pips show charge (left) and station (right).
 ; ============================================================================
 
-.const TICK = 3
+.const TICK = 2
 .const JUMP = 9
 .const CELLS = 3
 .const ROOMS = 6
@@ -25,6 +26,10 @@
 .const ENEMY = 9
 .const CELL = 10
 .const OPEN = 11
+.const CELL_TOP = 25
+.const CELL_RIGHT = 41
+.const CELL_BOTTOM = 57
+.const CELL_LEFT = 73
 .const BODY = 12
 .const LENS = 15
 
@@ -32,6 +37,7 @@ start:
   room, room
 load_room:
   cells, cells
+  cheat_idx, cheat_idx
   rise, rise
   queued_jump, queued_jump
   grounded, grounded
@@ -148,6 +154,15 @@ finish_scene:
 ; INPUT AND MOVEMENT
 ; ============================================================================
 frame:
+  =1, music_wait, music_step
+  Z, Z, frame_input
+frame_input:
+  T, T
+  =-2, T
+  bot, T, cheat_takeover
+  =1, T, run_tick
+  Z, Z, cheat_input
+manual_frame:
   ; Remember a new jump press even on frames between physics ticks.
   T, T
   =-1, T
@@ -172,6 +187,9 @@ step:
   =1, enemy_wait, advance_patrols
 move_player:
   dx, dx
+  =0, bot, manual_move
+  Z, Z, auto_move
+manual_move:
   T, T
   =-1, T
   IN_LEFT, T, try_left
@@ -258,49 +276,49 @@ contacts:
   Z, Z
   player, Z
   Z, candidate
-  ret_probe + 2, ret_probe + 2
-  =-feet_contact, ret_probe + 2
-  Z, Z, probe
-feet_contact:
-  contact, contact
-  contact_addr, contact_addr
-  Z, Z
-  feet_color, Z
-  Z, contact
-  Z, Z
-  player, Z
-  Z, contact_addr
-  ret_contact + 2, ret_contact + 2
-  =-lens_contact, ret_contact + 2
-  Z, Z, check_contact
-lens_contact:
-  contact, contact
-  contact_addr, contact_addr
-  Z, Z
-  lens_color, Z
-  Z, contact
-  Z, Z
-  player, Z
-  =-WIDTH, Z
-  Z, contact_addr
-  ret_contact + 2, ret_contact + 2
-  =-render_view, ret_contact + 2
-  Z, Z, check_contact
+  body_dispatch + 2, body_dispatch + 2
+  =-check_contact, body_dispatch + 2
+  ret_body + 2, ret_body + 2
+  =-render_view, ret_body + 2
+  Z, Z, scan_body
 
 check_contact:
-  =7, contact, ret_contact
+  =7, contact, body_next
   =2, contact, crash
-  =1, contact, collect
-  Z, Z, room_done
-collect:
-  consume_cell, consume_cell
-  consume_cell + 1, consume_cell + 1
+  =1, contact, collect_center
+  =1, contact, room_done
+  ; The four rim IDs share the same displayed color. Their offsets lead
+  ; back to the center so touching any gold pixel takes the entire cell.
+  sprite_base, sprite_base
   Z, Z
-  contact_addr, Z
-  Z, consume_cell
-  Z, consume_cell + 1
-consume_cell:
-  0, 0
+  body_read, Z
+  Z, sprite_base
+  =(CELL_TOP - OPEN), contact, collect_top
+  =16, contact, collect_right
+  =16, contact, collect_bottom
+  =-1, sprite_base
+  Z, Z, collect
+collect_top:
+  =-WIDTH, sprite_base
+  Z, Z, collect
+collect_right:
+  =1, sprite_base
+  Z, Z, collect
+collect_bottom:
+  =WIDTH, sprite_base
+  Z, Z, collect
+collect_center:
+  sprite_base, sprite_base
+  Z, Z
+  body_read, Z
+  Z, sprite_base
+collect:
+  sprite_table, sprite_table
+  =-cell_erase_pixels, sprite_table
+  ret_sprite + 2, ret_sprite + 2
+  =-charge_relay, ret_sprite + 2
+  Z, Z, stamp_sprite
+charge_relay:
   =-1, cells
   SND1_NOTE, SND1_NOTE
   =-69, SND1_NOTE
@@ -311,7 +329,7 @@ consume_cell:
   T, T
   =-CELLS, T
   cells, T, open_hatch
-  Z, Z, ret_contact
+  Z, Z, body_next
 open_hatch:
   clear_hatch, clear_hatch
   clear_hatch + 1, clear_hatch + 1
@@ -325,30 +343,31 @@ clear_hatch:
   0, 0
 set_hatch:
   =-OPEN, 0
-ret_contact:
-  Z, Z, 0
+  Z, Z, body_next
 
 crash:
-  SND2_NOTE, SND2_NOTE
-  =-22, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  =-8, SND2_VOL
-  SND2_LEN, SND2_LEN
-  =-17, SND2_LEN
+  SND1_NOTE, SND1_NOTE
+  =-22, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-8, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-17, SND1_LEN
   Z, Z, load_room
 room_done:
-  SND2_NOTE, SND2_NOTE
-  =-76, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  =-9, SND2_VOL
-  SND2_LEN, SND2_LEN
-  =-22, SND2_LEN
+  SND1_NOTE, SND1_NOTE
+  =-76, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-9, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-22, SND1_LEN
   =-1, room
   T, T
   =-ROOMS, T
   room, T, clear_screen_setup
   Z, Z, load_room
 victory_hud:
+  bot, bot
+  SND2_VOL, SND2_VOL
   ; The banner shows the restart key. All six station lights turn lime.
   =-OPEN, VRAM + 26
   =-OPEN, VRAM + 27
@@ -446,6 +465,9 @@ view_read:
   Z, Z
   T, Z
   =0, Z, view_sky
+  =15, Z, view_store               ; encoded pickup rims use the same amber color
+  T, T
+  =ENEMY, T
   Z, Z, view_store
 view_sky:
   =SKY, T
@@ -484,38 +506,53 @@ robot_y:
   =1, T
   Z, Z, robot_y
 robot_sprite:
-  data_ptr, data_ptr
-  =-robot_pixels, data_ptr
-robot_next_pixel:
-  ret_data + 2, ret_data + 2
-  =-robot_pixel_offset, ret_data + 2
-  Z, Z, next_data
-robot_pixel_offset:
+  sprite_table, sprite_table
+  =-robot_pixels, sprite_table
+  ret_sprite + 2, ret_sprite + 2
+  =-overlay_hud, ret_sprite + 2
+  Z, Z, stamp_sprite
+
+; Paint or erase a sprite using (offset, color) pairs. Offset -999 ends it.
+stamp_sprite:
+  read_sprite_offset, read_sprite_offset
+  read_sprite_color, read_sprite_color
+  Z, Z
+  sprite_table, Z
+  Z, read_sprite_offset
+  Z, read_sprite_color
+  =-1, read_sprite_color
+stamp_next:
+  neg_offset, neg_offset
+read_sprite_offset:
+  0, neg_offset
   T, T
-  =-99, T
-  neg_value, T, overlay_hud       ; offset -99 ends the sprite
+  =-999, T
+  neg_offset, T, ret_sprite
   ptr, ptr
   Z, Z
   sprite_base, Z
   Z, ptr
-  neg_value, ptr
-  ret_data + 2, ret_data + 2
-  =-robot_pixel_color, ret_data + 2
-  Z, Z, next_data
-robot_pixel_color:
-  robot_clear, robot_clear
-  robot_clear + 1, robot_clear + 1
-  robot_write + 1, robot_write + 1
+  neg_offset, ptr
+  T, T
+read_sprite_color:
+  0, T
+  sprite_clear, sprite_clear
+  sprite_clear + 1, sprite_clear + 1
+  sprite_write + 1, sprite_write + 1
   Z, Z
   ptr, Z
-  Z, robot_clear
-  Z, robot_clear + 1
-  Z, robot_write + 1
-robot_clear:
+  Z, sprite_clear
+  Z, sprite_clear + 1
+  Z, sprite_write + 1
+sprite_clear:
   0, 0
-robot_write:
-  neg_value, 0
-  Z, Z, robot_next_pixel
+sprite_write:
+  T, 0
+  =-2, read_sprite_offset
+  =-2, read_sprite_color
+  Z, Z, stamp_next
+ret_sprite:
+  Z, Z, 0
 
 overlay_hud:
   hud_clear, hud_clear
@@ -595,8 +632,13 @@ patrol_write:
   =-1, patrol_clear
   =-1, patrol_clear + 1
   =-1, patrol_write + 1
-  =1, count, render_view
+  =1, count, patrols_ready
   Z, Z, patrol_copy
+patrols_ready:
+  Z, Z, start_music
+station_ready:
+  =0, bot, render_view
+  Z, Z, cheat_load_route
 
 advance_patrols:
   enemy_wait, enemy_wait
@@ -669,20 +711,26 @@ reverse_write:
   enemy_pos, Z
   Z, enemy_target
 commit_patrol:
-  enemy_erase, enemy_erase
-  enemy_erase + 1, enemy_erase + 1
+  sprite_base, sprite_base
   Z, Z
   enemy_pos, Z
-  Z, enemy_erase
-  Z, enemy_erase + 1
-enemy_erase:
-  0, 0
-  enemy_draw + 1, enemy_draw + 1
+  Z, sprite_base
+  sprite_table, sprite_table
+  =-enemy_erase_pixels, sprite_table
+  ret_sprite + 2, ret_sprite + 2
+  =-paint_patrol, ret_sprite + 2
+  Z, Z, stamp_sprite
+paint_patrol:
+  sprite_base, sprite_base
   Z, Z
   enemy_target, Z
-  Z, enemy_draw + 1
-enemy_draw:
-  =-ENEMY, 0
+  Z, sprite_base
+  sprite_table, sprite_table
+  =-enemy_pixels, sprite_table
+  ret_sprite + 2, ret_sprite + 2
+  =-save_patrol, ret_sprite + 2
+  Z, Z, stamp_sprite
+save_patrol:
   position_clear, position_clear
   position_clear + 1, position_clear + 1
   position_write + 1, position_write + 1
@@ -700,7 +748,8 @@ position_write:
   Z, 0
   Z, Z, patrol_next
 
-; Try a candidate position. Both body pixels must clear the solid tiles.
+; Try a candidate position. The same four pixels are used for solid and
+; contact checks, so the robot's visible footprint matches its collision box.
 try_move:
   blocked, blocked
   T, T
@@ -708,23 +757,15 @@ try_move:
   candidate, Z
   Z, T
   =(world + 2 * WIDTH - 1), T, move_blocked
-  ret_probe + 2, ret_probe + 2
-  =-check_feet, ret_probe + 2
-  Z, Z, probe
-check_feet:
-  T, T
-  Z, Z
-  feet_color, Z
-  Z, T
-  =0, T, check_lens
-  =LOCKED, T, move_blocked
-check_lens:
-  T, T
-  Z, Z
-  lens_color, Z
-  Z, T
-  =0, T, move_clear
-  =LOCKED, T, move_blocked
+  body_dispatch + 2, body_dispatch + 2
+  =-check_solid, body_dispatch + 2
+  ret_body + 2, ret_body + 2
+  =-move_clear, ret_body + 2
+  Z, Z, scan_body
+check_solid:
+  =0, contact, body_next
+  =LOCKED, contact, move_blocked
+  Z, Z, body_next
 move_clear:
   player, player
   Z, Z
@@ -736,26 +777,108 @@ move_blocked:
 ret_move:
   Z, Z, 0
 
-probe:
-  read_feet, read_feet
-  read_lens, read_lens
+scan_body:
+  body_offset, body_offset
+  =-body_offsets, body_offset
+body_pixel:
+  body_read, body_read
   Z, Z
   candidate, Z
-  Z, read_feet
-  =-WIDTH, Z
-  Z, read_lens
+  Z, body_read
   T, T
-read_feet:
+body_offset:
   0, T
-  feet_color, feet_color
-  T, feet_color
+  T, body_read
   T, T
-read_lens:
+body_read:
   0, T
-  lens_color, lens_color
-  T, lens_color
-ret_probe:
+  contact, contact
+  T, contact
+body_dispatch:
   Z, Z, 0
+body_next:
+  =-1, body_offset
+  T, T
+  =-body_offsets_end, T
+  body_offset, T, ret_body
+  Z, Z, body_pixel
+ret_body:
+  Z, Z, 0
+
+; ============================================================================
+; STATION MUSIC (channel 2, shared tempo within each track)
+; ============================================================================
+
+start_music:
+  song_lookup, song_lookup
+  =-song_table, song_lookup
+  Z, Z
+  room, Z
+  Z, song_lookup
+  T, T
+song_lookup:
+  0, T
+  song_tempo_read, song_tempo_read
+  song_start, song_start
+  T, song_tempo_read
+  T, song_start
+  =-1, song_start
+  T, T
+song_tempo_read:
+  0, T
+  music_tempo, music_tempo
+  T, music_tempo
+  music_wait, music_wait
+  Z, Z, song_rewind
+song_rewind:
+  song_read, song_read
+  Z, Z
+  song_start, Z
+  Z, song_read
+  =0, music_wait, station_ready
+  Z, Z, read_note
+music_step:
+  music_wait, music_wait
+  Z, Z
+  music_tempo, Z
+  Z, music_wait
+read_note:
+  T, T
+song_read:
+  0, T
+  =-1, song_read
+  SND2_VOL, SND2_VOL
+  =0, T, music_note
+  Z, Z, song_rewind            ; positive T means the end marker was read
+music_note:
+  SND2_NOTE, SND2_NOTE
+  T, SND2_NOTE
+  =0, SND2_NOTE, frame_input   ; a zero note is a rest
+  =-3, SND2_VOL
+  SND2_LEN, SND2_LEN
+  Z, Z
+  music_wait, Z
+  Z, SND2_LEN
+  =2, SND2_LEN
+  Z, Z, frame_input
+
+; Tempo in frames, then piano-key notes. Zero rests, -1 loops.
+song_table: .word dockline_song, freight_song, spine_song, lower_song, switchyard_song, crown_song
+dockline_song:
+  .word 22, 40, 47, 44, 47, 42, 49, 47, 0, 40, 47, 52, 47, 44, 42, 40, 0, -1
+freight_song:
+  .word 18, 33, 0, 40, 36, 33, 43, 40, 0, 35, 42, 38, 45, 40, 36, 33, 0, -1
+spine_song:
+  .word 16, 37, 44, 49, 44, 40, 47, 52, 47, 42, 49, 54, 49, 44, 47, 49, 0, -1
+lower_song:
+  .word 25, 30, 37, 42, 0, 32, 39, 44, 0, 33, 40, 45, 44, 37, 32, 30, 0, -1
+switchyard_song:
+  .word 12, 35, 42, 45, 47, 35, 42, 45, 0, 38, 45, 47, 50, 37, 44, 47, 0, -1
+crown_song:
+  .word 14, 33, 40, 45, 48, 33, 40, 45, 52, 36, 43, 48, 55, 35, 42, 47, 0, -1
+song_start:  .word 0
+music_tempo: .word 0
+music_wait:  .word 0
 
 next_data:
   read_data, read_data
@@ -789,13 +912,12 @@ data_ptr:    .word 0
 neg_value:   .word 0
 candidate:   .word 0
 blocked:     .word 0
-feet_color:  .word 0
-lens_color:  .word 0
 contact:     .word 0
-contact_addr: .word 0
 cam_x:       .word 0
 cam_y:       .word 0
 sprite_base: .word 0
+sprite_table: .word 0
+neg_offset:  .word 0
 rows_left:   .word 0
 enemy_data:  .word 0
 enemy_wait:  .word 0
@@ -805,10 +927,19 @@ enemy_max:   .word 0
 enemy_target: .word 0
 enemy_state: .fill ENEMY_WORDS, 0
 
-; Pairs of screen offsets and colors relative to the robot's feet.
+body_offsets:
+  .word 0, 1, -WIDTH, 1 - WIDTH
+body_offsets_end:
+
+; The blue robot has a single pale lens above its right tread.
 robot_pixels:
-  .word -64, LENS, -33, BODY, -32, BODY, -31, BODY
-  .word -1, LENS, 0, BODY, 1, LENS, -99
+  .word -32, BODY, -31, LENS, 0, BODY, 1, BODY, -999
+enemy_pixels:
+  .word -WIDTH, ENEMY, 1 - WIDTH, ENEMY, 0, SPIKE, 1, SPIKE, -999
+enemy_erase_pixels:
+  .word -WIDTH, 0, 1 - WIDTH, 0, 0, 0, 1, 0, -999
+cell_erase_pixels:
+  .word -WIDTH, 0, 1, 0, WIDTH, 0, -1, 0, 0, 0, -999
 
 ; Station header: spawn address, feet row, hatch address, patrol table.
 ; The following spans are (world address, width, color), ending in zero.
@@ -825,9 +956,21 @@ dockline:
   .word world + 53 * WIDTH + 47, 20, 3
   .word world + 49 * WIDTH + 71, 25, TERRAIN
   .word world + 50 * WIDTH + 71, 25, 3
-  .word world + 57 * WIDTH + 12, 1, CELL
-  .word world + 54 * WIDTH + 36, 1, CELL
-  .word world + 48 * WIDTH + 80, 1, CELL
+  .word world + 55 * WIDTH + 12, 1, CELL_TOP
+  .word world + 56 * WIDTH + 11, 1, CELL_LEFT
+  .word world + 56 * WIDTH + 12, 1, CELL
+  .word world + 56 * WIDTH + 13, 1, CELL_RIGHT
+  .word world + 57 * WIDTH + 12, 1, CELL_BOTTOM
+  .word world + 52 * WIDTH + 36, 1, CELL_TOP
+  .word world + 53 * WIDTH + 35, 1, CELL_LEFT
+  .word world + 53 * WIDTH + 36, 1, CELL
+  .word world + 53 * WIDTH + 37, 1, CELL_RIGHT
+  .word world + 54 * WIDTH + 36, 1, CELL_BOTTOM
+  .word world + 46 * WIDTH + 80, 1, CELL_TOP
+  .word world + 47 * WIDTH + 79, 1, CELL_LEFT
+  .word world + 47 * WIDTH + 80, 1, CELL
+  .word world + 47 * WIDTH + 81, 1, CELL_RIGHT
+  .word world + 48 * WIDTH + 80, 1, CELL_BOTTOM
   .word world + 48 * WIDTH + 93, 1, LOCKED
   .word 0
 dockline_patrols:
@@ -848,10 +991,23 @@ freight_lift:
   .word world + 36 * WIDTH + 68, 14, 4
   .word world + 29 * WIDTH + 83, 13, TERRAIN
   .word world + 30 * WIDTH + 83, 13, 4
-  .word world + 57 * WIDTH + 11, 1, CELL
-  .word world + 46 * WIDTH + 43, 1, CELL
-  .word world + 34 * WIDTH + 77, 1, CELL
-  .word world + 40 * WIDTH + 58, 1, ENEMY
+  .word world + 55 * WIDTH + 11, 1, CELL_TOP
+  .word world + 56 * WIDTH + 10, 1, CELL_LEFT
+  .word world + 56 * WIDTH + 11, 1, CELL
+  .word world + 56 * WIDTH + 12, 1, CELL_RIGHT
+  .word world + 57 * WIDTH + 11, 1, CELL_BOTTOM
+  .word world + 44 * WIDTH + 43, 1, CELL_TOP
+  .word world + 45 * WIDTH + 42, 1, CELL_LEFT
+  .word world + 45 * WIDTH + 43, 1, CELL
+  .word world + 45 * WIDTH + 44, 1, CELL_RIGHT
+  .word world + 46 * WIDTH + 43, 1, CELL_BOTTOM
+  .word world + 32 * WIDTH + 77, 1, CELL_TOP
+  .word world + 33 * WIDTH + 76, 1, CELL_LEFT
+  .word world + 33 * WIDTH + 77, 1, CELL
+  .word world + 33 * WIDTH + 78, 1, CELL_RIGHT
+  .word world + 34 * WIDTH + 77, 1, CELL_BOTTOM
+  .word world + 39 * WIDTH + 58, 2, ENEMY
+  .word world + 40 * WIDTH + 58, 2, SPIKE
   .word world + 28 * WIDTH + 93, 1, LOCKED
   .word 0
 freight_lift_patrols:
@@ -881,13 +1037,27 @@ relay_spine:
   .word world + 21 * WIDTH + 19, 14, 2
   .word world + 18 * WIDTH + 0, 14, TERRAIN
   .word world + 19 * WIDTH + 0, 14, 2
-  .word world + 53 * WIDTH + 28, 1, CELL
-  .word world + 41 * WIDTH + 88, 1, CELL
-  .word world + 23 * WIDTH + 44, 1, CELL
+  .word world + 51 * WIDTH + 28, 1, CELL_TOP
+  .word world + 52 * WIDTH + 27, 1, CELL_LEFT
+  .word world + 52 * WIDTH + 28, 1, CELL
+  .word world + 52 * WIDTH + 29, 1, CELL_RIGHT
+  .word world + 53 * WIDTH + 28, 1, CELL_BOTTOM
+  .word world + 39 * WIDTH + 88, 1, CELL_TOP
+  .word world + 40 * WIDTH + 87, 1, CELL_LEFT
+  .word world + 40 * WIDTH + 88, 1, CELL
+  .word world + 40 * WIDTH + 89, 1, CELL_RIGHT
+  .word world + 41 * WIDTH + 88, 1, CELL_BOTTOM
+  .word world + 21 * WIDTH + 44, 1, CELL_TOP
+  .word world + 22 * WIDTH + 43, 1, CELL_LEFT
+  .word world + 22 * WIDTH + 44, 1, CELL
+  .word world + 22 * WIDTH + 45, 1, CELL_RIGHT
+  .word world + 23 * WIDTH + 44, 1, CELL_BOTTOM
   .word world + 45 * WIDTH + 61, 1, SPIKE
   .word world + 19 * WIDTH + 24, 1, SPIKE
-  .word world + 49 * WIDTH + 49, 1, ENEMY
-  .word world + 38 * WIDTH + 70, 1, ENEMY
+  .word world + 48 * WIDTH + 49, 2, ENEMY
+  .word world + 49 * WIDTH + 49, 2, SPIKE
+  .word world + 37 * WIDTH + 70, 2, ENEMY
+  .word world + 38 * WIDTH + 70, 2, SPIKE
   .word world + 17 * WIDTH + 3, 1, LOCKED
   .word 0
 relay_spine_patrols:
@@ -918,18 +1088,32 @@ lower_circuit:
   .word world + 34 * WIDTH + 81, 10, 4
   .word world + 26 * WIDTH + 91, 5, TERRAIN
   .word world + 27 * WIDTH + 91, 5, 4
-  .word world + 30 * WIDTH + 25, 1, CELL
-  .word world + 50 * WIDTH + 55, 1, CELL
-  .word world + 53 * WIDTH + 91, 1, CELL
+  .word world + 28 * WIDTH + 25, 1, CELL_TOP
+  .word world + 29 * WIDTH + 24, 1, CELL_LEFT
+  .word world + 29 * WIDTH + 25, 1, CELL
+  .word world + 29 * WIDTH + 26, 1, CELL_RIGHT
+  .word world + 30 * WIDTH + 25, 1, CELL_BOTTOM
+  .word world + 48 * WIDTH + 55, 1, CELL_TOP
+  .word world + 49 * WIDTH + 54, 1, CELL_LEFT
+  .word world + 49 * WIDTH + 55, 1, CELL
+  .word world + 49 * WIDTH + 56, 1, CELL_RIGHT
+  .word world + 50 * WIDTH + 55, 1, CELL_BOTTOM
+  .word world + 51 * WIDTH + 91, 1, CELL_TOP
+  .word world + 52 * WIDTH + 90, 1, CELL_LEFT
+  .word world + 52 * WIDTH + 91, 1, CELL
+  .word world + 52 * WIDTH + 92, 1, CELL_RIGHT
+  .word world + 53 * WIDTH + 91, 1, CELL_BOTTOM
   .word world + 30 * WIDTH + 29, 1, SPIKE
   .word world + 56 * WIDTH + 73, 1, SPIKE
-  .word world + 50 * WIDTH + 50, 1, ENEMY
-  .word world + 43 * WIDTH + 80, 1, ENEMY
+  .word world + 49 * WIDTH + 50, 2, ENEMY
+  .word world + 50 * WIDTH + 50, 2, SPIKE
+  .word world + 42 * WIDTH + 80, 2, ENEMY
+  .word world + 43 * WIDTH + 80, 2, SPIKE
   .word world + 25 * WIDTH + 94, 1, LOCKED
   .word 0
 lower_circuit_patrols:
-  .word world + 50 * WIDTH + 50, world + 50 * WIDTH + 49, world + 50 * WIDTH + 53, 1
-  .word world + 43 * WIDTH + 80, world + 32 * WIDTH + 80, world + 48 * WIDTH + 80, WIDTH
+  .word world + 50 * WIDTH + 50, world + 50 * WIDTH + 49, world + 50 * WIDTH + 52, 1
+  .word world + 43 * WIDTH + 80, world + 36 * WIDTH + 80, world + 48 * WIDTH + 80, WIDTH
   .fill 4, 0
 
 ; Switchyard
@@ -957,20 +1141,35 @@ switchyard:
   .word world + 12 * WIDTH + 14, 11, 2
   .word world + 8 * WIDTH + 0, 10, TERRAIN
   .word world + 9 * WIDTH + 0, 10, 2
-  .word world + 52 * WIDTH + 25, 1, CELL
-  .word world + 29 * WIDTH + 87, 1, CELL
-  .word world + 15 * WIDTH + 34, 1, CELL
+  .word world + 50 * WIDTH + 25, 1, CELL_TOP
+  .word world + 51 * WIDTH + 24, 1, CELL_LEFT
+  .word world + 51 * WIDTH + 25, 1, CELL
+  .word world + 51 * WIDTH + 26, 1, CELL_RIGHT
+  .word world + 52 * WIDTH + 25, 1, CELL_BOTTOM
+  .word world + 27 * WIDTH + 87, 1, CELL_TOP
+  .word world + 28 * WIDTH + 86, 1, CELL_LEFT
+  .word world + 28 * WIDTH + 87, 1, CELL
+  .word world + 28 * WIDTH + 88, 1, CELL_RIGHT
+  .word world + 29 * WIDTH + 87, 1, CELL_BOTTOM
+  .word world + 13 * WIDTH + 34, 1, CELL_TOP
+  .word world + 14 * WIDTH + 33, 1, CELL_LEFT
+  .word world + 14 * WIDTH + 34, 1, CELL
+  .word world + 14 * WIDTH + 35, 1, CELL_RIGHT
+  .word world + 15 * WIDTH + 34, 1, CELL_BOTTOM
   .word world + 46 * WIDTH + 42, 1, SPIKE
   .word world + 34 * WIDTH + 69, 1, SPIKE
   .word world + 10 * WIDTH + 20, 1, SPIKE
-  .word world + 40 * WIDTH + 57, 1, ENEMY
-  .word world + 29 * WIDTH + 83, 1, ENEMY
-  .word world + 23 * WIDTH + 43, 1, ENEMY
+  .word world + 39 * WIDTH + 57, 2, ENEMY
+  .word world + 40 * WIDTH + 57, 2, SPIKE
+  .word world + 28 * WIDTH + 83, 2, ENEMY
+  .word world + 29 * WIDTH + 83, 2, SPIKE
+  .word world + 22 * WIDTH + 43, 2, ENEMY
+  .word world + 23 * WIDTH + 43, 2, SPIKE
   .word world + 7 * WIDTH + 3, 1, LOCKED
   .word 0
 switchyard_patrols:
   .word world + 40 * WIDTH + 57, world + 40 * WIDTH + 54, world + 40 * WIDTH + 59, 1
-  .word world + 29 * WIDTH + 83, world + 29 * WIDTH + 82, world + 29 * WIDTH + 85, -1
+  .word world + 29 * WIDTH + 83, world + 29 * WIDTH + 82, world + 29 * WIDTH + 84, -1
   .word world + 23 * WIDTH + 43, world + 19 * WIDTH + 43, world + 27 * WIDTH + 43, WIDTH
 
 ; Beacon Crown
@@ -1010,15 +1209,30 @@ beacon_crown:
   .word world + 10 * WIDTH + 70, 13, 3
   .word world + 9 * WIDTH + 89, 7, TERRAIN
   .word world + 10 * WIDTH + 89, 7, 3
-  .word world + 39 * WIDTH + 91, 1, CELL
-  .word world + 13 * WIDTH + 4, 1, CELL
-  .word world + 8 * WIDTH + 58, 1, CELL
+  .word world + 37 * WIDTH + 91, 1, CELL_TOP
+  .word world + 38 * WIDTH + 90, 1, CELL_LEFT
+  .word world + 38 * WIDTH + 91, 1, CELL
+  .word world + 38 * WIDTH + 92, 1, CELL_RIGHT
+  .word world + 39 * WIDTH + 91, 1, CELL_BOTTOM
+  .word world + 11 * WIDTH + 4, 1, CELL_TOP
+  .word world + 12 * WIDTH + 3, 1, CELL_LEFT
+  .word world + 12 * WIDTH + 4, 1, CELL
+  .word world + 12 * WIDTH + 5, 1, CELL_RIGHT
+  .word world + 13 * WIDTH + 4, 1, CELL_BOTTOM
+  .word world + 6 * WIDTH + 58, 1, CELL_TOP
+  .word world + 7 * WIDTH + 57, 1, CELL_LEFT
+  .word world + 7 * WIDTH + 58, 1, CELL
+  .word world + 7 * WIDTH + 59, 1, CELL_RIGHT
+  .word world + 8 * WIDTH + 58, 1, CELL_BOTTOM
   .word world + 51 * WIDTH + 45, 1, SPIKE
   .word world + 21 * WIDTH + 36, 1, SPIKE
   .word world + 8 * WIDTH + 76, 1, SPIKE
-  .word world + 55 * WIDTH + 24, 1, ENEMY
-  .word world + 33 * WIDTH + 76, 1, ENEMY
-  .word world + 9 * WIDTH + 67, 1, ENEMY
+  .word world + 54 * WIDTH + 24, 2, ENEMY
+  .word world + 55 * WIDTH + 24, 2, SPIKE
+  .word world + 32 * WIDTH + 76, 2, ENEMY
+  .word world + 33 * WIDTH + 76, 2, SPIKE
+  .word world + 8 * WIDTH + 67, 2, ENEMY
+  .word world + 9 * WIDTH + 67, 2, SPIKE
   .word world + 8 * WIDTH + 93, 1, LOCKED
   .word 0
 beacon_crown_patrols:
@@ -1123,3 +1337,214 @@ victory_art:
 
 ; Off-screen terrain and entities, rebuilt from the station data.
 world: .fill WORLD_SIZE, 0
+
+; ============================================================================
+; CHEAT MODE: Left, Right, Left, Right, Up, Up, then Space.
+; Restart the current station, play through the remaining stations, and
+; return control on any fresh key press or on-screen arcade input.
+; ============================================================================
+
+cheat_input:
+  cheat_dir, cheat_dir
+  T, T
+  =-1, T
+  IN_LEFT, T, cheat_left
+  IN_RIGHT, T, cheat_right
+  IN_UP, T, cheat_up
+  IN_DOWN, T, cheat_down
+  cheat_prev_dir, cheat_prev_dir
+  Z, Z, cheat_action
+cheat_left:
+  =-1, cheat_dir
+  Z, Z, cheat_direction
+cheat_right:
+  =-2, cheat_dir
+  Z, Z, cheat_direction
+cheat_up:
+  =-3, cheat_dir
+  Z, Z, cheat_direction
+cheat_down:
+  =-4, cheat_dir
+cheat_direction:
+  T, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  cheat_prev_dir, T
+  cheat_prev_dir, cheat_prev_dir
+  Z, cheat_prev_dir
+  =0, T, cheat_maybe_held
+  Z, Z, cheat_fresh
+cheat_maybe_held:
+  =-1, T, cheat_fresh
+  Z, Z, cheat_action
+cheat_fresh:
+  cheat_expected, cheat_expected
+  =-cheat_sequence, cheat_expected
+  Z, Z
+  cheat_idx, Z
+  Z, cheat_expected
+  T, T
+cheat_expected:
+  0, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  =0, T, cheat_maybe_equal
+  Z, Z, cheat_miss
+cheat_maybe_equal:
+  =-1, T, cheat_miss
+  =-1, cheat_idx
+  Z, Z, cheat_action
+cheat_miss:
+  cheat_idx, cheat_idx
+  T, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  =1, T, cheat_prefix
+  Z, Z, cheat_action
+cheat_prefix:
+  =-1, cheat_idx
+cheat_action:
+  T, T
+  =-1, T
+  IN_ACTION, T, cheat_action_held
+  cheat_prev_action, cheat_prev_action
+  Z, Z, manual_frame
+cheat_action_held:
+  =0, cheat_prev_action, cheat_confirm
+  Z, Z, manual_frame
+cheat_confirm:
+  =-1, cheat_prev_action
+  T, T
+  =-6, T
+  cheat_idx, T, cheat_start
+  cheat_idx, cheat_idx
+  Z, Z, manual_frame
+cheat_start:
+  =-1, bot
+  Z, Z, load_room
+
+cheat_takeover:
+  bot, bot
+  cheat_idx, cheat_idx
+  cheat_prev_dir, cheat_prev_dir
+  cheat_prev_action, cheat_prev_action
+  queued_jump, queued_jump
+  jump_prev, jump_prev
+  Z, Z, manual_frame
+
+cheat_load_route:
+  route_lookup, route_lookup
+  =-route_table, route_lookup
+  Z, Z
+  room, Z
+  Z, route_lookup
+  T, T
+route_lookup:
+  0, T
+  route_read, route_read
+  T, route_read
+  Z, Z, render_view
+
+; One command per physics tick. Add ten to a direction to jump on that tick.
+; Commands: -1 left, 0 coast, 1 right. 99 ends the route.
+auto_move:
+  T, T
+route_read:
+  0, T
+  =-1, route_read
+  auto_command, auto_command
+  T, auto_command
+  =-2, T, auto_jump
+  Z, Z, auto_direction
+auto_jump:
+  =-97, T, route_exhausted
+  =10, auto_command
+  queued_jump, queued_jump
+  =-1, queued_jump
+auto_direction:
+  =0, auto_command, auto_left_or_idle
+  Z, Z, try_right
+auto_left_or_idle:
+  =-1, auto_command, try_left
+  Z, Z, vertical
+route_exhausted:
+  bot, bot
+  Z, Z, vertical
+
+AUTOPLAY_STATE:           ; host interface: 0 off, 1 on, 2 takeover requested
+bot:               .word 0
+cheat_idx:         .word 0
+cheat_dir:         .word 0
+cheat_prev_dir:    .word 0
+cheat_prev_action: .word 0
+auto_command:     .word 0
+cheat_sequence:   .word 1, 2, 1, 2, 3, 3, 0
+route_table:       .word route_dockline, route_freight_lift, route_relay_spine, route_lower_circuit, route_switchyard, route_beacon_crown
+route_dockline:
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 99
+route_freight_lift:
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 0, 1, 0, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 99
+route_relay_spine:
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, 1, 1, 1, 0, 9
+  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1
+  .word 0, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, 99
+route_lower_circuit:
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 11, 1, 1, 1, 1, 0, -1, -1, 0, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1
+  .word -1, 0, 1, 1, 1, 11, 1, 1, 1, -1, -1, -1, -1, 0, -1, 0, -1, 11
+  .word 0, -1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 0, 1, 1
+  .word 1, 1, 1, 1, 1, 99
+route_switchyard:
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 0, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 10, 1, 1, 1, -1, -1, -1, -1
+  .word -1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, 10, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 9
+  .word -1, -1, -1, -1, -1, 1, 0, 0, -1, -1, -1, -1, -1, 99
+route_beacon_crown:
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, -1, 0, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, 1, 0, 11, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, -1, 0, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, -1, -1, -1, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+  .word -1, 9, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1, 1, 1
+  .word 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 1, 1, 1, 1, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, 0
+  .word 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  .word 99

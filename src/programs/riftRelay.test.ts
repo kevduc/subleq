@@ -32,6 +32,28 @@ function boot() {
 }
 
 describe('Rift Relay ROM', () => {
+  const cheatKeys = ['left', 'right', 'left', 'right', 'up', 'up'] as const;
+  const enterCheat = (frame: ReturnType<typeof boot>['frame']) => {
+    for (const key of cheatKeys) {
+      frame({ [key]: true });
+      frame();
+    }
+    frame({ action: true });
+  };
+
+  it('renders the four hitbox pixels and advances a jump every two frames', () => {
+    const { get, pixel, frame } = boot();
+    expect([pixel(3, 24), pixel(4, 24), pixel(3, 25), pixel(4, 25)]).toEqual([12, 15, 12, 12]);
+    expect(pixel(2, 25)).toBe(1);
+    expect(pixel(5, 25)).toBe(1);
+    frame({ action: true });
+    expect(get('py')).toBe(56);
+    frame();
+    expect(get('py')).toBe(56);
+    frame();
+    expect(get('py')).toBe(55);
+  });
+
   it('collects a cell and restarts the room after a fall', () => {
     const { cpu, address, get, pixel, move } = boot();
     expect(pixel(3, 25)).toBe(12);
@@ -39,26 +61,30 @@ describe('Rift Relay ROM', () => {
     for (let i = 0; i < 9; i++) move('R');
     expect(get('cells')).toBe(1);
     expect(pixel(0, 0)).toBe(11);
+    const center = address('world') + 56 * 96 + 12;
+    expect([0, 1, -1, 96, -96].map((offset) => cpu.mem[center + offset])).toEqual([0, 0, 0, 0, 0]);
     for (let i = 0; i < 8; i++) move('R');
     expect(get('cam_x')).toBe(5);
     for (let i = 0; i < 5; i++) move('.');
     expect(get('px')).toBe(3);
     expect(get('cells')).toBe(0);
-    expect(cpu.mem[address('world') + 57 * 96 + 12]).toBe(10);
-    expect(get('SND2_VOL')).toBeGreaterThan(0);
+    expect(cpu.mem[address('world') + 56 * 96 + 12]).toBe(10);
+    expect(get('SND1_VOL')).toBeGreaterThan(0);
   });
 
-  it('scrolls in all four directions and completes all six stations', () => {
-    const { get, pixel, frame, move } = boot();
+  it('scrolls in all four directions and completes all six stations with distinct music', () => {
+    const { cpu, get, pixel, frame, move } = boot();
     // J and K jump right and left. U jumps in place. A dot waits one tick.
     const routes = [
-      'RRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRR.RRRRRRRRRRRRRR',
-      'RRRRRRRRRRRRJRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRR',
-      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRJRRRRRRRRRRRRRRJRRRRRRRRRRRRRJRRRRRRRRRKL.R.L..LLLLLLLLLLLLKLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLL..KLLLLLLLLLLLLLLLLLLLLL',
-      'RRRRRRRRRRRRRRRRRRRRRRJRRRRRL.RRRRRRRRRRRRRRRRRRRRRRRRRRRL.LRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRLLLLLKLLLLRRRRR.JRLLLL.LL...JRLRR.RRRRRRRJRR.RRRRRRR',
-      'RRRRRRRJRRRRRRRRRRRRRRRRRRJRRRRRRRRRRR.JRRRRRRRRRRRRRJRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRLLKLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLKLLLLLLRLLLLL...',
-      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRRRR..JRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRRRLLLLLLKLLLLLLLLLLLLLLLKLLLLLLLLLLLLL.KLLLLLLLLLLLLL.KLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLKLLLLL.R.LLLLLRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRR..L.JRRRRR........JRRRRRRRRRRRRR',
+      'RRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRRRRRR',
+      'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRR.R.JRRRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRR',
+      'RRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRLLLLLLLLLLKLLLLLLRRR.KLLLLLLLLLLLLLLLLLLLLKLLLLLLLRLLLLLLLLLLLKLLLLLLLLLLLLR.KLLLLLLLLLLLLLLLLLLLLL',
+      'RRRRRRRRRRRRRRRRRRRRRJRRRR.LL.RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRLLRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRLLLLKLLLLLL.RRRJRRRLLLL.L.LJ.LR..RRRRRRRJRR.RRRRRRR',
+      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRRR.JRRRRRRRRRRRRRJRRRRRRRRRRRRJRRRRRRRRRRRRRURRRLLLLLRRRRRRRLLRULLLLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLLLKLLLLLR..LLLLL',
+      'RRRRRRRRRRRJRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRL.JRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRJRRRRRRRRRRLLLLLLKLLLLLLLLLLR.JLLLLLLLLLLLLLLLLLLLLLLKLLLLLLLLLLLLL.KLLLLLLLLLLLLLLLKLLLLLLLLLLLLLLKLLLLLLLRLLLRRRRRRRRRRRRRRRRRRRJRRRR..RRRRRRRRRRRRRRRRJRRRRRRRRRRRRRRRRRRRRJRRRRRRRRRRRL.JRRRRRRRRRRRRRRRRR',
     ];
+    const firstNotes = [40, 33, 37, 30, 35, 33];
+    const tempos = [22, 18, 16, 25, 12, 14];
     const scrolling = new Set<string>();
     for (const [room, route] of routes.entries()) {
       expect(get('room')).toBe(room);
@@ -71,7 +97,16 @@ describe('Rift Relay ROM', () => {
         move(command);
         if (get('room') !== room) break;
         expect(Math.abs(get('px') - playerX), `station ${room + 1}, tick ${step + 1}, from (${playerX}, ${playerY})`).toBeLessThanOrEqual(1);
-        if (room === 1 && step === 0) expect(get('enemy_state')).toBe(startEnemy + 1);
+        if (step === 0) {
+          expect(get('SND2_NOTE')).toBe(firstNotes[room]);
+          expect(get('music_tempo')).toBe(tempos[room]);
+          expect(get('SND2_VOL')).toBe(3);
+          if (room === 1) {
+            const patrol = get('enemy_state');
+            expect(patrol).toBe(startEnemy + 1);
+            expect([0, 1, -96, -95].map((offset) => cpu.mem[patrol + offset])).toEqual([8, 8, 9, 9]);
+          }
+        }
         if (get('cam_x') > x) scrolling.add('right');
         if (get('cam_x') < x) scrolling.add('left');
         if (get('cam_y') > y) scrolling.add('down');
@@ -91,5 +126,41 @@ describe('Rift Relay ROM', () => {
     frame({ action: true });
     expect(get('room')).toBe(0);
     expect(pixel(3, 25)).toBe(12);
+  });
+
+  it('uses the shared cheat combo and autoplays through the win screen', () => {
+    const { get, frame, pixel } = boot();
+    enterCheat(frame);
+    expect(get('bot')).toBe(1);
+    for (let f = 0; f < 2600 && get('room') < 6; f++) frame();
+    expect(get('room')).toBe(6);
+    expect(get('bot')).toBe(0);
+    expect(pixel(1, 6)).toBe(11);
+  });
+
+  it('loops the station music through its rest and back to the first note', () => {
+    const { get, frame } = boot();
+    frame();
+    expect(get('SND2_NOTE')).toBe(40);
+    for (let f = 0; f < 22 * 15; f++) frame();
+    expect(get('SND2_VOL')).toBe(0);
+    for (let f = 0; f < 22; f++) frame();
+    expect(get('SND2_NOTE')).toBe(40);
+    expect(get('SND2_VOL')).toBe(3);
+  });
+
+  it('hands the current board back to the player when autoplay is interrupted', () => {
+    const { cpu, address, get, frame, move } = boot();
+    enterCheat(frame);
+    for (let i = 0; i < 12; i++) move('.');
+    expect(get('cells')).toBe(1);
+    const x = get('px');
+    cpu.mem[address('AUTOPLAY_STATE')] = 2;
+    frame();
+    expect(get('bot')).toBe(0);
+    expect(get('px')).toBe(x);
+    expect(get('cells')).toBe(1);
+    move('L');
+    expect(get('px')).toBe(x - 1);
   });
 });

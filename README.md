@@ -18,6 +18,13 @@ A browser-based **OISC (One-Instruction Set Computer)** CPU emulator powered exc
   - Export as `.asm`, raw `.subleq` words, or `.json` bundles.
 - **Hardware Fault Diagnostics**: Detects and reports out-of-bounds reads (`MEM_READ_OOB`), invalid writes (`MEM_WRITE_OOB`), read-only MMIO writes (`MEM_WRITE_READONLY`), invalid jump targets (`PC_OUT_OF_BOUNDS`), and optional runaway loop watchdogs with source-line & memory linking.
 
+## ROM cheat-mode conventions
+
+- Use **Left, Right, Left, Right, Up, Up, then Space**. Count fresh directional presses so holding Up counts once. Breakout accepts the combination while waiting to serve. Crate Pusher and Rift Relay accept it during play, restart the current level on activation, and autoplay the remaining levels.
+- Keep the tracker, autoplay logic, and any route data in a clearly labelled `CHEAT MODE` section at the end of new ROMs. The normal input and movement loops should call into that section.
+- Expose a writable `AUTOPLAY_STATE` word. The ROM writes `0` for manual play and `1` for autoplay. The emulator writes `2` on a fresh regular key press or an on-screen arcade press while autoplay is active. Consume `2` promptly, return to manual play at the current position, and preserve progress. Stop autoplay at the win screen.
+- Test the full combination, a complete autoplay run, and takeover without a reset.
+
 ## Local Development
 
 ```bash
