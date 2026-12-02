@@ -9,7 +9,7 @@ import mazeRunnerAsm from './mazeRunner.asm?raw';
 import beeGardenAsm from './beeGarden.asm?raw';
 import snakeAsm from './snake.asm?raw';
 import droneSiegeAsm from './droneSiege.asm?raw';
-import signalStepsAsm from './signalSteps.asm?raw';
+import riftRelayAsm from './riftRelay.asm?raw';
 import { romDescription } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -98,10 +98,11 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:signal-steps',
-    name: 'Signal Steps',
+    name: 'Rift Relay',
     category: 'Games',
-    description: romDescription(signalStepsAsm),
-    source: signalStepsAsm,
+    minMemSize: 16384, // the scrolling world uses a 96x64 scratch buffer
+    description: romDescription(riftRelayAsm),
+    source: riftRelayAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
