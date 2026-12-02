@@ -36,6 +36,28 @@ const topbarIconColors = (container: HTMLElement) =>
   );
 
 describe('Ask AI', () => {
+  it('highlights Ask AI settings and focuses the key field from the chat shortcut', () => {
+    cleanup();
+    localStorage.clear();
+    const { getByRole, unmount } = render(<App />);
+    try {
+      fireEvent.click(getByRole('button', { name: 'Ask AI' }));
+      fireEvent.click(getByRole('button', { name: 'Add a key in Settings' }));
+      const dialog = getByRole('dialog');
+      const section = within(dialog).getByRole('region', { name: 'Ask AI' });
+      expect(section.classList.contains('settings-section-highlight')).toBe(true);
+      expect(document.activeElement).toBe(within(section).getByLabelText('Gemini API key'));
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(getByRole('button', { name: 'Settings' }));
+      const regularSection = within(getByRole('dialog')).getByRole('region', { name: 'Ask AI' });
+      expect(regularSection.classList.contains('settings-section-highlight')).toBe(false);
+    } finally {
+      unmount();
+      localStorage.clear();
+    }
+  });
+
   it('toggles the chat above the code and keeps the draft when hidden', () => {
     cleanup();
     localStorage.clear();

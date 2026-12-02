@@ -1862,6 +1862,27 @@ a:hover {
   color: var(--text-muted);
 }
 
+.settings-section-highlight {
+  animation: settings-section-highlight 1.8s ease-out;
+}
+
+@keyframes settings-section-highlight {
+  0%, 35% {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  100% {
+    border-color: var(--border);
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-section-highlight {
+    animation-timing-function: step-end;
+  }
+}
+
 .setting-label {
   display: inline-flex;
   align-items: center;

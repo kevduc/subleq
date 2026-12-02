@@ -146,7 +146,7 @@ export const App: React.FC = () => {
   const [renderTick, setRenderTick] = useState(1);
 
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [settingsView, setSettingsView] = useState<'general' | 'ask-ai' | null>(null);
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isIconEditorOpen, setIsIconEditorOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -743,7 +743,7 @@ ${formatRawWords(compiled.words)}`,
           <button
             type="button"
             className="btn-secondary btn-sm"
-            onClick={() => setIsAdvancedOpen(true)}
+            onClick={() => setSettingsView('general')}
             title={`Memory size (${settings.memSize.toLocaleString()} words) & hardware options`}
           >
             <Settings size={14} /> Settings
@@ -881,7 +881,7 @@ ${formatRawWords(compiled.words)}`,
                 setEditorSource(code);
                 showNotice('Code from Ask AI is in the editor: Assemble to run it');
               }}
-              onOpenSettings={() => setIsAdvancedOpen(true)}
+              onOpenSettings={() => setSettingsView('ask-ai')}
             />
           }
           onAssemblePaused={() => {
@@ -981,10 +981,11 @@ ${formatRawWords(compiled.words)}`,
       )}
 
       <AdvancedSettingsModal
-        isOpen={isAdvancedOpen}
+        isOpen={settingsView !== null}
+        highlightAskAi={settingsView === 'ask-ai'}
         settings={settings}
         activeProgramWords={asmResult.words.length}
-        onClose={() => setIsAdvancedOpen(false)}
+        onClose={() => setSettingsView(null)}
         onApply={handleApplyAdvanced}
       />
     </div>

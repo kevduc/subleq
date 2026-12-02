@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Settings,
@@ -26,6 +26,7 @@ import { DEFAULT_GEMINI_MODEL, GEMINI_KEY_URL, GeminiModel, listGeminiModels } f
 
 interface AdvancedSettingsModalProps {
   isOpen: boolean;
+  highlightAskAi: boolean;
   settings: EmulatorSettings;
   activeProgramWords: number;
   onClose: () => void;
@@ -42,6 +43,7 @@ type KeyStatus =
 
 export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   isOpen,
+  highlightAskAi,
   settings,
   activeProgramWords,
   onClose,
@@ -54,6 +56,14 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   const [aiKey, setAiKey] = useState<string>(settings.aiApiKey);
   const [aiModel, setAiModel] = useState<string>(settings.aiModel);
   const [keyStatus, setKeyStatus] = useState<KeyStatus>({ state: 'empty' });
+  const askAiSectionRef = useRef<HTMLElement>(null);
+  const apiKeyRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen || !highlightAskAi) return;
+    apiKeyRef.current?.focus({ preventScroll: true });
+    askAiSectionRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isOpen, highlightAskAi]);
 
   useEffect(() => {
     if (isOpen) {
@@ -295,8 +305,12 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
           </section>
 
           {/* ---------------------------------------------------------------- Ask AI */}
-          <section className="settings-section">
-            <h3 className="settings-section-title">
+          <section
+            ref={askAiSectionRef}
+            className={`settings-section${highlightAskAi ? ' settings-section-highlight' : ''}`}
+            aria-labelledby="ask-ai-settings-heading"
+          >
+            <h3 id="ask-ai-settings-heading" className="settings-section-title">
               <Sparkles size={15} /> Ask AI
             </h3>
             <div className="form-group">
@@ -305,6 +319,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               </label>
               <input
                 id="ai-key-input"
+                ref={apiKeyRef}
                 type="password"
                 autoComplete="off"
                 className="input-text mono"
