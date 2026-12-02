@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
+import { Check, ChevronDown, Eye, EyeOff, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
 import { InputState, SubleqCPU } from '../core/cpu';
 import { ClockSpeedId } from '../storage/programStore';
 
@@ -55,6 +55,19 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [clockOpen, setClockOpen] = useState(false);
+  const clockRef = useRef<HTMLDivElement>(null);
+  const clockButtonRef = useRef<HTMLButtonElement>(null);
+  const clockLabel = CLOCK_GROUPS.flatMap((group) => group.options).find((opt) => opt.id === clockSpeed)?.label;
+
+  useEffect(() => {
+    if (!clockOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!clockRef.current?.contains(event.target as Node)) setClockOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [clockOpen]);
 
   useEffect(() => {
     const onChange = () => setIsFullscreen(document.fullscreenElement === cardRef.current);
@@ -187,26 +200,57 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
             {soundMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
           {/* Clock picker; the dot is green while the CPU runs */}
-          <span className={`status-badge status-clock ${cpu.status === 'RUNNING' ? 'clock-running' : 'clock-idle'}`}>
-            <span className="clock-dot" aria-hidden="true" />
-            <select
-              className="badge-select"
-              value={clockSpeed}
-              onChange={(e) => onClockChange(e.target.value as ClockSpeedId)}
-              aria-label="CPU clock speed"
-              title="CPU clock speed"
+          <div
+            ref={clockRef}
+            className="dropdown-wrap"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setClockOpen(false);
+            }}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Escape' && clockOpen) {
+                setClockOpen(false);
+                clockButtonRef.current?.focus();
+              }
+            }}
+          >
+            <button
+              ref={clockButtonRef}
+              type="button"
+              className={`status-badge status-clock ${cpu.status === 'RUNNING' ? 'clock-running' : 'clock-idle'}`}
+              aria-label={`CPU clock speed: ${clockLabel}`}
+              aria-expanded={clockOpen}
+              onClick={() => setClockOpen((open) => !open)}
             >
-              {CLOCK_GROUPS.map((group) => (
-                <optgroup key={group.heading} label={group.heading}>
-                  {group.options.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </span>
+              <span className="clock-dot" aria-hidden="true" />
+              {clockLabel}
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
+            {clockOpen && (
+              <div className="dropdown-menu clock-menu">
+                {CLOCK_GROUPS.map(({ heading, options }) => (
+                  <div key={heading} role="group" aria-label={heading}>
+                    <div className="clock-group-heading" aria-hidden="true">{heading}</div>
+                    {options.map(({ id, label }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={clockSpeed === id}
+                        onClick={() => {
+                          onClockChange(id);
+                          setClockOpen(false);
+                          clockButtonRef.current?.focus();
+                        }}
+                      >
+                        {label}
+                        {clockSpeed === id && <Check size={13} aria-hidden="true" />}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className="btn-icon"

@@ -148,6 +148,28 @@ describe('keyboard focus', () => {
   });
 });
 
+describe('clock picker', () => {
+  it('offers grouped speeds and closes after selecting one', () => {
+    cleanup();
+    localStorage.clear();
+    const { getByRole, queryByRole, unmount } = render(<App />);
+    try {
+      fireEvent.click(getByRole('button', { name: 'CPU clock speed: 60 fps' }));
+      const instructions = getByRole('group', { name: 'Instructions per second' });
+      const frames = getByRole('group', { name: 'Frames per second' });
+      expect(within(instructions).getByRole('button', { name: '5 kHz' })).toBeTruthy();
+      fireEvent.click(within(frames).getByRole('button', { name: '240 fps' }));
+      const picker = getByRole('button', { name: 'CPU clock speed: 240 fps' });
+      expect(picker.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(picker);
+      expect(queryByRole('group', { name: 'Frames per second' })).toBeNull();
+    } finally {
+      unmount();
+      localStorage.clear();
+    }
+  });
+});
+
 describe('unsaved changes', () => {
   it('reloads the just-saved source and icon when saving before loading the same ROM', async () => {
     cleanup();

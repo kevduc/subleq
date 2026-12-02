@@ -493,6 +493,7 @@ textarea {
 
 .display-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -529,6 +530,7 @@ textarea {
 .display-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
 }
@@ -1892,21 +1894,30 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.badge-select {
-  background: transparent;
-  border: none;
-  color: inherit;
-  font: inherit;
-  padding: 0 2px;
   cursor: pointer;
-  outline: none;
 }
 
-.badge-select option {
-  background: var(--bg-2);
-  color: var(--text-main);
+.clock-menu {
+  width: min(10rem, 80vw);
+  min-width: 0;
+  max-height: min(18rem, 65vh);
+  overflow: auto;
+}
+
+.clock-menu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.clock-group-heading {
+  padding: 6px 10px 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .status-clock.clock-running {
@@ -1931,11 +1942,6 @@ a:hover {
 
 .clock-running .clock-dot {
   box-shadow: 0 0 6px currentColor;
-}
-
-.badge-select optgroup {
-  background: var(--bg-2);
-  color: var(--text-muted);
 }
 
 /* ROM icon editor (popup under the top-bar icon) */
