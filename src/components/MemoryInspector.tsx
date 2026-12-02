@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Crosshair, Check, X, MemoryStick } from 'lucide-react';
 import { SubleqCPU } from '../core/cpu';
-import { formatHexAddr } from '../core/memoryMap';
+import { formatBytes, formatHexAddr } from '../core/memoryMap';
 
 interface MemoryInspectorProps {
   cpu: SubleqCPU;
@@ -218,7 +218,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
         <div className="inspector-title">
           <MemoryStick size={14} />
           <span>
-            LIVE MEMORY INSPECTOR ({cpu.layout.memSize.toLocaleString()} WORDS — CLICK ANY WORD TO
+            LIVE MEMORY INSPECTOR ({formatBytes(cpu.layout.memSize)} — CLICK ANY WORD TO
             POKE)
           </span>
         </div>

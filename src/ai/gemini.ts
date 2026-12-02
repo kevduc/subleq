@@ -71,6 +71,37 @@ export async function askGemini({ apiKey, model, system, turns, signal }: Gemini
   return readReply(body);
 }
 
+export interface GeminiModel {
+  id: string;
+  displayName: string;
+}
+
+/**
+ * Lists the models this key can use for chat (generateContent). Also serves as the key check:
+ * an invalid key rejects with a GeminiError.
+ */
+export async function listGeminiModels(apiKey: string, signal?: AbortSignal): Promise<GeminiModel[]> {
+  if (!apiKey.trim()) throw new GeminiError('No API key.');
+  let response: Response;
+  try {
+    response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', {
+      headers: { 'x-goog-api-key': apiKey.trim() },
+      signal,
+    });
+  } catch (err) {
+    if ((err as Error)?.name === 'AbortError') throw err;
+    throw new GeminiError('Could not reach the Gemini API (network error).');
+  }
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new GeminiError(describeError(response.status, body));
+  const models =
+    (body as { models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }> })?.models ?? [];
+  return models
+    .filter((m) => m.name && m.supportedGenerationMethods?.includes('generateContent'))
+    .map((m) => ({ id: m.name!.replace(/^models\//, ''), displayName: m.displayName ?? m.name! }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
 /** Splits a reply into text and fenced code blocks, so code can be offered as "Use this code". */
 export function splitReply(text: string): Array<{ kind: 'text' | 'code'; content: string }> {
   const parts: Array<{ kind: 'text' | 'code'; content: string }> = [];

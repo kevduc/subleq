@@ -4,7 +4,7 @@ import { ProgramEntry, ROM_CATEGORIES } from '../programs/presets';
 import { resolveRomIcon } from '../core/romIcon';
 import { romDescription } from '../core/romMeta';
 import { assemble } from '../core/assembler';
-import { MAX_MEM_SIZE } from '../core/memoryMap';
+import { MAX_MEM_SIZE, formatBytes } from '../core/memoryMap';
 import { RomIconBadge } from './RomIconBadge';
 
 /** Program size (assembled words, null if it doesn't assemble) and line count, cached per source. */
@@ -87,7 +87,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
           <div className="program-name">{prog.name}</div>
           {description && <p className="program-desc">{description}</p>}
           <p className="program-meta">
-            {stats.words === null ? 'does not assemble' : `${stats.words.toLocaleString()} words`} ·{' '}
+            {stats.words === null ? 'does not assemble' : `ROM ${formatBytes(stats.words)}`} ·{' '}
             {stats.lines.toLocaleString()} lines
             {!prog.builtIn && <> · saved {new Date(prog.updatedAt).toLocaleString()}</>}
           </p>

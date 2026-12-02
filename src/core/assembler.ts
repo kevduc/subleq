@@ -3,6 +3,7 @@ import {
   DISPLAY_HEIGHT,
   DISPLAY_WIDTH,
   computeMemoryMap,
+  formatBytes,
   SOUND_CHANNELS,
   soundRegAddr,
 } from './memoryMap';
@@ -626,7 +627,7 @@ export function assemble(source: string, memSize: number = DEFAULT_MEM_SIZE): As
     errors.push({
       line: lines.length,
       column: 1,
-      message: `Assembled program (${totalLength.toLocaleString()} words) exceeds Program RAM capacity (${layout.programCapacity.toLocaleString()} words for memory size ${memSize.toLocaleString()}). Increase memory in Advanced Settings.`,
+      message: `The program (${formatBytes(totalLength)}) does not fit in the ${formatBytes(layout.programCapacity)} available for programs with ${formatBytes(memSize)} of RAM. Increase the RAM size in Settings.`,
     });
   }
 

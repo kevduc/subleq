@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { AssembleResult, assemble } from './core/assembler';
 import { InputState, SubleqCPU } from './core/cpu';
-import { formatHexAddr } from './core/memoryMap';
+import { formatBytes, formatHexAddr } from './core/memoryMap';
 import {
   BUILTIN_PROGRAMS,
   DEFAULT_PROGRAM_ID,
@@ -523,7 +523,7 @@ ${formatRawWords(compiled.words)}`,
       setSettings(next);
       saveSettings(next);
       setRenderTick((t) => t + 1);
-      showNotice(`Memory configured to ${next.memSize.toLocaleString()} words`);
+      showNotice(`RAM set to ${formatBytes(next.memSize)}`);
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
@@ -836,8 +836,8 @@ ${formatRawWords(compiled.words)}`,
             Cycles: <strong>{cpu.cycles.toLocaleString()}</strong>
           </span>
           <span>
-            RAM: <strong>{asmResult.words.length.toLocaleString()}</strong> /{' '}
-            {cpu.layout.programCapacity.toLocaleString()} w
+            ROM <strong>{formatBytes(asmResult.words.length)}</strong> · RAM{' '}
+            <strong>{formatBytes(cpu.layout.memSize)}</strong>
           </span>
         </div>
       </section>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askGemini, readReply, splitReply } from './gemini';
+import { askGemini, listGeminiModels, readReply, splitReply } from './gemini';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,6 +23,32 @@ describe('Gemini client', () => {
     await expect(askGemini({ apiKey: 'k', model: 'm', system: '', turns: [] })).rejects.toThrow(/rate limit/);
     await expect(askGemini({ apiKey: ' ', model: 'm', system: '', turns: [] })).rejects.toThrow(/Settings/);
     expect(() => readReply({ candidates: [{ finishReason: 'SAFETY' }] })).toThrow(/SAFETY/);
+  });
+
+  it('lists only chat-capable models, and rejects a bad key', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-b', displayName: 'B', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/embed-x', displayName: 'Embed', supportedGenerationMethods: ['embedContent'] },
+              { name: 'models/gemini-a', displayName: 'A', supportedGenerationMethods: ['generateContent', 'countTokens'] },
+            ],
+          })
+        )
+      )
+    );
+    expect(await listGeminiModels('k')).toEqual([
+      { id: 'gemini-a', displayName: 'A' },
+      { id: 'gemini-b', displayName: 'B' },
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: { message: 'API key not valid.' } }), { status: 400 }))
+    );
+    await expect(listGeminiModels('bad')).rejects.toThrow(/rejected/);
   });
 
   it('splits replies into text and code blocks', () => {
