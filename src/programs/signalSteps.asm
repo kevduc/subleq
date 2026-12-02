@@ -34,7 +34,8 @@ load_room:
   px, px
   =-2, px
 
-  ; Clear VRAM, then paint the current room from its span list.
+  ; Clear VRAM, then paint the current room or the victory screen.
+clear_screen_setup:
   ptr, ptr
   =-VRAM, ptr
   count, count
@@ -53,6 +54,9 @@ clear_a:
   Z, Z, clear_screen
 
 room_data:
+  T, T
+  =-ROOMS, T
+  room, T, win_data
   room_lookup, room_lookup
   =-room_table, room_lookup
   Z, Z
@@ -75,6 +79,10 @@ room_spawn:
 room_hatch:
   hatch, hatch
   neg_value, hatch
+  Z, Z, read_span
+win_data:
+  data_ptr, data_ptr
+  =-victory_art, data_ptr
 read_span:
   ret_data + 2, ret_data + 2
   =-span_address, ret_data + 2
@@ -106,6 +114,9 @@ write_span:
   Z, Z, span_pixel
 
 init_hud:
+  T, T
+  =-ROOMS, T
+  room, T, victory_hud
   =-TERRAIN, VRAM
   =-TERRAIN, VRAM + 1
   =-TERRAIN, VRAM + 2
@@ -327,13 +338,13 @@ room_done:
   =-1, room
   T, T
   =-ROOMS, T
-  room, T, victory
+  room, T, clear_screen_setup
   Z, Z, load_room
-victory:
-  ; All three relay lights turn lime. Space starts a new run.
-  =1, VRAM + 29
-  =1, VRAM + 30
-  =1, VRAM + 31
+victory_hud:
+  ; All three relay lights turn lime. The banner shows the restart key.
+  =-OPEN, VRAM + 29
+  =-OPEN, VRAM + 30
+  =-OPEN, VRAM + 31
 win_release:
   T, T
   =-1, T
@@ -491,6 +502,101 @@ gantry:
   .word VRAM + 23 * 32 + 17, 1, CELL
   .word VRAM + 20 * 32 + 28, 1, CELL
   .word VRAM + 20 * 32 + 30, 1, LOCKED
+  .word 0
+
+; Victory screen: WIN, the relay robot, and SPACE to restart.
+victory_art:
+  .word VRAM + 6 * 32 + 1, 2, OPEN
+  .word VRAM + 7 * 32 + 1, 2, OPEN
+  .word VRAM + 6 * 32 + 9, 2, OPEN
+  .word VRAM + 7 * 32 + 9, 2, OPEN
+  .word VRAM + 6 * 32 + 13, 6, OPEN
+  .word VRAM + 7 * 32 + 13, 6, OPEN
+  .word VRAM + 6 * 32 + 21, 2, OPEN
+  .word VRAM + 7 * 32 + 21, 2, OPEN
+  .word VRAM + 6 * 32 + 29, 2, OPEN
+  .word VRAM + 7 * 32 + 29, 2, OPEN
+  .word VRAM + 8 * 32 + 1, 2, OPEN
+  .word VRAM + 9 * 32 + 1, 2, OPEN
+  .word VRAM + 8 * 32 + 9, 2, OPEN
+  .word VRAM + 9 * 32 + 9, 2, OPEN
+  .word VRAM + 8 * 32 + 15, 2, OPEN
+  .word VRAM + 9 * 32 + 15, 2, OPEN
+  .word VRAM + 8 * 32 + 21, 4, OPEN
+  .word VRAM + 9 * 32 + 21, 4, OPEN
+  .word VRAM + 8 * 32 + 29, 2, OPEN
+  .word VRAM + 9 * 32 + 29, 2, OPEN
+  .word VRAM + 10 * 32 + 1, 2, OPEN
+  .word VRAM + 11 * 32 + 1, 2, OPEN
+  .word VRAM + 10 * 32 + 5, 2, OPEN
+  .word VRAM + 11 * 32 + 5, 2, OPEN
+  .word VRAM + 10 * 32 + 9, 2, OPEN
+  .word VRAM + 11 * 32 + 9, 2, OPEN
+  .word VRAM + 10 * 32 + 15, 2, OPEN
+  .word VRAM + 11 * 32 + 15, 2, OPEN
+  .word VRAM + 10 * 32 + 21, 2, OPEN
+  .word VRAM + 11 * 32 + 21, 2, OPEN
+  .word VRAM + 10 * 32 + 25, 2, OPEN
+  .word VRAM + 11 * 32 + 25, 2, OPEN
+  .word VRAM + 10 * 32 + 29, 2, OPEN
+  .word VRAM + 11 * 32 + 29, 2, OPEN
+  .word VRAM + 12 * 32 + 1, 2, OPEN
+  .word VRAM + 13 * 32 + 1, 2, OPEN
+  .word VRAM + 12 * 32 + 5, 2, OPEN
+  .word VRAM + 13 * 32 + 5, 2, OPEN
+  .word VRAM + 12 * 32 + 9, 2, OPEN
+  .word VRAM + 13 * 32 + 9, 2, OPEN
+  .word VRAM + 12 * 32 + 15, 2, OPEN
+  .word VRAM + 13 * 32 + 15, 2, OPEN
+  .word VRAM + 12 * 32 + 21, 2, OPEN
+  .word VRAM + 13 * 32 + 21, 2, OPEN
+  .word VRAM + 12 * 32 + 27, 4, OPEN
+  .word VRAM + 13 * 32 + 27, 4, OPEN
+  .word VRAM + 14 * 32 + 3, 2, OPEN
+  .word VRAM + 15 * 32 + 3, 2, OPEN
+  .word VRAM + 14 * 32 + 7, 2, OPEN
+  .word VRAM + 15 * 32 + 7, 2, OPEN
+  .word VRAM + 14 * 32 + 13, 6, OPEN
+  .word VRAM + 15 * 32 + 13, 6, OPEN
+  .word VRAM + 14 * 32 + 21, 2, OPEN
+  .word VRAM + 15 * 32 + 21, 2, OPEN
+  .word VRAM + 14 * 32 + 29, 2, OPEN
+  .word VRAM + 15 * 32 + 29, 2, OPEN
+  .word VRAM + 18 * 32 + 15, 2, LENS
+  .word VRAM + 19 * 32 + 14, 4, BODY
+  .word VRAM + 20 * 32 + 14, 4, BODY
+  .word VRAM + 21 * 32 + 14, 4, BODY
+  .word VRAM + 22 * 32 + 14, 1, LENS
+  .word VRAM + 22 * 32 + 17, 1, LENS
+  .word VRAM + 26 * 32 + 6, 3, LOCKED
+  .word VRAM + 26 * 32 + 10, 2, LOCKED
+  .word VRAM + 26 * 32 + 15, 1, LOCKED
+  .word VRAM + 26 * 32 + 19, 2, LOCKED
+  .word VRAM + 26 * 32 + 22, 3, LOCKED
+  .word VRAM + 27 * 32 + 6, 1, LOCKED
+  .word VRAM + 27 * 32 + 10, 1, LOCKED
+  .word VRAM + 27 * 32 + 12, 1, LOCKED
+  .word VRAM + 27 * 32 + 14, 1, LOCKED
+  .word VRAM + 27 * 32 + 16, 1, LOCKED
+  .word VRAM + 27 * 32 + 18, 1, LOCKED
+  .word VRAM + 27 * 32 + 22, 1, LOCKED
+  .word VRAM + 28 * 32 + 6, 3, LOCKED
+  .word VRAM + 28 * 32 + 10, 2, LOCKED
+  .word VRAM + 28 * 32 + 14, 3, LOCKED
+  .word VRAM + 28 * 32 + 18, 1, LOCKED
+  .word VRAM + 28 * 32 + 22, 2, LOCKED
+  .word VRAM + 29 * 32 + 8, 1, LOCKED
+  .word VRAM + 29 * 32 + 10, 1, LOCKED
+  .word VRAM + 29 * 32 + 14, 1, LOCKED
+  .word VRAM + 29 * 32 + 16, 1, LOCKED
+  .word VRAM + 29 * 32 + 18, 1, LOCKED
+  .word VRAM + 29 * 32 + 22, 1, LOCKED
+  .word VRAM + 30 * 32 + 6, 3, LOCKED
+  .word VRAM + 30 * 32 + 10, 1, LOCKED
+  .word VRAM + 30 * 32 + 14, 1, LOCKED
+  .word VRAM + 30 * 32 + 16, 1, LOCKED
+  .word VRAM + 30 * 32 + 19, 2, LOCKED
+  .word VRAM + 30 * 32 + 22, 3, LOCKED
   .word 0
 
 array:

@@ -61,6 +61,13 @@ describe('Signal Steps ROM', () => {
       expect(get('room')).toBe(room + 1);
     }
     expect([pixel(29, 0), pixel(30, 0), pixel(31, 0)]).toEqual([11, 11, 11]);
+    expect(pixel(1, 6)).toBe(11); // WIN banner
+    expect(pixel(15, 18)).toBe(15); // robot lens
+    expect(pixel(15, 20)).toBe(12); // robot body
+    expect(pixel(6, 26)).toBe(6); // SPACE prompt
+    frame({ left: true });
+    expect(get('room')).toBe(3);
+    expect(pixel(15, 20)).toBe(12);
     frame({ action: true });
     expect(get('room')).toBe(0);
     expect(pixel(2, 26)).toBe(12);
