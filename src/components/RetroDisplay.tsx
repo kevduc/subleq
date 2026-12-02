@@ -4,13 +4,23 @@ import { InputState, SubleqCPU } from '../core/cpu';
 import { ClockSpeedId } from '../storage/programStore';
 
 /** CPU clock choices, shown inside the monitor's status pill. */
-const CLOCK_OPTIONS: Array<{ id: ClockSpeedId; label: string }> = [
-  { id: '1hz', label: '1 Hz' },
-  { id: '10hz', label: '10 Hz' },
-  { id: '250hz', label: '250 Hz' },
-  { id: '5khz', label: '5 kHz' },
-  { id: 'vblank60', label: '60 Hz' },
-  { id: 'turbo', label: '240 Hz' }, // 4 frames per screen refresh
+const CLOCK_GROUPS: Array<{ heading: string; options: Array<{ id: ClockSpeedId; label: string }> }> = [
+  {
+    heading: 'Instructions per second',
+    options: [
+      { id: '1hz', label: '1 Hz' },
+      { id: '10hz', label: '10 Hz' },
+      { id: '250hz', label: '250 Hz' },
+      { id: '5khz', label: '5 kHz' },
+    ],
+  },
+  {
+    heading: 'Frames per second',
+    options: [
+      { id: 'vblank60', label: '60 fps' },
+      { id: 'turbo', label: '240 fps' }, // 4 frames per screen refresh
+    ],
+  },
 ];
 import { DISPLAY_HEIGHT, DISPLAY_WIDTH, formatHexAddr } from '../core/memoryMap';
 import { RETRO_PALETTE } from '../core/palette';
@@ -186,10 +196,14 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
               aria-label="CPU clock speed"
               title="CPU clock speed"
             >
-              {CLOCK_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
+              {CLOCK_GROUPS.map((group) => (
+                <optgroup key={group.heading} label={group.heading}>
+                  {group.options.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </span>

@@ -1914,3 +1914,8 @@ a:hover {
 .clock-running .clock-dot {
   box-shadow: 0 0 6px currentColor;
 }
+
+.badge-select optgroup {
+  background: var(--bg-2);
+  color: var(--text-muted);
+}
