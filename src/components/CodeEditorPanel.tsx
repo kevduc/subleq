@@ -1,7 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Play, HelpCircle, Hammer, FileCode2, Sparkles } from 'lucide-react';
 import { AssemblerDiagnostic } from '../core/assembler';
 import { highlightLine } from '../core/highlight';
+
+const LINE_HEIGHT = 20;
+const OVERSCAN_LINES = 8;
+const INITIAL_LINE_WINDOW = { start: 0, end: 32 };
 
 interface CodeEditorPanelProps {
   source: string;
@@ -35,7 +39,8 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   aiChat,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const gutterRef = useRef<HTMLDivElement | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const [lineWindow, setLineWindow] = useState(INITIAL_LINE_WINDOW);
   const [showSyntaxHelp, setShowSyntaxHelp] = useState(false);
   const helpWrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -58,10 +63,45 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     };
   }, [showSyntaxHelp]);
 
-  const highlightRef = useRef<HTMLPreElement | null>(null);
-  const sourceLines = useMemo(() => source.split(/\r?\n/), [source]);
-  const lineCount = sourceLines.length;
-  const highlighted = useMemo(() => sourceLines.map(highlightLine), [sourceLines]);
+  const sourceLines = useMemo(() => source.split(/\r\n?|\n/), [source]);
+  const { start, end } = lineWindow;
+  const highlighted = useMemo(
+    () => sourceLines.slice(start, end).map(highlightLine),
+    [sourceLines, start, end]
+  );
+  const surfaceStyle = {
+    '--editor-line-height': `${LINE_HEIGHT}px`,
+    '--editor-window-top': `${start * LINE_HEIGHT}px`,
+  } as React.CSSProperties;
+
+  const syncScroll = useCallback(() => {
+    const ta = textareaRef.current;
+    const surface = surfaceRef.current;
+    if (!ta || !surface) return;
+
+    // Move the rendered layers with the native textarea, even between React renders.
+    surface.style.setProperty('--editor-scroll-top', `${ta.scrollTop}px`);
+    surface.style.setProperty('--editor-scroll-left', `${ta.scrollLeft}px`);
+    const firstVisible = Math.max(0, Math.floor(ta.scrollTop / LINE_HEIGHT));
+    const nextStart = Math.max(0, firstVisible - OVERSCAN_LINES);
+    const visibleLines = Math.ceil(ta.clientHeight / LINE_HEIGHT) + 1;
+    const nextEnd = firstVisible + visibleLines + OVERSCAN_LINES;
+    setLineWindow((current) => current.start === nextStart && current.end === nextEnd
+      ? current
+      : { start: nextStart, end: nextEnd });
+  }, []);
+
+  useLayoutEffect(() => {
+    syncScroll();
+  }, [source, syncScroll]);
+
+  useLayoutEffect(() => {
+    const ta = textareaRef.current;
+    if (!ta || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncScroll);
+    observer.observe(ta);
+    return () => observer.disconnect();
+  }, [syncScroll]);
 
   const errorMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -76,8 +116,6 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   // Jump requests come from the app (fault banner) or locally (icon warning). Only a NEW request
   // moves the selection; depending on `source` here would re-select the line on every keystroke.
   const [localFocus, setLocalFocus] = useState<{ line: number; nonce: number } | null>(null);
-  const sourceRef = useRef(source);
-  sourceRef.current = source;
 
   useEffect(() => {
     if (focusLineRequest) setLocalFocus(focusLineRequest);
@@ -86,7 +124,7 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   useEffect(() => {
     if (!localFocus || !textareaRef.current) return;
     const ta = textareaRef.current;
-    const lines = sourceRef.current.split(/\r?\n/);
+    const lines = ta.value.split('\n');
     const targetIdx = Math.max(0, Math.min(lines.length - 1, localFocus.line - 1));
     let charOffset = 0;
     for (let i = 0; i < targetIdx; i++) {
@@ -94,25 +132,9 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     }
     ta.focus();
     ta.setSelectionRange(charOffset, charOffset + (lines[targetIdx]?.length ?? 0));
-    const lineHeight = 20;
-    ta.scrollTop = Math.max(0, targetIdx * lineHeight - 100);
+    ta.scrollTop = Math.max(0, targetIdx * LINE_HEIGHT - 100);
     syncScroll();
-  }, [localFocus]);
-
-  function syncScroll() {
-    const ta = textareaRef.current;
-    if (!ta) return;
-    if (gutterRef.current) gutterRef.current.scrollTop = ta.scrollTop;
-    if (highlightRef.current) {
-      highlightRef.current.scrollTop = ta.scrollTop;
-      highlightRef.current.scrollLeft = ta.scrollLeft;
-    }
-  }
-
-  // Keep the colored layer aligned after edits (typing can scroll the textarea)
-  useEffect(() => {
-    syncScroll();
-  }, [highlighted]);
+  }, [localFocus, syncScroll]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -274,58 +296,63 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
 
       {aiChat}
 
-      <div className="editor-surface">
-        <div ref={gutterRef} className="editor-gutter" aria-hidden="true">
-          {Array.from({ length: lineCount }).map((_, idx) => {
-            const lineNum = idx + 1;
-            const errMsg = errorMap.get(lineNum);
-            const isExec = activeExecLine === lineNum;
-            const isFault = faultLine === lineNum;
-            return (
-              <div
-                key={lineNum}
-                className={`gutter-line ${isExec ? 'gutter-exec' : ''} ${
-                  isFault || errMsg ? 'gutter-err' : ''
-                }`}
-                title={errMsg}
-              >
-                <span className="gutter-marker">
-                  {isFault || errMsg ? '!' : isExec ? '▶' : ''}
-                </span>
-                <span>{lineNum}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="editor-code">
-          <pre ref={highlightRef} className="editor-highlight mono" aria-hidden="true">
-            {highlighted.map((tokens, idx) => {
-              const lineNum = idx + 1;
-              const isErr = faultLine === lineNum || errorMap.has(lineNum);
+      <div ref={surfaceRef} className="editor-surface" style={surfaceStyle}>
+        <div className="editor-gutter" aria-hidden="true">
+          <div className="editor-lines">
+            {highlighted.map((_, idx) => {
+              const lineNum = start + idx + 1;
+              const errMsg = errorMap.get(lineNum);
               const isExec = activeExecLine === lineNum;
+              const isFault = faultLine === lineNum;
               return (
                 <div
-                  key={idx}
-                  className={`hl-line ${isErr ? 'hl-line-err' : isExec ? 'hl-line-exec' : ''}`}
+                  key={lineNum}
+                  className={`gutter-line ${isExec ? 'gutter-exec' : ''} ${
+                    isFault || errMsg ? 'gutter-err' : ''
+                  }`}
+                  title={errMsg}
                 >
-                  {tokens.map((tok, k) =>
-                    tok.kind === 'plain' ? (
-                      tok.text
-                    ) : (
-                      <span key={k} className={`tok-${tok.kind}`}>
-                        {tok.text}
-                      </span>
-                    )
-                  )}
+                  <span className="gutter-marker">
+                    {isFault || errMsg ? '!' : isExec ? '▶' : ''}
+                  </span>
+                  <span>{lineNum}</span>
                 </div>
               );
             })}
-          </pre>
+          </div>
+        </div>
+
+        <div className="editor-code">
+          <div className="editor-highlight mono" aria-hidden="true">
+            <div className="editor-lines">
+              {highlighted.map((tokens, idx) => {
+                const lineNum = start + idx + 1;
+                const isErr = faultLine === lineNum || errorMap.has(lineNum);
+                const isExec = activeExecLine === lineNum;
+                return (
+                  <div
+                    key={lineNum}
+                    className={`hl-line ${isErr ? 'hl-line-err' : isExec ? 'hl-line-exec' : ''}`}
+                  >
+                    {tokens.map((tok, k) =>
+                      tok.kind === 'plain' ? (
+                        tok.text
+                      ) : (
+                        <span key={k} className={`tok-${tok.kind}`}>
+                          {tok.text}
+                        </span>
+                      )
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
           <textarea
             ref={textareaRef}
             className="editor-textarea mono"
             value={source}
+            wrap="off"
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"

@@ -804,6 +804,7 @@ textarea {
 }
 
 .editor-surface {
+  --editor-lines-offset: calc(var(--editor-window-top) - var(--editor-scroll-top, 0px));
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -829,13 +830,13 @@ textarea {
   overflow: hidden;
   font-family: var(--font-mono);
   font-size: 12.5px;
-  line-height: 20px;
+  line-height: var(--editor-line-height);
   color: #5b6782;
   user-select: none;
 }
 
 .gutter-line {
-  height: 20px;
+  height: var(--editor-line-height);
   display: flex;
   justify-content: space-between;
   padding: 0 2px;
@@ -874,7 +875,7 @@ textarea {
   padding: 10px 12px;
   font-family: var(--font-mono);
   font-size: 12.5px;
-  line-height: 20px;
+  line-height: var(--editor-line-height);
   tab-size: 2;
   white-space: pre;
   letter-spacing: normal;
@@ -887,19 +888,19 @@ textarea {
   color: #e9eef7;
 }
 
-/* extra room so the layer can scroll as far as the textarea (scrollbars included) */
-.editor-highlight::after {
-  content: '';
-  display: block;
-  height: 40px;
+.editor-gutter .editor-lines {
+  transform: translateY(var(--editor-lines-offset));
+}
+
+.editor-highlight .editor-lines {
+  width: calc(100% + var(--editor-scroll-left, 0px));
+  transform: translate(calc(0px - var(--editor-scroll-left, 0px)), var(--editor-lines-offset));
 }
 
 .hl-line {
-  height: 20px;
+  height: var(--editor-line-height);
   margin: 0 -12px;
-  padding: 0 52px 0 12px;
-  width: max-content;
-  min-width: calc(100% + 24px);
+  padding: 0 12px;
 }
 
 .hl-line-exec {
