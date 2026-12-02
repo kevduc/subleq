@@ -176,6 +176,7 @@ export const App: React.FC = () => {
   const [settingsView, setSettingsView] = useState<'general' | 'ask-ai' | null>(null);
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [aiErrorDraft, setAiErrorDraft] = useState<{ text: string } | null>(null);
+  const [aiRomRevision, setAiRomRevision] = useState(0);
   const [isIconEditorOpen, setIsIconEditorOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
@@ -439,6 +440,11 @@ export const App: React.FC = () => {
     assembleAndRun(source);
   }, [assembleAndRun]);
 
+  const resetAiChat = () => {
+    setAiErrorDraft(null);
+    setAiRomRevision((revision) => revision + 1);
+  };
+
   const loadProgramNow = (prog: ProgramEntry) => {
     const nextMem = memSizeForProgram(prog, settings.memSize);
     if (nextMem !== settings.memSize) {
@@ -446,6 +452,7 @@ export const App: React.FC = () => {
     }
     setActiveProgram(prog);
     setEditorSource(prog.source);
+    resetAiChat();
     const count = compileAndLoad(prog.source, prog.autoRun ?? true, nextMem);
     if (count !== null) {
       showNotice(`Loaded "${romTitle(prog.source) || prog.name}" (${count.toLocaleString()} words)`);
@@ -544,6 +551,7 @@ export const App: React.FC = () => {
       };
       setActiveProgram(newProg);
       setEditorSource(newProg.source);
+      resetAiChat();
       const count = compileAndLoad(newProg.source, true, nextMem);
       if (count !== null) {
         showNotice(`Imported "${file.name}" (${count.toLocaleString()} words)`);
@@ -1056,6 +1064,7 @@ ${formatRawWords(compiled.words)}`,
           aiChat={
             <AiAssistPanel
               isOpen={isAiOpen}
+              romRevision={aiRomRevision}
               apiKey={settings.aiApiKey}
               model={settings.aiModel}
               source={editorSource}

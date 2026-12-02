@@ -244,6 +244,7 @@ describe('Ask AI', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       models: [
         { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
         { name: 'models/nano-banana-pro-preview', supportedGenerationMethods: ['generateContent'] },
       ],
     }))));
@@ -267,6 +268,33 @@ describe('Ask AI', () => {
       expect(loadSettings().aiApiKey).toBe('test-key');
       const draft = app.getByRole('textbox', { name: 'Message for Ask AI' }) as HTMLTextAreaElement;
       expect(draft.value).toContain('missing_symbol, 0, -1');
+    } finally {
+      app.unmount();
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+
+  it('shows the only compatible model as read-only and saves it on Apply', async () => {
+    cleanup();
+    localStorage.clear();
+    saveSettings({ ...loadSettings(), aiModel: 'gemini-2.5-flash' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      models: [
+        { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/nano-banana-pro-preview', supportedGenerationMethods: ['generateContent'] },
+      ],
+    }))));
+    const app = render(<App />);
+    try {
+      fireEvent.click(app.getByRole('button', { name: 'Settings' }));
+      fireEvent.change(app.getByLabelText('Gemini API key'), { target: { value: 'test-key' } });
+      const model = await app.findByLabelText('Model', {}, { timeout: 5000 }) as HTMLInputElement;
+      expect(model.value).toBe('gemini-2.5-pro');
+      expect(model.readOnly).toBe(true);
+      expect(model.list).toBeNull();
+      fireEvent.click(app.getByRole('button', { name: 'Apply' }));
+      expect(loadSettings().aiModel).toBe('gemini-2.5-pro');
     } finally {
       app.unmount();
       vi.unstubAllGlobals();
@@ -397,6 +425,50 @@ describe('Ask AI', () => {
       expect(app.container.querySelector<HTMLTextAreaElement>('.editor-textarea')?.value).toBe(source);
       expect(app.getByText(/Assembled & running/)).toBeTruthy();
       expect(app.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    } finally {
+      app.unmount();
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+
+  it('clears the chat and aborts the previous request when another ROM loads', async () => {
+    cleanup();
+    localStorage.clear();
+    saveSettings({ ...loadSettings(), aiApiKey: 'test-key' });
+    const reply = (text: string) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
+    let resolveLateReply!: (response: Response) => void;
+    const lateReply = new Promise<Response>((resolve) => { resolveLateReply = resolve; });
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply('Notes about the previous ROM'))
+      .mockReturnValueOnce(lateReply);
+    vi.stubGlobal('fetch', fetchMock);
+    const app = render(<App />);
+    try {
+      fireEvent.click(app.getByRole('button', { name: 'Ask AI' }));
+      const chat = within(app.getByRole('region', { name: 'Ask AI chat' }));
+      const input = chat.getByRole('textbox', { name: 'Message for Ask AI' }) as HTMLTextAreaElement;
+      const send = (value: string) => {
+        fireEvent.change(input, { target: { value } });
+        fireEvent.click(chat.getByRole('button', { name: 'Send' }));
+      };
+      send('Explain this ROM');
+      await chat.findByText('Notes about the previous ROM', {}, { timeout: 5000 });
+      send('Give more details');
+      const signal = fetchMock.mock.calls[1][1]?.signal;
+      expect(signal?.aborted).toBe(false);
+      fireEvent.change(input, { target: { value: 'Unsent draft' } });
+
+      fireEvent.click(app.getByRole('button', { name: /^Load \(/ }));
+      const row = app.getByText('Bee Garden').closest<HTMLElement>('.program-row')!;
+      fireEvent.click(within(row).getByRole('button', { name: 'Load & Run' }));
+
+      expect(signal?.aborted).toBe(true);
+      expect(input.value).toBe('');
+      expect(chat.queryByText('Notes about the previous ROM')).toBeNull();
+      expect(chat.getByRole('button', { name: 'Explain what this program does, section by section.' })).toBeTruthy();
+      await act(async () => { resolveLateReply(reply('Late response from the previous ROM')); });
+      expect(chat.queryByText('Late response from the previous ROM')).toBeNull();
     } finally {
       app.unmount();
       vi.unstubAllGlobals();

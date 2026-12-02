@@ -125,7 +125,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
 
   const fitsCurrentProgram =
     memWords === settings.memSize || (previewLayout !== null && activeProgramWords <= previewLayout.programCapacity);
-  const invalidAiModel = keyStatus.state === 'valid' && isMediaModel(aiModel.trim());
+  const onlyAiModel = keyStatus.state === 'valid' && keyStatus.models.length === 1 ? keyStatus.models[0] : null;
+  const selectedAiModel = onlyAiModel?.id ?? aiModel.trim();
+  const invalidAiModel = keyStatus.state === 'valid' && isMediaModel(selectedAiModel);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,7 +148,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       watchdogCycles: parsedWatchdog,
       keepRunningInBackground,
       aiApiKey: aiKey.trim(),
-      aiModel: aiModel.trim() || DEFAULT_GEMINI_MODEL,
+      aiModel: selectedAiModel || DEFAULT_GEMINI_MODEL,
     });
     if (err) {
       setApplyError(err);
@@ -388,27 +390,32 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                 <input
                   id="ai-model-input"
                   type="text"
-                  list="ai-model-options"
+                  list={onlyAiModel ? undefined : 'ai-model-options'}
                   className="input-text mono"
-                  value={aiModel}
-                  onChange={(e) => setAiModel(e.target.value)}
+                  value={onlyAiModel?.id ?? aiModel}
+                  readOnly={Boolean(onlyAiModel)}
+                  onChange={onlyAiModel ? undefined : (e) => setAiModel(e.target.value)}
                   placeholder={DEFAULT_GEMINI_MODEL}
                   aria-invalid={invalidAiModel || undefined}
                 />
-                <datalist id="ai-model-options">
-                  {keyStatus.models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.displayName}
-                    </option>
-                  ))}
-                </datalist>
-                <p className="form-hint">
-                  Pick a text model available to your key, or type its model ID.
-                  {invalidAiModel && <span className="field-error"> Choose a text chat model.</span>}
-                  {!invalidAiModel && aiModel.trim() && !keyStatus.models.some((m) => m.id === aiModel.trim()) && (
-                    <span className="field-warning"> “{aiModel.trim()}” is not in that list.</span>
-                  )}
-                </p>
+                {!onlyAiModel && (
+                  <>
+                    <datalist id="ai-model-options">
+                      {keyStatus.models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.displayName}
+                        </option>
+                      ))}
+                    </datalist>
+                    <p className="form-hint">
+                      Pick a text model available to your key, or type its model ID.
+                      {invalidAiModel && <span className="field-error"> Choose a text chat model.</span>}
+                      {!invalidAiModel && selectedAiModel && !keyStatus.models.some((m) => m.id === selectedAiModel) && (
+                        <span className="field-warning"> “{selectedAiModel}” is not in that list.</span>
+                      )}
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </section>

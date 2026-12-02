@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Send, GripHorizontal, Settings } from 'lucide-react';
 import { GeminiError, GeminiTurn, askGemini } from '../ai/gemini';
 import { SUBLEQ_GUIDE } from '../ai/subleqGuide';
@@ -6,6 +6,7 @@ import { AiMessageContent } from './AiMessageContent';
 
 interface AiAssistPanelProps {
   isOpen: boolean;
+  romRevision: number;
   apiKey: string;
   model: string;
   source: string;
@@ -28,6 +29,7 @@ const QUICK_PROMPTS = [
 
 export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
   isOpen,
+  romRevision,
   apiKey,
   model,
   source,
@@ -45,6 +47,18 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
   const resizeDrag = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const previousRomRevision = useRef(romRevision);
+
+  useLayoutEffect(() => {
+    if (previousRomRevision.current === romRevision) return;
+    previousRomRevision.current = romRevision;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setMessages([]);
+    setDraft('');
+    setBusy(false);
+    setError(null);
+  }, [romRevision]);
 
   useEffect(() => {
     if (!errorDraft) return;
@@ -82,13 +96,18 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
     );
     try {
       const reply = await askGemini({ apiKey, model, system: SUBLEQ_GUIDE, turns, signal: controller.signal });
-      setMessages((prev) => [...prev, { role: 'model', text: reply }]);
+      if (!controller.signal.aborted) {
+        setMessages((prev) => [...prev, { role: 'model', text: reply }]);
+      }
     } catch (err) {
-      if ((err as Error)?.name !== 'AbortError') {
+      if (!controller.signal.aborted && (err as Error)?.name !== 'AbortError') {
         setError(err instanceof GeminiError ? err.message : 'Something went wrong talking to Gemini.');
       }
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) {
+        abortRef.current = null;
+        setBusy(false);
+      }
     }
   };
 
@@ -148,7 +167,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
           rows={1}
           aria-label="Message for Ask AI"
           value={draft}
-          placeholder={apiKey ? 'e.g. "Make the ball faster" (Enter to send, Shift+Enter for a new line)' : 'Add a Gemini key in Settings first'}
+          placeholder={apiKey ? 'Message Ask AI…' : 'Gemini key required'}
           disabled={!apiKey}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {

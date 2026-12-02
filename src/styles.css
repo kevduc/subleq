@@ -1327,10 +1327,15 @@ textarea {
 
 .checkbox-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   font-size: 12.5px;
   cursor: pointer;
+}
+
+.checkbox-row > input {
+  flex: none;
+  margin-block: 0;
 }
 
 .modal-footer {
