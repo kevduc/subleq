@@ -2033,6 +2033,10 @@ a:hover {
   margin-bottom: 12px;
 }
 
+.settings-section > .form-group + .form-group {
+  margin-top: 14px;
+}
+
 .settings-section-title {
   display: flex;
   align-items: center;
