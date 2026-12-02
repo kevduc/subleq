@@ -187,6 +187,53 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(cpu.mem[yAddr]).toBe(pausedY);
   });
 
+  it('Prism Weaver stays inside its chamber when steered into the walls', () => {
+    const prism = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:bouncer')!;
+    const asm = assemble(prism.source, 65536);
+    const cpu = new SubleqCPU({ memSize: 65536 });
+    const xAddr = asm.symbols.get('x')!;
+    const yAddr = asm.symbols.get('y')!;
+    // Hold each direction long enough to pin the prism against the walls, then switch
+    for (const held of [{ left: true }, { right: true }, { left: true }, { right: true }]) {
+      if (cpu.status !== 'RUNNING') cpu.loadProgram(asm.words, true);
+      cpu.setInputs({ left: false, right: false, action: false, ...held });
+      for (let f = 0; f < 120; f++) {
+        expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+        expect(cpu.mem[xAddr]).toBeGreaterThanOrEqual(1);
+        expect(cpu.mem[xAddr]).toBeLessThanOrEqual(30);
+        expect(cpu.mem[yAddr]).toBeGreaterThanOrEqual(1);
+        expect(cpu.mem[yAddr]).toBeLessThanOrEqual(27);
+      }
+    }
+  });
+
+  it('no built-in ROM (except the Fault Tester) faults under random input mashing', () => {
+    let seed = 12345;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    for (const prog of BUILTIN_PROGRAMS.filter((p) => p.id !== 'preset:fault-demo')) {
+      for (const memSize of [4096, 65536]) {
+        const asm = assemble(prog.source, memSize);
+        const cpu = new SubleqCPU({ memSize });
+        cpu.loadProgram(asm.words, true);
+        let held = { left: false, right: false, action: false };
+        for (let f = 0; f < 3000; f++) {
+          // Change inputs every few frames: taps, holds and combos
+          if (f % 4 === 0) {
+            held = { left: rand() < 0.4, right: rand() < 0.4, action: rand() < 0.15 };
+          }
+          cpu.setInputs(held);
+          const out = cpu.runSlice(200_000);
+          expect(cpu.fault, `${prog.name} @ ${memSize}, frame ${f}`).toBeNull();
+          if (out === undefined || out.outcome === 'HALTED') break; // e.g. Fibonacci halts on Action
+          if (out.outcome !== 'VBLANK') throw new Error(`${prog.name}: ${out.outcome} at frame ${f}`);
+        }
+      }
+    }
+  });
+
   it('runs interactive Fibonacci (shifts colors & halts on Action) and Fault Tester (triggers all 3 fault types)', () => {
     const fib = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:fibonacci')!;
     const fibAsm = assemble(fib.source, 4096);

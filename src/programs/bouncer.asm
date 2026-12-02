@@ -142,50 +142,57 @@ wrap_color:
 move_x:
   Z, Z
   dx, Z
-  Z, x
+  Z, x                       ; x += dx
 
-  ; Asymmetric X bounds: bounce at x <= 1 or x >= 30 (period 29)
+  ; Asymmetric X bounds 1..30 (period 29). On a wall, clamp x and point dx away from it,
+  ; so steering into a wall can never push the prism out of the chamber.
   T, T
   Z, Z
   x, Z
-  Z, T
-  ONE, T, flip_dx
+  Z, T                       ; T = x
+  ONE, T, hit_left           ; x <= 1
   T, T
-  NEG_30, T
-  x, T, flip_dx
+  NEG_30, T                  ; T = 30
+  x, T, hit_right            ; x >= 30
   Z, Z, move_y
-
-flip_dx:
-  T, T
-  dx, T
+hit_left:
+  x, x
+  NEG_ONE, x                 ; x = 1
   dx, dx
-  Z, Z
-  T, Z
-  Z, dx
+  NEG_ONE, dx                ; dx = +1
+  Z, Z, move_y
+hit_right:
+  x, x
+  NEG_30, x                  ; x = 30
+  dx, dx
+  ONE, dx                    ; dx = -1
 
 move_y:
   Z, Z
   dy, Z
-  Z, y
+  Z, y                       ; y += dy
 
-  ; Asymmetric Y bounds: bounce at y <= 1 or y >= 27 (period 26; gcd(29,26)=1!)
+  ; Asymmetric Y bounds 1..27 (period 26; gcd(29,26)=1!), same clamp-and-point-away rule
   T, T
   Z, Z
   y, Z
-  Z, T
-  ONE, T, flip_dy
+  Z, T                       ; T = y
+  ONE, T, hit_top            ; y <= 1
   T, T
-  NEG_27, T
-  y, T, flip_dy
+  NEG_27, T                  ; T = 27
+  y, T, hit_bottom           ; y >= 27
   Z, Z, next_substep
-
-flip_dy:
-  T, T
-  dy, T
+hit_top:
+  y, y
+  NEG_ONE, y                 ; y = 1
   dy, dy
-  Z, Z
-  T, Z
-  Z, dy
+  NEG_ONE, dy                ; dy = +1
+  Z, Z, next_substep
+hit_bottom:
+  y, y
+  NEG_27, y                  ; y = 27
+  dy, dy
+  ONE, dy                    ; dy = -1
 
 next_substep:
   ONE, subcnt, paused_sync
