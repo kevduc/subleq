@@ -4,7 +4,7 @@
 ; RIFT RELAY
 ; ============================================================================
 ; Left/Right or A/D: move. Space or Up: jump.
-; Gold keys power each portal. A silver center means locked, lime means open.
+; Gold keys power each portal. A silver center means locked, plum means open.
 ; Avoid red floor patrols, green lift patrols, and lavender spikes.
 ; Falls and hits retry the station.
 ; The robot's four visible pixels are its collision box.
@@ -31,6 +31,7 @@
 .const OPEN = 11
 .const SPIKE = 13
 .const PORTAL_FRAME = 30          ; magenta in VRAM, passable around the portal center
+.const PORTAL_INTERIOR = 2        ; plum when the portal is open
 .const KEY_BOW_TOP = 41
 .const KEY_BOW_LEFT = 57
 .const KEY_SHAFT_NEAR = 74
@@ -533,7 +534,8 @@ view_read:
   Z, Z
   T, Z
   =0, Z, view_sky
-  =15, Z, view_store
+  =OPEN, Z, view_open_portal
+  =(15 - OPEN), Z, view_store
   =(PORTAL_FRAME - 15), Z, view_tagged_color
   =-PORTAL_FRAME, Z
 view_key_color:
@@ -549,6 +551,11 @@ view_tagged_color:
   Z, Z, view_store
 view_sky:
   =SKY, T
+  Z, Z, view_store
+view_open_portal:
+  =-1, Z, view_store              ; values below OPEN keep their palette color
+  T, T
+  =PORTAL_INTERIOR, T
 view_store:
 view_clear:
   0, 0

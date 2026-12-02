@@ -120,11 +120,12 @@ describe('Rift Relay ROM', () => {
           expect(portalFrame.map((offset) => cpu.mem[portal + offset])).toEqual([30, 30, 30, 30, 30]);
           portalOpened = true;
         }
-        if (room === 0 && !checkedPortalColor) {
+        if (room === 0 && portalOpened && !checkedPortalColor) {
           const roofX = 93 - get('cam_x');
           const roofY = 46 - get('cam_y');
-          if (roofX < 32 && roofY > 0 && roofY < 32) {
+          if (roofX < 32 && roofY > 0 && roofY < 30) {
             expect(pixel(roofX, roofY)).toBe(14);
+            expect(pixel(roofX, roofY + 2)).toBe(2);
             checkedPortalColor = true;
           }
         }
