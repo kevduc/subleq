@@ -1772,7 +1772,10 @@ textarea {
   }
 }
 
-@media (max-width: 1359px) {
+/* Stack on narrow screens and on short touch screens such as phones in landscape. */
+@media (1024px <= width < 1360px),
+  (600px < width < 1024px) and (height > 600px),
+  (600px < width < 1024px) and (pointer: fine) {
   .editor-card-with-chat {
     display: grid;
     grid-template-areas: 'toolbar toolbar' 'code chat';
@@ -1800,10 +1803,6 @@ textarea {
 @media (max-width: 600px) {
   .editor-actions {
     flex-wrap: wrap;
-  }
-
-  .editor-card-with-chat > .editor-surface {
-    grid-template-columns: 36px minmax(0, 1fr);
   }
 }
 
