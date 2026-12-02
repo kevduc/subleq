@@ -70,6 +70,70 @@ describe('ROM library onboarding', () => {
 });
 
 describe('background pause', () => {
+  it('saves the opt-in and runs hidden-tab frames without resetting the current ROM', () => {
+    cleanup();
+    localStorage.clear();
+    const pendingTimers = new Map<number, () => void>();
+    let nextTimerId = 1_000_000;
+    const setTimeout = window.setTimeout.bind(window);
+    const clearTimeout = window.clearTimeout.bind(window);
+    const schedule = vi.spyOn(window, 'setTimeout').mockImplementation((callback, delay, ...args) => {
+      if (delay !== 1000 / 60 || typeof callback !== 'function') {
+        return setTimeout(callback, delay, ...args);
+      }
+      const id = ++nextTimerId;
+      pendingTimers.set(id, () => callback(...args));
+      return id;
+    });
+    const cancel = vi.spyOn(window, 'clearTimeout').mockImplementation((id) => {
+      if (id === undefined || !pendingTimers.delete(id)) clearTimeout(id);
+    });
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const app = render(<App />);
+    const cycles = () => app.getByText(/^Cycles:/).querySelector('strong')?.textContent;
+    const advanceTimer = () => act(() => {
+      const callbacks = [...pendingTimers.values()];
+      pendingTimers.clear();
+      for (const callback of callbacks) callback();
+    });
+    try {
+      const beforeSettings = cycles();
+      expect(beforeSettings).not.toBe('0');
+      fireEvent.click(app.getByRole('button', { name: 'Settings' }));
+      const toggle = app.getByRole('checkbox', { name: 'Keep running in background' }) as HTMLInputElement;
+      expect(toggle.checked).toBe(false);
+      fireEvent.click(toggle);
+      fireEvent.click(app.getByRole('button', { name: 'Apply' }));
+      expect(loadSettings().keepRunningInBackground).toBe(true);
+      expect(cycles()).toBe(beforeSettings);
+
+      hidden.mockReturnValue(true);
+      fireEvent(document, new Event('visibilitychange'));
+      expect(pendingTimers.size).toBe(1);
+      advanceTimer();
+      expect(cycles()).not.toBe(beforeSettings);
+      expect(app.container.querySelector('.status-clock')?.classList.contains('clock-running')).toBe(true);
+
+      fireEvent.click(app.getByRole('button', { name: 'Pause' }));
+      const pausedCycles = cycles();
+      advanceTimer();
+      expect(cycles()).toBe(pausedCycles);
+
+      hidden.mockReturnValue(false);
+      fireEvent(document, new Event('visibilitychange'));
+      fireEvent.click(app.getByRole('button', { name: 'Run' }));
+      const foregroundCycles = cycles();
+      expect(pendingTimers.size).toBe(0);
+      advanceTimer();
+      expect(cycles()).toBe(foregroundCycles);
+    } finally {
+      app.unmount();
+      for (const mock of [schedule, cancel, focus, hidden]) mock.mockRestore();
+      localStorage.clear();
+    }
+  });
+
   it('stops CPU frames and sound while unfocused or hidden, and respects manual pause', () => {
     cleanup();
     localStorage.clear();

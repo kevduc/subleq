@@ -5,6 +5,7 @@ import {
   MemoryStick,
   ShieldCheck,
   Timer,
+  AppWindow,
   KeyRound,
   Bot,
   Cpu,
@@ -52,6 +53,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   const [ramKbInput, setRamKbInput] = useState<string>(String(settings.memSize / WORDS_PER_KB));
   const [strictMmio, setStrictMmio] = useState<boolean>(settings.strictReadOnlyMmio);
   const [watchdogInput, setWatchdogInput] = useState<string>(String(settings.watchdogCycles));
+  const [keepRunningInBackground, setKeepRunningInBackground] = useState(settings.keepRunningInBackground);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [aiKey, setAiKey] = useState<string>(settings.aiApiKey);
   const [aiModel, setAiModel] = useState<string>(settings.aiModel);
@@ -70,6 +72,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       setRamKbInput(String(settings.memSize / WORDS_PER_KB));
       setStrictMmio(settings.strictReadOnlyMmio);
       setWatchdogInput(String(settings.watchdogCycles));
+      setKeepRunningInBackground(settings.keepRunningInBackground);
       setAiKey(settings.aiApiKey);
       setAiModel(settings.aiModel);
       setApplyError(null);
@@ -134,6 +137,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       memSize: memWords,
       strictReadOnlyMmio: strictMmio,
       watchdogCycles: parsedWatchdog,
+      keepRunningInBackground,
       aiApiKey: aiKey.trim(),
       aiModel: aiModel.trim() || DEFAULT_GEMINI_MODEL,
     });
@@ -264,6 +268,19 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <h3 className="settings-section-title">
               <Cpu size={15} /> CPU
             </h3>
+            <div className="form-group">
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={keepRunningInBackground}
+                  onChange={(e) => setKeepRunningInBackground(e.target.checked)}
+                />
+                <span className="setting-label">
+                  <AppWindow size={14} /> <strong>Keep running in background</strong>
+                </span>
+              </label>
+              <p className="form-hint">Continue running the ROM when the tab loses focus.</p>
+            </div>
             <div className="form-group">
               <label className="checkbox-row">
                 <input

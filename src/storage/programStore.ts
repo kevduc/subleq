@@ -64,6 +64,7 @@ export interface EmulatorSettings {
   clockSpeed: ClockSpeedId;
   showPixelGrid: boolean;
   soundMuted: boolean;
+  keepRunningInBackground: boolean;
   /** Gemini API key for Ask AI (stays in this browser) */
   aiApiKey: string;
   aiModel: string;
@@ -76,6 +77,7 @@ export const DEFAULT_SETTINGS: EmulatorSettings = {
   clockSpeed: 'vblank60',
   showPixelGrid: true,
   soundMuted: false,
+  keepRunningInBackground: false,
   aiApiKey: '',
   aiModel: DEFAULT_GEMINI_MODEL,
 };
@@ -106,6 +108,7 @@ export function loadSettings(): EmulatorSettings {
           : DEFAULT_SETTINGS.showPixelGrid,
       soundMuted:
         typeof parsed.soundMuted === 'boolean' ? parsed.soundMuted : DEFAULT_SETTINGS.soundMuted,
+      keepRunningInBackground: parsed.keepRunningInBackground === true,
       aiApiKey: typeof parsed.aiApiKey === 'string' ? parsed.aiApiKey : '',
       aiModel:
         typeof parsed.aiModel === 'string' && parsed.aiModel.trim() ? parsed.aiModel : DEFAULT_GEMINI_MODEL,

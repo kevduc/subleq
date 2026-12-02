@@ -147,7 +147,9 @@ export const App: React.FC = () => {
   );
   const [asmResult, setAsmResult] = useState<AssembleResult>(initialBoot.asm);
   const [renderTick, setRenderTick] = useState(1);
-  const [backgroundPaused, setBackgroundPaused] = useState(() => document.hidden || !document.hasFocus());
+  const [backgroundPaused, setBackgroundPaused] = useState(
+    () => !initialSettings.keepRunningInBackground && (document.hidden || !document.hasFocus())
+  );
 
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [settingsView, setSettingsView] = useState<'general' | 'ask-ai' | null>(null);
@@ -263,15 +265,20 @@ export const App: React.FC = () => {
 
   // Main Emulator Execution Loop
   useEffect(() => {
-    let rafId: number | null = null;
+    type Scheduler = 'animation-frame' | 'timer';
+    let scheduled: { kind: Scheduler; id: number } | null = null;
     let lastTime = performance.now();
     let subStepAccumulator = 0;
     let windowFocused = document.hasFocus();
+    const inBackground = () => document.hidden || !windowFocused;
+    const scheduler = (): Scheduler | null =>
+      inBackground() ? (settings.keepRunningInBackground ? 'timer' : null) : 'animation-frame';
 
     const tick = (now: number) => {
-      rafId = null;
-      if (document.hidden || !windowFocused) return;
-      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      scheduled = null;
+      const kind = scheduler();
+      if (kind === null) return;
+      const dt = Math.max(0, Math.min(0.1, (now - lastTime) / 1000));
       lastTime = now;
       const cpu = cpuRef.current;
 
@@ -309,21 +316,38 @@ export const App: React.FC = () => {
         soundRef.current.silence();
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      schedule(kind);
     };
 
-    // Suspend the scheduler without changing the CPU's Run/Pause state.
+    const schedule = (kind: Scheduler) => {
+      const id = kind === 'animation-frame'
+        ? window.requestAnimationFrame(tick)
+        : window.setTimeout(() => tick(performance.now()), 1000 / 60);
+      scheduled = { kind, id };
+    };
+
+    const cancelScheduled = () => {
+      if (!scheduled) return;
+      if (scheduled.kind === 'animation-frame') window.cancelAnimationFrame(scheduled.id);
+      else window.clearTimeout(scheduled.id);
+      scheduled = null;
+    };
+
+    // Browsers can stop animation frames in hidden tabs. Use a timer when
+    // background play is enabled, keeping the CPU's Run/Pause state intact.
     const syncFocus = () => {
-      const paused = document.hidden || !windowFocused;
-      setBackgroundPaused(paused);
-      if (paused) {
-        if (rafId !== null) window.cancelAnimationFrame(rafId);
-        rafId = null;
+      const kind = scheduler();
+      setBackgroundPaused(kind === null);
+      if (inBackground()) {
         cpuRef.current.setInputs({ left: false, right: false, up: false, down: false, action: false });
+      }
+      if (kind === scheduled?.kind) return;
+      cancelScheduled();
+      if (kind === null) {
         soundRef.current.silence();
-      } else if (rafId === null) {
+      } else {
         lastTime = performance.now();
-        rafId = window.requestAnimationFrame(tick);
+        schedule(kind);
       }
     };
     const onBlur = () => {
@@ -340,12 +364,12 @@ export const App: React.FC = () => {
     document.addEventListener('visibilitychange', syncFocus);
     syncFocus();
     return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      cancelScheduled();
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', syncFocus);
     };
-  }, [settings.clockSpeed]);
+  }, [settings.clockSpeed, settings.keepRunningInBackground]);
 
   const updateSettings = useCallback((patch: Partial<EmulatorSettings>) => {
     setSettings((prev) => {
@@ -539,6 +563,18 @@ ${formatRawWords(compiled.words)}`,
   };
 
   const handleApplyAdvanced = (next: EmulatorSettings): string | null => {
+    if (
+      next.keepRunningInBackground !== settings.keepRunningInBackground &&
+      next.memSize === settings.memSize &&
+      next.strictReadOnlyMmio === settings.strictReadOnlyMmio &&
+      next.watchdogCycles === settings.watchdogCycles &&
+      next.aiApiKey === settings.aiApiKey &&
+      next.aiModel === settings.aiModel
+    ) {
+      updateSettings({ keepRunningInBackground: next.keepRunningInBackground });
+      return null;
+    }
+
     const compiled = assemble(editorSource, next.memSize);
     if (!compiled.ok) {
       setAsmResult(compiled);
