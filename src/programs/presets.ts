@@ -12,6 +12,7 @@ import droneSiegeAsm from './droneSiege.asm?raw';
 import riftRelayAsm from './riftRelay.asm?raw';
 import lanternLodeAsm from './lanternLode.asm?raw';
 import gravityLabAsm from './gravityLab.asm?raw';
+import lifeLabAsm from './lifeLab.asm?raw';
 import { romDescription, romTitle } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -176,6 +177,17 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     category: 'Demos',
     description: romDescription(gravityLabAsm),
     source: gravityLabAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:life-lab',
+    name: romTitle(lifeLabAsm),
+    category: 'Demos',
+    minMemSize: 4096,
+    description: romDescription(lifeLabAsm),
+    source: lifeLabAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
