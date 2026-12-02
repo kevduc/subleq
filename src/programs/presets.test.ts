@@ -227,12 +227,12 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
           cpu.setInputs(held);
           const out = cpu.runSlice(200_000);
           expect(cpu.fault, `${prog.name} @ ${memSize}, frame ${f}`).toBeNull();
-          if (out === undefined || out.outcome === 'HALTED') break; // e.g. Fibonacci halts on Action
+          if (out.outcome === 'HALTED') break; // e.g. Fibonacci halts on Action
           if (out.outcome !== 'VBLANK') throw new Error(`${prog.name}: ${out.outcome} at frame ${f}`);
         }
       }
     }
-  });
+  }, 60_000); // ~24k emulated frames: slow CI runners need more than the 5s default
 
   it('runs interactive Fibonacci (shifts colors & halts on Action) and Fault Tester (triggers all 3 fault types)', () => {
     const fib = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:fibonacci')!;
