@@ -8,6 +8,8 @@
 ;   Left  (ArrowLeft / A) -> MMIO IN_LEFT
 ;   Right (ArrowRight / D) -> MMIO IN_RIGHT
 ;   Serve / Restart (Space)     -> MMIO IN_ACTION (the ball rests on the paddle until served)
+;   Cheat: while the ball waits on the paddle, press Left Right Left Right Up Up,
+;          then Space: a bot steers the paddle for the rest of that game
 ;
 ; Every single operation in this game — loops, paddle input, 2D physics,
 ; self-modifying VRAM pointers, brick alignment, lives, and score HUD —
@@ -16,6 +18,8 @@
 ; ============================================================================
 
 init_game:
+  bot, bot                   ; a new game starts without the cheat
+  cheat_idx, cheat_idx
   ; music: start song_intro
   music_ptr, music_ptr
   =-song_intro, music_ptr
@@ -271,6 +275,24 @@ after_music_frame:
 after_erase_ball:
 
   ; --- 2. Handle Paddle Input ---
+  ; Bot mode (cheat): steer the paddle so its centre (paddle_x + 2) follows the ball
+  T1, T1
+  Z, Z
+  bot, Z
+  Z, T1
+  =0, T1, manual_input
+  T1, T1
+  Z, Z
+  ball_x, Z
+  Z, T1
+  =2, T1
+  paddle_x, T1               ; T1 = ball_x - 2 - paddle_x
+  =0, T1, bot_not_right
+  Z, Z, do_move_right
+bot_not_right:
+  =-1, T1, do_move_left      ; T1 + 1 <= 0 -> ball is to the left
+  Z, Z, draw_paddle_row
+manual_input:
   ; Check IN_LEFT >= 1: (1 - IN_LEFT <= 0 => branches to do_move_left)
   T1, T1
   NEG_ONE, T1
@@ -369,6 +391,103 @@ pd5:
   =-2, ball_x                ; ball_x = paddle_x + 2
   ball_y, ball_y
   =-28, ball_y               ; just above the paddle
+
+  ; bot mode serves by itself
+  T1, T1
+  Z, Z
+  bot, Z
+  Z, T1
+  =0, T1, cheat_track
+  Z, Z, do_serve
+
+  ; --- Cheat code while waiting to serve: Left Right Left Right Up Up, then Space ---
+cheat_track:
+  ; cur_dir = 1 left, 2 right, 3 up, 4 down, 0 none
+  cur_dir, cur_dir
+  T1, T1
+  =-1, T1
+  IN_LEFT, T1, cd_left
+  T1, T1
+  =-1, T1
+  IN_RIGHT, T1, cd_right
+  T1, T1
+  =-1, T1
+  IN_UP, T1, cd_up
+  T1, T1
+  =-1, T1
+  IN_DOWN, T1, cd_down
+  Z, Z, cd_have
+cd_left:
+  =-1, cur_dir
+  Z, Z, cd_have
+cd_right:
+  =-2, cur_dir
+  Z, Z, cd_have
+cd_up:
+  =-3, cur_dir
+  Z, Z, cd_have
+cd_down:
+  =-4, cur_dir
+cd_have:
+  ; only a fresh press counts: cur_dir > 0 and cur_dir != prev_dir
+  T1, T1
+  Z, Z
+  cur_dir, Z
+  Z, T1
+  =0, T1, cd_store           ; nothing held
+  prev_dir, T1, cd_le        ; cur - prev <= 0 ?
+  Z, Z, cd_fresh
+cd_le:
+  T2, T2
+  Z, Z
+  prev_dir, Z
+  Z, T2
+  cur_dir, T2, cd_store      ; prev - cur <= 0 too -> same key still held
+cd_fresh:
+  ; expected = cheat_seq[cheat_idx]
+  rd_cs, rd_cs
+  =-cheat_seq, rd_cs
+  Z, Z
+  cheat_idx, Z
+  Z, rd_cs
+  T1, T1
+rd_cs:
+  0, T1                      ; T1 = -expected
+  cd_e, cd_e
+  T1, cd_e                   ; cd_e = expected
+  ; equal iff cur - expected <= 0 and expected - cur <= 0
+  T1, T1
+  Z, Z
+  cur_dir, Z
+  Z, T1                      ; T1 = cur
+  cd_e, T1, cd_le2           ; cur - expected <= 0 ?
+  Z, Z, cd_miss
+cd_le2:
+  T2, T2
+  Z, Z
+  cd_e, Z
+  Z, T2                      ; T2 = expected
+  cur_dir, T2, cd_match      ; expected - cur <= 0 -> equal
+cd_miss:
+  ; wrong key: start over (a Left may already begin the code again)
+  cheat_idx, cheat_idx
+  T1, T1
+  Z, Z
+  cur_dir, Z
+  Z, T1
+  =1, T1, cd_restart         ; cur - 1 <= 0 -> it was Left
+  Z, Z, cd_store
+cd_restart:
+  =-1, cheat_idx
+  Z, Z, cd_store
+cd_match:
+  =-1, cheat_idx
+cd_store:
+  prev_dir, prev_dir
+  Z, Z
+  cur_dir, Z
+  Z, prev_dir
+
   T1, T1
   =-1, T1
   IN_ACTION, T1, serve_pressed ; 1 - IN_ACTION <= 0 -> Action held
@@ -378,8 +497,24 @@ serve_pressed:
   Z, Z
   act_prev, Z
   Z, T1
-  =0, T1, do_serve           ; held now but not last frame -> serve
+  =0, T1, check_cheat        ; held now but not last frame -> serve
   Z, Z, draw_ball_and_sync
+check_cheat:
+  T1, T1
+  =-6, T1
+  cheat_idx, T1, cheat_on    ; 6 - cheat_idx <= 0 -> the whole code was entered
+  cheat_idx, cheat_idx
+  Z, Z, do_serve
+cheat_on:
+  bot, bot
+  =-1, bot                   ; the paddle plays by itself for the rest of this game
+  cheat_idx, cheat_idx
+  SND2_NOTE, SND2_NOTE
+  =-76, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  =-10, SND2_VOL
+  SND2_LEN, SND2_LEN
+  =-14, SND2_LEN
 do_serve:
   ; sound: rising "pew" as the ball leaves the paddle
   SND1_NOTE, SND1_NOTE
@@ -1606,6 +1741,13 @@ pow2_tab: .word 16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 
 T2:         .word 0
 T3:         .word 0
 stuck:      .word 0
+bot:        .word 0
+cheat_idx:  .word 0
+cur_dir:    .word 0
+prev_dir:   .word 0
+cd_e:       .word 0
+; cheat code: Left Right Left Right Up Up (1 left, 2 right, 3 up, 4 down), 0 ends it
+cheat_seq:  .word 1, 2, 1, 2, 3, 3, 0
 act_prev:   .word 0
 music_ptr:  .word 0
 music_left: .word 0

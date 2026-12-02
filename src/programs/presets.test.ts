@@ -263,6 +263,37 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(cpu.mem[asm.symbols.get('best_x')!]).toBe(32);
   });
 
+  it('Breakout cheat: Left Right Left Right Up Up + Space while serving lets the bot win', () => {
+    const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
+    const asm = assemble(breakout.source, 65536);
+    const play = (code: Array<'left' | 'right' | 'up' | 'down'>) => {
+      const cpu = new SubleqCPU({ memSize: 65536 });
+      cpu.loadProgram(asm.words, true);
+      const sym = (name: string) => cpu.mem[asm.symbols.get(name)!];
+      for (let f = 0; f < 30; f++) cpu.runSlice(100_000); // intro
+      for (const key of [...code, 'action'] as const) {
+        cpu.setInputs({ [key]: true });
+        cpu.runSlice(100_000);
+        cpu.setInputs({ [key]: false });
+        cpu.runSlice(100_000);
+      }
+      return { cpu, sym };
+    };
+
+    const wrong = play(['left', 'right', 'right', 'left', 'up', 'up']);
+    expect(wrong.sym('bot')).toBe(0);
+
+    const { cpu, sym } = play(['left', 'right', 'left', 'right', 'up', 'up']);
+    expect(sym('bot')).toBe(1);
+    let frames = 0;
+    while (sym('bricks_left') > 0 && frames < 20_000) {
+      expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+      frames++;
+    }
+    expect(sym('bricks_left')).toBe(0);
+    expect(sym('lives')).toBe(3); // never missed
+  });
+
   it('loading a ROM only ever raises the memory size to its minimum', () => {
     const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
     expect(breakout.minMemSize).toBeGreaterThan(4096);
