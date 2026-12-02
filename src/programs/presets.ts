@@ -5,6 +5,7 @@ import fibonacciAsm from './fibonacci.asm?raw';
 import faultDemoAsm from './faultDemo.asm?raw';
 import circuitRoverAsm from './circuitRover.asm?raw';
 import sokobanAsm from './sokoban.asm?raw';
+import mazeRunnerAsm from './mazeRunner.asm?raw';
 import { romDescription } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -66,6 +67,16 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     category: 'Games',
     description: romDescription(sokobanAsm),
     source: sokobanAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:maze-runner',
+    name: 'Maze Runner',
+    category: 'Games',
+    description: romDescription(mazeRunnerAsm),
+    source: mazeRunnerAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,

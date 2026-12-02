@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { assemble } from '../core/assembler';
+import { SubleqCPU } from '../core/cpu';
+import { BUILTIN_PROGRAMS } from './presets';
+
+function boot() {
+  const prog = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:maze-runner')!;
+  const asm = assemble(prog.source, 4096);
+  expect(asm.errors).toEqual([]);
+  const cpu = new SubleqCPU({ memSize: 4096 });
+  cpu.loadProgram(asm.words, true);
+  cpu.runSlice(200_000);
+  const v = cpu.layout.vramBase;
+  const sym = (name: string) => cpu.mem[asm.symbols.get(name)!];
+  return { cpu, v, sym };
+}
+
+/** BFS over the drawn maze from the runner to the exit; returns the moves. */
+function solve(cpu: SubleqCPU, v: number): Array<'left' | 'right' | 'up' | 'down'> {
+  const cells = Array.from(cpu.mem.slice(v, v + 1024));
+  const start = cells.indexOf(10, 32); // skip the HUD row (its level pips are yellow too)
+  const goal = cells.indexOf(11, 32);
+  const prev = new Map<number, [number, 'left' | 'right' | 'up' | 'down']>();
+  const queue = [start];
+  const seen = new Set([start]);
+  while (queue.length) {
+    const at = queue.shift()!;
+    if (at === goal) break;
+    for (const [d, key] of [[-1, 'left'], [1, 'right'], [-32, 'up'], [32, 'down']] as const) {
+      const next = at + d;
+      if (next < 32 || next >= 1024 || seen.has(next) || cpu.mem[v + next] >= 12) continue;
+      seen.add(next);
+      prev.set(next, [at, key]);
+      queue.push(next);
+    }
+  }
+  const moves: Array<'left' | 'right' | 'up' | 'down'> = [];
+  for (let at = goal; at !== start; at = prev.get(at)![0]) moves.unshift(prev.get(at)![1]);
+  return moves;
+}
+
+describe('Maze Runner ROM', () => {
+  it('draws the maze with the runner at the start, the exit, and a full time bar', () => {
+    const { cpu, v } = boot();
+    expect(cpu.mem[v + 2 * 32 + 1]).toBe(10); // runner
+    expect(cpu.mem[v + 30 * 32 + 29]).toBe(11); // exit
+    expect(Array.from(cpu.mem.slice(v + 32, v + 64)).every((c) => c === 13)).toBe(true); // top wall
+    expect(Array.from(cpu.mem.slice(v, v + 12)).every((c) => c === 12)).toBe(true); // 12 s bar
+    expect(cpu.mem[v + 12]).toBe(0);
+  });
+
+  it('walls block, and following the shortest path clears level 1', () => {
+    const { cpu, v, sym } = boot();
+    const startP = sym('p');
+    cpu.setInputs({ up: true }); // wall above the start
+    for (let f = 0; f < 6; f++) cpu.runSlice(100_000);
+    cpu.setInputs({ up: false });
+    expect(sym('p')).toBe(startP);
+
+    for (const key of solve(cpu, v)) {
+      const before = sym('p');
+      cpu.setInputs({ [key]: true });
+      for (let f = 0; f < 6 && sym('p') === before; f++) cpu.runSlice(100_000);
+      cpu.setInputs({ [key]: false });
+      cpu.runSlice(100_000);
+    }
+    for (let f = 0; f < 60; f++) cpu.runSlice(200_000);
+    expect(sym('level')).toBe(1);
+    expect(cpu.mem[v + 2 * 32 + 1]).toBe(10); // level 2 loaded, runner back at the start
+  });
+
+  it('running out of time restarts the level', () => {
+    const { cpu, sym } = boot();
+    for (let f = 0; f < 13 * 60; f++) cpu.runSlice(200_000);
+    expect(cpu.fault).toBeNull();
+    expect(sym('level')).toBe(0);
+    expect(sym('time_left')).toBeGreaterThan(0);
+  });
+});
