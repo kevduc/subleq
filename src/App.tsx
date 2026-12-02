@@ -30,8 +30,10 @@ import {
   deleteUserProgram,
   listSavedPrograms,
   loadSettings,
+  loadWorkspaceSession,
   saveSettings,
   saveUserProgram,
+  saveWorkspaceSession,
 } from './storage/programStore';
 import { AdvancedSettingsModal } from './components/AdvancedSettingsModal';
 import { CodeEditorPanel } from './components/CodeEditorPanel';
@@ -62,29 +64,54 @@ export const App: React.FC = () => {
     () => BUILTIN_PROGRAMS.find((p) => p.id === DEFAULT_PROGRAM_ID) ?? BUILTIN_PROGRAMS[0],
     []
   );
+  const restoredSession = useMemo(() => loadWorkspaceSession(), []);
+
+  const initialProgramEntry = useMemo<ProgramEntry>(() => {
+    if (!restoredSession) return defaultProgram;
+    const builtinMatch = BUILTIN_PROGRAMS.find((p) => p.id === restoredSession.programId);
+    if (builtinMatch) return builtinMatch;
+    return {
+      id: restoredSession.programId,
+      name: restoredSession.title,
+      description: restoredSession.programDescription,
+      source: restoredSession.loadedSource,
+      builtIn: restoredSession.programBuiltIn,
+      autoRun: restoredSession.isRunning,
+      updatedAt: Date.now(),
+    };
+  }, [defaultProgram, restoredSession]);
 
   const [settings, setSettings] = useState<EmulatorSettings>(initialSettings);
-  const [activeProgram, setActiveProgram] = useState<ProgramEntry>(defaultProgram);
-  const [programTitle, setProgramTitle] = useState<string>(defaultProgram.name);
-  const [editorSource, setEditorSource] = useState<string>(defaultProgram.source);
-  const [loadedSource, setLoadedSource] = useState<string>(defaultProgram.source);
+  const [activeProgram, setActiveProgram] = useState<ProgramEntry>(initialProgramEntry);
+  const [programTitle, setProgramTitle] = useState<string>(
+    restoredSession ? restoredSession.title : defaultProgram.name
+  );
+  const [editorSource, setEditorSource] = useState<string>(
+    restoredSession ? restoredSession.editorSource : defaultProgram.source
+  );
+  const [loadedSource, setLoadedSource] = useState<string>(
+    restoredSession ? restoredSession.loadedSource : defaultProgram.source
+  );
   const [savedPrograms, setSavedPrograms] = useState<ProgramEntry[]>([]);
 
-  // Initialize CPU & assemble Breakout synchronously so first paint is ready
+  // Initialize CPU & assemble active program synchronously so first paint is ready
   const initialBoot = useMemo(() => {
+    const bootSource = restoredSession ? restoredSession.loadedSource : defaultProgram.source;
+    const bootRunning = restoredSession ? restoredSession.isRunning : true;
     const cpu = new SubleqCPU({
       memSize: initialSettings.memSize,
       strictReadOnlyMmio: initialSettings.strictReadOnlyMmio,
       watchdogCycles: initialSettings.watchdogCycles,
     });
-    const asm = assemble(defaultProgram.source, initialSettings.memSize);
+    const asm = assemble(bootSource, initialSettings.memSize);
     if (asm.ok) {
-      cpu.loadProgram(asm.words, true);
-      // Execute initial frame up to first VBlank so bricks, paddle & ball appear on frame 0
-      cpu.runSlice(150_000);
+      cpu.loadProgram(asm.words, bootRunning);
+      if (bootRunning) {
+        cpu.runSlice(150_000);
+      }
     }
     return { cpu, asm };
-  }, [defaultProgram.source, initialSettings]);
+  }, [defaultProgram.source, initialSettings, restoredSession]);
 
   const cpuRef = useRef<SubleqCPU>(initialBoot.cpu);
   const [asmResult, setAsmResult] = useState<AssembleResult>(initialBoot.asm);
@@ -114,6 +141,21 @@ export const App: React.FC = () => {
   useEffect(() => {
     listSavedPrograms().then(setSavedPrograms).catch(() => {});
   }, []);
+
+  const isCpuRunning = cpuRef.current.status === 'RUNNING';
+
+  // Persist current workspace session across browser refreshes
+  useEffect(() => {
+    saveWorkspaceSession({
+      programId: activeProgram.id,
+      programBuiltIn: activeProgram.builtIn,
+      programDescription: activeProgram.description,
+      title: programTitle,
+      editorSource,
+      loadedSource,
+      isRunning: isCpuRunning,
+    });
+  }, [activeProgram, programTitle, editorSource, loadedSource, isCpuRunning]);
 
   // Keyboard Arcade Controls (disabled while typing in editor/inputs)
   useEffect(() => {
@@ -508,7 +550,7 @@ export const App: React.FC = () => {
             onClick={() => fileInputRef.current?.click()}
             title="Import .asm, .subleq, .sq, .txt, or .json"
           >
-            <Upload size={14} /> Import .asm
+            <Download size={14} /> Import .asm
           </button>
           <input
             ref={fileInputRef}
@@ -528,7 +570,7 @@ export const App: React.FC = () => {
               className="btn-secondary btn-sm"
               onClick={() => setExportMenuOpen((v) => !v)}
             >
-              <Download size={14} /> Export ▾
+              <Upload size={14} /> Export ▾
             </button>
             {exportMenuOpen && (
               <div className="dropdown-menu" onMouseLeave={() => setExportMenuOpen(false)}>
@@ -654,55 +696,51 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Main Split Workbench */}
+      {/* Main Workbench */}
       <main className="workbench">
-        <div className="left-column">
-          <RetroDisplay
-            cpu={cpu}
-            renderTick={renderTick}
-            showPixelGrid={settings.showPixelGrid}
-            onToggleGrid={() => updateSettings({ showPixelGrid: !settings.showPixelGrid })}
-            onInputChange={(patch) => {
-              cpu.setInputs(patch);
-              setRenderTick((t) => t + 1);
-            }}
-          />
-        </div>
+        <RetroDisplay
+          cpu={cpu}
+          renderTick={renderTick}
+          showPixelGrid={settings.showPixelGrid}
+          onToggleGrid={() => updateSettings({ showPixelGrid: !settings.showPixelGrid })}
+          onInputChange={(patch) => {
+            cpu.setInputs(patch);
+            setRenderTick((t) => t + 1);
+          }}
+        />
 
-        <div className="right-column">
-          <CodeEditorPanel
-            source={editorSource}
-            isDirty={isDirty}
-            activeExecLine={activeExecLine}
-            faultLine={faultLine}
-            errors={asmResult.errors}
-            focusLineRequest={focusLineReq}
-            onChangeSource={setEditorSource}
-            onAssembleAndRun={() => {
-              const count = compileAndLoad(editorSource, true);
-              if (count !== null) {
-                showNotice(`Assembled & running (${count.toLocaleString()} words)`);
-              }
-            }}
-            onAssemblePaused={() => {
-              const count = compileAndLoad(editorSource, false);
-              if (count !== null) {
-                showNotice(`Assembled ${count.toLocaleString()} words (Paused at PC=0)`);
-              }
-            }}
-          />
+        <CodeEditorPanel
+          source={editorSource}
+          isDirty={isDirty}
+          activeExecLine={activeExecLine}
+          faultLine={faultLine}
+          errors={asmResult.errors}
+          focusLineRequest={focusLineReq}
+          onChangeSource={setEditorSource}
+          onAssembleAndRun={() => {
+            const count = compileAndLoad(editorSource, true);
+            if (count !== null) {
+              showNotice(`Assembled & running (${count.toLocaleString()} words)`);
+            }
+          }}
+          onAssemblePaused={() => {
+            const count = compileAndLoad(editorSource, false);
+            if (count !== null) {
+              showNotice(`Assembled ${count.toLocaleString()} words (Paused at PC=0)`);
+            }
+          }}
+        />
 
-          <MemoryInspector
-            cpu={cpu}
-            renderTick={renderTick}
-            addressToLabels={asmResult.addressToLabels}
-            jumpTarget={jumpMemReq}
-            onPokeMemory={(addr, val) => {
-              cpu.poke(addr, val);
-              setRenderTick((t) => t + 1);
-            }}
-          />
-        </div>
+        <MemoryInspector
+          cpu={cpu}
+          renderTick={renderTick}
+          addressToLabels={asmResult.addressToLabels}
+          jumpTarget={jumpMemReq}
+          onPokeMemory={(addr, val) => {
+            cpu.poke(addr, val);
+            setRenderTick((t) => t + 1);
+          }}
+        />
       </main>
 
       {toast && (

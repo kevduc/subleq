@@ -163,7 +163,7 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
           onPointerLeave={() => onInputChange({ action: false })}
           onPointerCancel={() => onInputChange({ action: false })}
         >
-          ACTION <kbd>Space</kbd>
+          ACTION <kbd>Space</kbd> / <kbd>↑</kbd>
         </button>
         <button
           type="button"

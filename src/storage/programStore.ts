@@ -6,8 +6,55 @@ const DB_VERSION = 1;
 const STORE_PROGRAMS = 'user_programs';
 const LS_FALLBACK_PROGRAMS = 'subleq:user_programs_v1';
 const LS_SETTINGS = 'subleq:settings_v1';
+const LS_WORKSPACE = 'subleq:workspace_session_v1';
 
 export type ClockSpeedId = '1hz' | '10hz' | '250hz' | '5khz' | 'vblank60' | 'turbo';
+
+export interface ActiveWorkspaceSession {
+  programId: string;
+  programBuiltIn: boolean;
+  programDescription: string;
+  title: string;
+  editorSource: string;
+  loadedSource: string;
+  isRunning: boolean;
+}
+
+export function loadWorkspaceSession(): ActiveWorkspaceSession | null {
+  try {
+    const raw = localStorage.getItem(LS_WORKSPACE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveWorkspaceSession>;
+    if (
+      typeof parsed.programId !== 'string' ||
+      typeof parsed.title !== 'string' ||
+      typeof parsed.editorSource !== 'string' ||
+      typeof parsed.loadedSource !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      programId: parsed.programId,
+      programBuiltIn: typeof parsed.programBuiltIn === 'boolean' ? parsed.programBuiltIn : true,
+      programDescription:
+        typeof parsed.programDescription === 'string' ? parsed.programDescription : '',
+      title: parsed.title,
+      editorSource: parsed.editorSource,
+      loadedSource: parsed.loadedSource,
+      isRunning: typeof parsed.isRunning === 'boolean' ? parsed.isRunning : true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveWorkspaceSession(session: ActiveWorkspaceSession): void {
+  try {
+    localStorage.setItem(LS_WORKSPACE, JSON.stringify(session));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
 
 export interface EmulatorSettings {
   memSize: number;

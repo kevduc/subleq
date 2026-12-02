@@ -22,7 +22,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:breakout',
     name: 'Breakout (SUBLEQ Arcade)',
     description:
-      'Playable 32x32 Breakout clone written in 100% single-instruction SUBLEQ. Use Left/Right or A/D to move the paddle.',
+      'Playable 32×32 Breakout clone in 100% SUBLEQ. Left/Right (A/D) moves paddle; Space/Up restarts after Win/Game Over.',
     source: breakoutAsm,
     builtIn: true,
     autoRun: true,
@@ -30,9 +30,9 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:bouncer',
-    name: 'Bouncing Prism Trail',
+    name: 'Interactive Prism Weaver',
     description:
-      'Compact, easy-to-edit SUBLEQ graphics loop that bounces a color-cycling pixel across the display.',
+      'Non-repeating Lissajous prism tapestry. Left/Right steers trajectory; hold Space/Up to pause motion.',
     source: bouncerAsm,
     builtIn: true,
     autoRun: true,
@@ -40,9 +40,9 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:palette',
-    name: '16-Color Raster Plasma',
+    name: 'Interactive 16-Color Plasma',
     description:
-      'Streams animated diagonal color bars across all 1,024 VRAM cells synced to 60Hz VBlank.',
+      'Animated 60Hz raster waves. Left reverses scroll, Right boosts speed, hold Space/Up to flip wave angle.',
     source: paletteAsm,
     builtIn: true,
     autoRun: true,
@@ -50,9 +50,9 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:fibonacci',
-    name: 'Visual Fibonacci Bars',
+    name: 'Interactive Fibonacci Bars',
     description:
-      'Computes Fibonacci numbers in RAM, plots proportional color bars on screen, and halts cleanly (-1).',
+      'Computes Fibonacci numbers & plots bars. Left/Right shifts bar colors; Space/Up triggers clean HALT (-1).',
     source: fibonacciAsm,
     builtIn: true,
     autoRun: true,
@@ -60,9 +60,9 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
   },
   {
     id: 'preset:fault-demo',
-    name: 'Memory Fault Diagnostic Demo',
+    name: 'Interactive Fault Tester',
     description:
-      'Draws a warning bar and triggers an intentional out-of-bounds read (A=9,999,999) to showcase fault reporting.',
+      'Trigger real CPU exceptions on demand: Left = Read-Only MMIO Write, Space/Up = Out-of-Bounds Read, Right = Invalid PC.',
     source: faultDemoAsm,
     builtIn: true,
     autoRun: true,

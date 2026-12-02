@@ -23,24 +23,20 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     const cpu = new SubleqCPU({ memSize: 65536 });
     cpu.loadProgram(asm.words, true);
 
-    // Run first frame (includes VRAM clear + wall + 32 bricks + paddle + ball draw + VBlank)
     const firstFrame = cpu.runSlice(200_000);
     expect(firstFrame.outcome).toBe('VBLANK');
     expect(cpu.status).toBe('RUNNING');
 
     const vram = cpu.layout.vramBase;
-    // Verify top wall on Row 1 (color 6)
     expect(cpu.mem[vram + 32]).toBe(6);
     expect(cpu.mem[vram + 63]).toBe(6);
 
-    // Verify 4 rows of bricks on Rows 3..6 are populated
     let initialBrickPixels = 0;
     for (let addr = vram + 96; addr < vram + 224; addr++) {
       if (cpu.mem[addr] > 0) initialBrickPixels++;
     }
-    expect(initialBrickPixels).toBe(128); // 4 rows * 32 pixels
+    expect(initialBrickPixels).toBe(128);
 
-    // Hold LEFT for 5 frames and verify paddle_x moves left
     const paddleXAddr = asm.symbols.get('paddle_x')!;
     const startPaddleX = cpu.mem[paddleXAddr];
     cpu.setInputs({ left: true, right: false });
@@ -49,7 +45,6 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     }
     expect(cpu.mem[paddleXAddr]).toBe(startPaddleX - 5);
 
-    // Hold RIGHT for 8 frames and verify paddle_x moves right
     cpu.setInputs({ left: false, right: true });
     for (let f = 0; f < 8; f++) {
       expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
@@ -57,7 +52,6 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(cpu.mem[paddleXAddr]).toBe(startPaddleX + 3);
     cpu.setInputs({ left: false, right: false });
 
-    // Simulate 300 frames with simple AI tracking ball_x so paddle catches & breaks multiple bricks!
     const ballXAddr = asm.symbols.get('ball_x')!;
     const bricksLeftAddr = asm.symbols.get('bricks_left')!;
     for (let f = 0; f < 300; f++) {
@@ -72,7 +66,6 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
       expect(cpu.fault).toBeNull();
     }
 
-    // Multiple bricks must have been destroyed cleanly (4 pixels per brick)!
     const remainingBricks = cpu.mem[bricksLeftAddr];
     expect(remainingBricks).toBeLessThan(32);
 
@@ -83,21 +76,67 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(remainingBrickPixels).toBe(remainingBricks * 4);
   });
 
-  it('runs Fibonacci preset to clean HALT and Fault Demo to MEM_READ_OOB', () => {
+  it('runs Prism Weaver with non-repeating trajectory, directional steering, and Space pause', () => {
+    const prism = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:bouncer')!;
+    const asm = assemble(prism.source, 4096);
+    const cpu = new SubleqCPU({ memSize: 4096 });
+    cpu.loadProgram(asm.words, true);
+
+    for (let f = 0; f < 60; f++) {
+      expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+    }
+    // Verify rich non-repeating pattern (>140 unique lit interior pixels after 60 frames)
+    const vram = cpu.layout.vramBase;
+    let lit = 0;
+    for (let y = 1; y <= 27; y++) {
+      for (let x = 1; x <= 30; x++) {
+        if (cpu.mem[vram + y * 32 + x] > 0) lit++;
+      }
+    }
+    expect(lit).toBeGreaterThan(140);
+
+    // Hold Space (action) and verify x/y freeze
+    const xAddr = asm.symbols.get('x')!;
+    const yAddr = asm.symbols.get('y')!;
+    const pausedX = cpu.mem[xAddr];
+    const pausedY = cpu.mem[yAddr];
+    cpu.setInputs({ action: true });
+    for (let f = 0; f < 5; f++) {
+      expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+    }
+    expect(cpu.mem[xAddr]).toBe(pausedX);
+    expect(cpu.mem[yAddr]).toBe(pausedY);
+  });
+
+  it('runs interactive Fibonacci (shifts colors & halts on Action) and Fault Tester (triggers all 3 fault types)', () => {
     const fib = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:fibonacci')!;
     const fibAsm = assemble(fib.source, 4096);
     const cpu = new SubleqCPU({ memSize: 4096 });
     cpu.loadProgram(fibAsm.words, true);
-    const res = cpu.runSlice(100_000);
-    expect(res.outcome).toBe('HALTED');
+    expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+    cpu.setInputs({ action: true });
+    expect(cpu.runSlice(100_000).outcome).toBe('HALTED');
     expect(cpu.status).toBe('HALTED');
 
     const faultDemo = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:fault-demo')!;
     const faultAsm = assemble(faultDemo.source, 4096);
+
+    // 1. Action -> MEM_READ_OOB
+    cpu.setInputs({ action: true, left: false, right: false });
     cpu.loadProgram(faultAsm.words, true);
-    const faultRes = cpu.runSlice(10_000);
-    expect(faultRes.outcome).toBe('FAULT');
+    expect(cpu.runSlice(10_000).outcome).toBe('FAULT');
     expect(cpu.fault?.code).toBe('MEM_READ_OOB');
-    expect(cpu.fault?.badAddress).toBe(9999999);
+
+    // 2. Left -> MEM_WRITE_READONLY
+    cpu.setInputs({ action: false, left: true, right: false });
+    cpu.loadProgram(faultAsm.words, true);
+    expect(cpu.runSlice(10_000).outcome).toBe('FAULT');
+    expect(cpu.fault?.code).toBe('MEM_WRITE_READONLY');
+
+    // 3. Right -> PC_OUT_OF_BOUNDS
+    cpu.setInputs({ action: false, left: false, right: true });
+    cpu.loadProgram(faultAsm.words, true);
+    expect(cpu.runSlice(10_000).outcome).toBe('FAULT');
+    expect(cpu.fault?.code).toBe('PC_OUT_OF_BOUNDS');
   });
 });

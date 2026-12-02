@@ -14,7 +14,7 @@ interface MemoryInspectorProps {
 type ViewMode = 'triples' | 'words8';
 
 const ROW_HEIGHT = 28;
-const VIEWPORT_HEIGHT = 320;
+const DEFAULT_VIEWPORT_HEIGHT = 600;
 
 export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
   cpu,
@@ -25,10 +25,27 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
 }) => {
   const [mode, setMode] = useState<ViewMode>('triples');
   const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
   const [jumpInput, setJumpInput] = useState('');
   const [editingAddr, setEditingAddr] = useState<number | null>(null);
   const [editValue, setEditValue] = useState('');
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientHeight > 0) {
+        setViewportHeight(el.clientHeight);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, []);
 
   const stepPerRow = mode === 'triples' ? 3 : 8;
   const totalRows = Math.ceil(cpu.layout.memSize / stepPerRow);
@@ -77,7 +94,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
   };
 
   const startRow = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 4);
-  const visibleCount = Math.ceil(VIEWPORT_HEIGHT / ROW_HEIGHT) + 8;
+  const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + 8;
   const endRow = Math.min(totalRows, startRow + visibleCount);
 
   const regionBadge = (addr: number) => {
@@ -266,7 +283,6 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
       <div
         ref={scrollRef}
         className="mem-viewport"
-        style={{ height: VIEWPORT_HEIGHT }}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       >
         <div style={{ height: totalHeight, position: 'relative' }}>{rows}</div>
