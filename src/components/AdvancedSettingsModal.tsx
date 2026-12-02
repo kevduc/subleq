@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { X, Cpu, ShieldAlert } from 'lucide-react';
+import { X, Settings, ShieldAlert } from 'lucide-react';
 import {
   MAX_MEM_SIZE,
   MEMORY_PRESETS,
@@ -99,8 +99,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       >
         <div className="modal-header">
           <div className="modal-title-group">
-            <Cpu size={18} />
-            <h2 id="adv-modal-title">Advanced Hardware &amp; Memory Configuration</h2>
+            <Settings size={18} />
+            <h2 id="adv-modal-title">Settings</h2>
           </div>
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Close modal">
             <X size={18} />
@@ -112,6 +112,22 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <label htmlFor="mem-size-input" className="form-label">
               Total Memory Size (32-bit signed words)
             </label>
+            <div className="preset-chips">
+              {MEMORY_PRESETS.map((p) => (
+                <button
+                  key={p.words}
+                  type="button"
+                  className={`btn-chip ${parsedMem === p.words ? 'active' : ''}`}
+                  onClick={() => {
+                    setMemInput(String(p.words));
+                    setApplyError(null);
+                  }}
+                >
+                  {p.label} ({p.words.toLocaleString()})
+                </button>
+              ))}
+            </div>
+
             <div className="mem-input-row">
               <input
                 id="mem-size-input"
@@ -137,22 +153,6 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               <code>MMIO</code> &amp; <code>VRAM</code> to the top of RAM and re-assembles the
               active program.
             </p>
-
-            <div className="preset-chips">
-              {MEMORY_PRESETS.map((p) => (
-                <button
-                  key={p.words}
-                  type="button"
-                  className={`btn-chip ${parsedMem === p.words ? 'active' : ''}`}
-                  onClick={() => {
-                    setMemInput(String(p.words));
-                    setApplyError(null);
-                  }}
-                >
-                  {p.label} ({p.words.toLocaleString()})
-                </button>
-              ))}
-            </div>
 
             {!memValidation.valid && <p className="field-error">{memValidation.error}</p>}
             {previewLayout && !fitsCurrentProgram && (

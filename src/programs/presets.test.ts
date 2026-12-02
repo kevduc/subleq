@@ -76,6 +76,52 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(remainingBrickPixels).toBe(remainingBricks * 4);
   });
 
+  it('Breakout keeps the score on game over and shows the best score after restarting', () => {
+    const breakout = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:breakout')!;
+    const asm = assemble(breakout.source, 65536);
+    const cpu = new SubleqCPU({ memSize: 65536 });
+    cpu.loadProgram(asm.words, true);
+    const vram = cpu.layout.vramBase;
+    const sym = (name: string) => cpu.mem[asm.symbols.get(name)!];
+
+    // Track the ball to break some bricks, then stop moving so all lives are lost
+    let frame = 0;
+    for (; frame < 400; frame++) {
+      cpu.setInputs({
+        left: sym('ball_x') < sym('paddle_x') + 2,
+        right: sym('ball_x') > sym('paddle_x') + 3,
+      });
+      expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+    }
+    expect(32 - sym('bricks_left')).toBeGreaterThan(0);
+    cpu.setInputs({ left: false, right: false });
+    for (; frame < 4000 && sym('lives') > 0; frame++) {
+      cpu.setInputs({ left: sym('paddle_x') > 0, right: false });
+      expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+    }
+    cpu.setInputs({ left: false, right: false });
+    for (let f = 0; f < 5; f++) cpu.runSlice(100_000);
+    expect(sym('lives')).toBe(0);
+
+    const scorePips = sym('score_x') - 8;
+    expect(scorePips).toBeGreaterThan(0);
+    // Score pips on Row 0 survive game over; banner goes to Row 31
+    for (let x = 8; x < 8 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(12);
+    expect(cpu.mem[vram + 31 * 32]).toBe(8);
+    expect(sym('best_x')).toBe(sym('score_x'));
+
+    // Restart: best score drawn as navy shadow pips, fresh score starts on top
+    for (let f = 0; f < 40; f++) cpu.runSlice(100_000);
+    cpu.setInputs({ action: true });
+    cpu.runSlice(100_000);
+    cpu.setInputs({ action: false });
+    cpu.runSlice(100_000);
+    expect(sym('lives')).toBe(3);
+    const newPips = sym('score_x') - 8;
+    for (let x = 8 + newPips; x < 8 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(1);
+    expect(cpu.mem[vram + 8 + scorePips]).toBe(0);
+  });
+
   it('runs Prism Weaver with non-repeating trajectory, directional steering, and Space pause', () => {
     const prism = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:bouncer')!;
     const asm = assemble(prism.source, 4096);

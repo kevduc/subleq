@@ -9,7 +9,7 @@ import {
   Save,
   Upload,
   Download,
-  Sliders,
+  Settings,
   Cpu,
 } from 'lucide-react';
 import { AssembleResult, assemble } from './core/assembler';
@@ -41,6 +41,14 @@ import { FaultBanner } from './components/FaultBanner';
 import { MemoryInspector } from './components/MemoryInspector';
 import { ProgramLibraryModal } from './components/ProgramLibraryModal';
 import { RetroDisplay } from './components/RetroDisplay';
+import { RomIconBadge } from './components/RomIconBadge';
+import {
+  ensureSourceHasRomIcon,
+  formatIconComment,
+  generateRandomRomIcon,
+  resolveRomIcon,
+  setSourceRomIcon,
+} from './core/romIcon';
 
 const CLOCK_OPTIONS: Array<{ id: ClockSpeedId; label: string }> = [
   { id: '1hz', label: '1 Hz (Watch Step)' },
@@ -93,6 +101,10 @@ export const App: React.FC = () => {
     restoredSession ? restoredSession.loadedSource : defaultProgram.source
   );
   const [savedPrograms, setSavedPrograms] = useState<ProgramEntry[]>([]);
+  const activeIcon = useMemo(
+    () => resolveRomIcon(editorSource, activeProgram.id),
+    [editorSource, activeProgram.id]
+  );
 
   // Initialize CPU & assemble active program synchronously so first paint is ready
   const initialBoot = useMemo(() => {
@@ -296,15 +308,29 @@ export const App: React.FC = () => {
     }
   };
 
+  /** Replace the editor source after an icon-comment rewrite; comments don't change the RAM image. */
+  const applySourceRewrite = (next: string) => {
+    if (editorSource === loadedSource) setLoadedSource(next);
+    setEditorSource(next);
+  };
+
+  const handleRerollIcon = () => {
+    applySourceRewrite(setSourceRomIcon(editorSource, generateRandomRomIcon()));
+  };
+
   const handleSaveLocal = async () => {
     const cleanTitle = programTitle.trim() || 'Untitled SUBLEQ Program';
     const isExistingUserProg = !activeProgram.builtIn;
     const id = isExistingUserProg ? activeProgram.id : `user:${Date.now()}`;
+    const source = isExistingUserProg
+      ? ensureSourceHasRomIcon(editorSource).source
+      : setSourceRomIcon(editorSource, generateRandomRomIcon());
+    applySourceRewrite(source);
     const saved = await saveUserProgram({
       id,
       name: cleanTitle,
       description: `Custom SUBLEQ program`,
-      source: editorSource,
+      source,
       builtIn: false,
       autoRun: true,
       preferredMemSize: settings.memSize,
@@ -319,11 +345,13 @@ export const App: React.FC = () => {
 
   const handleSaveCopyLocal = async () => {
     const cleanTitle = `${programTitle.trim() || 'Program'} (Copy)`;
+    const source = setSourceRomIcon(editorSource, generateRandomRomIcon());
+    applySourceRewrite(source);
     const saved = await saveUserProgram({
       id: `user:${Date.now()}`,
       name: cleanTitle,
       description: 'Saved copy',
-      source: editorSource,
+      source,
       builtIn: false,
       autoRun: true,
       preferredMemSize: settings.memSize,
@@ -355,7 +383,7 @@ export const App: React.FC = () => {
         id: `imported:${Date.now()}`,
         name: imported.name,
         description: imported.description,
-        source: imported.source,
+        source: ensureSourceHasRomIcon(imported.source).source,
         builtIn: false,
         autoRun: true,
         preferredMemSize: nextMem,
@@ -376,8 +404,10 @@ export const App: React.FC = () => {
   const handleExport = (kind: 'asm' | 'subleq' | 'json') => {
     setExportMenuOpen(false);
     const slug = slugifyFilename(programTitle);
+    // Exports always carry the icon shown in the UI, so re-importing keeps it
+    const exportSource = ensureSourceHasRomIcon(editorSource, activeIcon).source;
     if (kind === 'asm') {
-      triggerDownload(`${slug}.asm`, editorSource, 'text/plain');
+      triggerDownload(`${slug}.asm`, exportSource, 'text/plain');
       showNotice(`Exported ${slug}.asm`);
       return;
     }
@@ -388,7 +418,12 @@ export const App: React.FC = () => {
       return;
     }
     if (kind === 'subleq') {
-      triggerDownload(`${slug}.subleq`, formatRawWords(compiled.words), 'text/plain');
+      triggerDownload(
+        `${slug}.subleq`,
+        `${formatIconComment(activeIcon)}
+${formatRawWords(compiled.words)}`,
+        'text/plain'
+      );
       showNotice(`Exported ${slug}.subleq (${compiled.words.length} raw words)`);
       return;
     }
@@ -397,7 +432,8 @@ export const App: React.FC = () => {
       name: programTitle.trim() || 'SUBLEQ Program',
       description: activeProgram.description,
       memSize: settings.memSize,
-      source: editorSource,
+      icon: activeIcon,
+      source: exportSource,
       words: Array.from(compiled.words),
       exportedAt: new Date().toISOString(),
     };
@@ -507,6 +543,16 @@ export const App: React.FC = () => {
         </div>
 
         <div className="program-bar">
+          <RomIconBadge
+            icon={activeIcon}
+            size={30}
+            onClick={activeProgram.builtIn ? undefined : handleRerollIcon}
+            title={
+              activeProgram.builtIn
+                ? 'ROM icon'
+                : 'ROM icon (stored as an @icon comment in the source). Click to re-roll.'
+            }
+          />
           <input
             type="text"
             className="program-title-input"
@@ -589,11 +635,11 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            className="btn-advanced btn-sm"
+            className="btn-secondary btn-sm"
             onClick={() => setIsAdvancedOpen(true)}
-            title="Configure custom memory word size & hardware options"
+            title={`Memory size (${settings.memSize.toLocaleString()} words) & hardware options`}
           >
-            <Sliders size={14} /> Advanced ({(settings.memSize / 1024).toFixed(0)}K Words)
+            <Settings size={14} /> Settings
           </button>
         </div>
       </header>

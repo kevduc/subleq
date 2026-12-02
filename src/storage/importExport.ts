@@ -1,4 +1,5 @@
 import { validateMemSize } from '../core/memoryMap';
+import { formatIconComment, normalizeIconCode } from '../core/romIcon';
 
 export const ACCEPTED_IMPORT_EXTENSIONS = '.asm,.s,.subleq,.sq,.txt,.json';
 
@@ -14,6 +15,7 @@ export interface ExportBundleJson {
   name: string;
   description: string;
   memSize: number;
+  icon?: string;
   source: string;
   words: number[];
   exportedAt: string;
@@ -81,10 +83,13 @@ export function parseImportedFile(filename: string, content: string): ImportedPr
         return { name, description, source: obj.source, preferredMemSize };
       }
       if (Array.isArray(obj.words) && obj.words.every((n) => typeof n === 'number')) {
+        const raw = formatRawWords((obj.words as number[]).map((n) => n | 0));
+        const icon = typeof obj.icon === 'string' ? normalizeIconCode(obj.icon) : null;
         return {
           name,
           description,
-          source: formatRawWords((obj.words as number[]).map((n) => n | 0)),
+          source: icon ? `${formatIconComment(icon)}
+${raw}` : raw,
           preferredMemSize,
         };
       }

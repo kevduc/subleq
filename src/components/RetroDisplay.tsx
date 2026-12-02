@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { CpuStatus, InputState, SubleqCPU } from '../core/cpu';
 import { DISPLAY_HEIGHT, DISPLAY_WIDTH, formatHexAddr } from '../core/memoryMap';
 import { RETRO_PALETTE } from '../core/palette';
@@ -23,6 +24,22 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
   onInputChange,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(document.fullscreenElement === cardRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void cardRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  };
   const [hoverCell, setHoverCell] = useState<{
     x: number;
     y: number;
@@ -92,7 +109,7 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
   const inputs = cpu.getInputs();
 
   return (
-    <div className="display-card">
+    <div className="display-card" ref={cardRef}>
       <div className="display-header">
         <div className="display-title-group">
           <span className="crt-dot" />
@@ -108,6 +125,15 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
             Grid
           </button>
           <span className={`status-badge ${badge.cls}`}>{badge.text}</span>
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen monitor (or double-click the screen)'}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen monitor'}
+          >
+            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
         </div>
       </div>
 
@@ -119,6 +145,7 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
           className="retro-canvas"
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoverCell(null)}
+          onDoubleClick={toggleFullscreen}
         />
         {cpu.status === 'FAULT' && (
           <div className="canvas-fault-overlay">

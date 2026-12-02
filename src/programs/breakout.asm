@@ -1,3 +1,4 @@
+; @icon: 89B-0A0-CCC
 ; ============================================================================
 ; SUBLEQ BREAKOUT (Pure Single-Instruction Computer Edition)
 ; ============================================================================
@@ -110,6 +111,28 @@ after_r6:
 
   subleq score_x, score_x
   subleq NEG_8, score_x             ; HUD score bar starts at x = 8 on Row 0
+
+  ; Draw best-score shadow pips (Deep Navy 1) on Row 0 for x = 8 .. best_x - 1.
+  ; best_x lives in RAM, so it survives game restarts until a full CPU reset.
+  subleq ptr, ptr
+  subleq NEG_VRAM, ptr
+  subleq NEG_8, ptr                 ; ptr = VRAM + 8
+  subleq count, count
+  subleq Z, Z
+  subleq best_x, Z
+  subleq Z, count                   ; count = best_x
+  subleq EIGHT, count, best_done    ; count = best_x - 8; nothing to draw if <= 0
+best_loop:
+  subleq bs_op + 1, bs_op + 1
+  subleq Z, Z
+  subleq ptr, Z
+  subleq Z, bs_op + 1
+bs_op:
+  subleq NEG_BEST_COL, 0            ; mem[ptr] = 1 (cell was cleared above)
+  subleq NEG_ONE, ptr
+  subleq ONE, count, best_done
+  subleq Z, Z, best_loop
+best_done:
 
   ; Draw 3 Crimson life pips at (1,0), (3,0), (5,0)
   subleq NEG_8, VRAM + 1
@@ -617,56 +640,53 @@ after_draw_ball:
 
 ; ============================================================================
 ; WIN / GAME OVER STATES (Press Space/Up/Action or Left/Right after pause)
+; The score on Row 0 is left intact; the banner is painted on Row 31.
 ; ============================================================================
 win_screen:
-  ; Paint Row 0 Neon Lime victory banner
-  subleq ptr, ptr
-  subleq NEG_VRAM, ptr
-  subleq count, count
-  subleq NEG_32, count
-win_bar_loop:
-  subleq wb_clr, wb_clr
-  subleq wb_clr + 1, wb_clr + 1
-  subleq Z, Z
-  subleq ptr, Z
-  subleq Z, wb_clr
-  subleq Z, wb_clr + 1
-wb_clr:
-  subleq 0, 0
-  subleq wb_op + 1, wb_op + 1
-  subleq Z, Z
-  subleq ptr, Z
-  subleq Z, wb_op + 1
-wb_op:
-  subleq NEG_11, 0
-  subleq NEG_ONE, ptr
-  subleq ONE, count, wait_restart_init
-  subleq Z, Z, win_bar_loop
-
+  subleq banner_c, banner_c
+  subleq NEG_11, banner_c           ; Neon Lime victory banner
+  subleq Z, Z, end_round
 game_over_screen:
-  ; Paint Row 0 Crimson Game Over banner
+  subleq banner_c, banner_c
+  subleq NEG_8, banner_c            ; Crimson game over banner
+
+end_round:
+  ; best_x = max(best_x, score_x)
+  subleq T1, T1
+  subleq Z, Z
+  subleq score_x, Z
+  subleq Z, T1                      ; T1 = score_x
+  subleq best_x, T1, paint_banner   ; score_x - best_x <= 0 -> keep best
+  subleq best_x, best_x
+  subleq Z, Z
+  subleq score_x, Z
+  subleq Z, best_x                  ; new best!
+
+paint_banner:
+  subleq neg_banner, neg_banner
+  subleq banner_c, neg_banner       ; neg_banner = -banner_c
   subleq ptr, ptr
-  subleq NEG_VRAM, ptr
+  subleq NEG_ROW31, ptr
   subleq count, count
   subleq NEG_32, count
-lose_bar_loop:
-  subleq lb_op, lb_op
-  subleq lb_op + 1, lb_op + 1
+banner_loop:
+  subleq bn_clr, bn_clr
+  subleq bn_clr + 1, bn_clr + 1
   subleq Z, Z
   subleq ptr, Z
-  subleq Z, lb_op
-  subleq Z, lb_op + 1
-lb_op:
+  subleq Z, bn_clr
+  subleq Z, bn_clr + 1
+bn_clr:
   subleq 0, 0
-  subleq lb_set + 1, lb_set + 1
+  subleq bn_op + 1, bn_op + 1
   subleq Z, Z
   subleq ptr, Z
-  subleq Z, lb_set + 1
-lb_set:
-  subleq NEG_8, 0
+  subleq Z, bn_op + 1
+bn_op:
+  subleq neg_banner, 0
   subleq NEG_ONE, ptr
   subleq ONE, count, wait_restart_init
-  subleq Z, Z, lose_bar_loop
+  subleq Z, Z, banner_loop
 
 wait_restart_init:
   subleq count, count
@@ -759,6 +779,16 @@ clr_brick_done:
   subleq T1, T1
   subleq NEG_31, T1
   subleq score_x, T1, skip_score_pip ; clamp score_x <= 31
+  subleq sp_clr, sp_clr
+  subleq sp_clr + 1, sp_clr + 1
+  subleq Z, Z
+  subleq score_x, Z
+  subleq Z, sp_clr
+  subleq Z, sp_clr + 1
+  subleq NEG_VRAM, sp_clr
+  subleq NEG_VRAM, sp_clr + 1
+sp_clr:
+  subleq 0, 0                       ; clear cell (may hold a best-score shadow pip)
   subleq sp_op + 1, sp_op + 1
   subleq Z, Z
   subleq score_x, Z
@@ -874,6 +904,7 @@ ONE:        .word 1
 FOUR:       .word 4
 FIVE:       .word 5
 SIX:        .word 6
+EIGHT:      .word 8
 POS_29:     .word 29
 
 NEG_ONE:    .word -1
@@ -897,6 +928,7 @@ NEG_31:     .word -31
 NEG_32:     .word -32
 NEG_1024:   .word -1024
 NEG_COL_WALL: .word -6
+NEG_BEST_COL: .word -1
 
 NEG_VRAM:   .word -VRAM
 NEG_ROW1:   .word -(VRAM + 32)
@@ -905,6 +937,7 @@ NEG_ROW4:   .word -(VRAM + 128)
 NEG_ROW5:   .word -(VRAM + 160)
 NEG_ROW6:   .word -(VRAM + 192)
 NEG_ROW29:  .word -(VRAM + 928)
+NEG_ROW31:  .word -(VRAM + 992)
 
 NEG_RET_R3:           .word -after_r3
 NEG_RET_R4:           .word -after_r4
@@ -945,3 +978,6 @@ peek_val:   .word 0
 bricks_left:.word 32
 lives:      .word 3
 score_x:    .word 8
+best_x:     .word 8
+banner_c:   .word 0
+neg_banner: .word 0

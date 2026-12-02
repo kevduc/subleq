@@ -1021,6 +1021,8 @@ textarea {
 }
 
 .btn-icon {
+  display: inline-grid;
+  place-items: center;
   background: transparent;
   border: none;
   cursor: pointer;
@@ -1096,7 +1098,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 2px;
+  margin: 2px 0 8px;
 }
 
 .field-error {
@@ -1192,7 +1194,7 @@ textarea {
 
 .modal-body.library-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   row-gap: 10px;
   column-gap: 14px;
 }
@@ -1297,4 +1299,143 @@ textarea {
   background: #33111c;
   border: 1px solid var(--red);
   color: #ffb8c8;
+}
+
+/* ROM icons: 3x3 palette sprite */
+.rom-icon-grid {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  flex-shrink: 0;
+  padding: 2px;
+  gap: 1px;
+  background: #050609;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  box-sizing: border-box;
+  image-rendering: pixelated;
+}
+
+.rom-icon-cell {
+  border-radius: 1px;
+}
+
+.rom-icon-grid.clickable {
+  cursor: pointer;
+}
+
+.rom-icon-grid.clickable:hover,
+.rom-icon-grid.clickable:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* Help icon with hover label + click popover (absolutely positioned: no layout shift) */
+.editor-card {
+  position: relative;
+}
+
+.help-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.btn-help {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.btn-help:hover,
+.btn-help.active {
+  color: var(--text-main);
+  border-color: var(--accent);
+  background: rgba(41, 173, 255, 0.14);
+}
+
+.help-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--bg-3);
+  border: 1px solid var(--border-bright);
+  color: var(--text-main);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s;
+  z-index: 30;
+}
+
+.help-wrap:hover .help-tooltip,
+.btn-help:focus-visible + .help-tooltip {
+  opacity: 1;
+}
+
+.help-wrap.open .help-tooltip {
+  opacity: 0;
+}
+
+.syntax-help-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(460px, calc(100vw - 48px));
+  max-height: 60vh;
+  overflow-y: auto;
+  z-index: 40;
+  margin: 0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  border-color: var(--border-bright);
+}
+
+.icon-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* Fullscreen monitor */
+.display-card:fullscreen {
+  border-radius: 0;
+  border: none;
+  padding: 16px;
+  overflow: hidden;
+  background: var(--bg-0);
+}
+
+.display-card:fullscreen .crt-bezel {
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+}
+
+.display-card:fullscreen .retro-canvas {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.display-card:fullscreen .palette-strip,
+.display-card:fullscreen .display-telemetry {
+  display: none;
+}
+
+.display-card:fullscreen .arcade-pad {
+  max-width: 720px;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
 }

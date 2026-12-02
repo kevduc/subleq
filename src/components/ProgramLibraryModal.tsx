@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { FolderOpen, Trash2, X, Sparkles, HardDrive } from 'lucide-react';
 import { ProgramEntry } from '../programs/presets';
+import { resolveRomIcon } from '../core/romIcon';
+import { RomIconBadge } from './RomIconBadge';
 
 interface ProgramLibraryModalProps {
   isOpen: boolean;
@@ -68,6 +70,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
                 key={prog.id}
                 className={`program-row ${prog.id === activeProgramId ? 'active' : ''}`}
               >
+                <RomIconBadge icon={resolveRomIcon(prog.source, prog.id)} size={30} />
                 <div className="program-info">
                   <div className="program-name">
                     {prog.name}
@@ -102,6 +105,7 @@ export const ProgramLibraryModal: React.FC<ProgramLibraryModalProps> = ({
                 key={prog.id}
                 className={`program-row ${prog.id === activeProgramId ? 'active' : ''}`}
               >
+                <RomIconBadge icon={resolveRomIcon(prog.source, prog.id)} size={30} />
                 <div className="program-info">
                   <div className="program-name">
                     {prog.name}

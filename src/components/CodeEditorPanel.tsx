@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, HelpCircle } from 'lucide-react';
+import { Play, HelpCircle, Hammer } from 'lucide-react';
 import { AssemblerDiagnostic } from '../core/assembler';
 
 interface CodeEditorPanelProps {
@@ -28,6 +28,26 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
   const [showSyntaxHelp, setShowSyntaxHelp] = useState(false);
+  const helpWrapRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the guide popover on outside click or Escape
+  useEffect(() => {
+    if (!showSyntaxHelp) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (helpWrapRef.current && !helpWrapRef.current.contains(e.target as Node)) {
+        setShowSyntaxHelp(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSyntaxHelp(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showSyntaxHelp]);
 
   const lineCount = useMemo(() => source.split(/\r?\n/).length, [source]);
 
@@ -94,19 +114,11 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
         <div className="editor-actions">
           <button
             type="button"
-            className={`btn-chip ${showSyntaxHelp ? 'active' : ''}`}
-            onClick={() => setShowSyntaxHelp((v) => !v)}
-            title="Show SUBLEQ .asm syntax & MMIO reference"
-          >
-            <HelpCircle size={13} /> ISA &amp; .asm Guide
-          </button>
-          <button
-            type="button"
             className="btn-secondary btn-sm"
             onClick={onAssemblePaused}
             title="Assemble into RAM and pause at PC=0"
           >
-            Assemble Only
+            <Hammer size={13} /> Assemble
           </button>
           <button
             type="button"
@@ -114,34 +126,55 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
             onClick={onAssembleAndRun}
             title="Assemble into RAM and run immediately (Ctrl+Enter)"
           >
-            <Play size={13} /> Assemble &amp; Run
+            <span className="icon-combo" aria-hidden="true">
+              <Hammer size={13} />
+              <Play size={13} />
+            </span>
+            Assemble &amp; Run
           </button>
+          <div ref={helpWrapRef} className={`help-wrap ${showSyntaxHelp ? 'open' : ''}`}>
+            <button
+              type="button"
+              className={`btn-help ${showSyntaxHelp ? 'active' : ''}`}
+              onClick={() => setShowSyntaxHelp((v) => !v)}
+              aria-label="ISA & .asm Guide"
+              aria-expanded={showSyntaxHelp}
+            >
+              <HelpCircle size={16} />
+            </button>
+            <span className="help-tooltip" role="tooltip">
+              ISA &amp; .asm Guide
+            </span>
+            {showSyntaxHelp && (
+              <div className="syntax-help-drawer syntax-help-popover" role="dialog" aria-label="ISA & .asm Guide">
+                <div>
+                  <strong>1 Instruction Only:</strong> <code>subleq A, B, C</code> computes{' '}
+                  <code>mem[B] = mem[B] - mem[A]</code>; if <code>mem[B] &lt;= 0</code> jumps to{' '}
+                  <code>C</code>, else advances <code>PC + 3</code>. Omitting <code>C</code> (
+                  <code>subleq A, B</code>) falls through to <code>PC + 3</code>. Jump to{' '}
+                  <code>HALT</code> (<code>-1</code>) to stop cleanly.
+                </div>
+                <div>
+                  <strong>Raw or Assembly:</strong> Paste raw space-separated integers (
+                  <code>9 10 3 ...</code>) OR use labels (<code>loop:</code>), expressions (
+                  <code>VRAM + 64</code>, <code>op + 1</code>), <code>.const</code>,{' '}
+                  <code>.word</code>, <code>.fill</code>, <code>.org</code>.
+                </div>
+                <div>
+                  <strong>Built-in Symbols:</strong> <code>VRAM</code> (32×32 colors 0..15),{' '}
+                  <code>IN_LEFT</code>, <code>IN_RIGHT</code>, <code>IN_ACTION</code>,{' '}
+                  <code>IN_RANDOM</code>, <code>SYNC_VBLANK</code>, <code>MEM_SIZE</code>,{' '}
+                  <code>HALT</code>.
+                </div>
+                <div>
+                  <strong>ROM Icon:</strong> <code>; @icon: 89B-0A0-CCC</code> near the top sets
+                  the 3×3 icon (9 palette colors, row by row, hex 0..F).
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-
-      {showSyntaxHelp && (
-        <div className="syntax-help-drawer">
-          <div>
-            <strong>1 Instruction Only:</strong> <code>subleq A, B, C</code> computes{' '}
-            <code>mem[B] = mem[B] - mem[A]</code>; if <code>mem[B] &lt;= 0</code> jumps to{' '}
-            <code>C</code>, else advances <code>PC + 3</code>. Omitting <code>C</code> (
-            <code>subleq A, B</code>) falls through to <code>PC + 3</code>. Jump to{' '}
-            <code>HALT</code> (<code>-1</code>) to stop cleanly.
-          </div>
-          <div>
-            <strong>Raw or Assembly:</strong> Paste raw space-separated integers (
-            <code>9 10 3 ...</code>) OR use labels (<code>loop:</code>), expressions (
-            <code>VRAM + 64</code>, <code>op + 1</code>), <code>.const</code>, <code>.word</code>,{' '}
-            <code>.fill</code>, <code>.org</code>.
-          </div>
-          <div>
-            <strong>Built-in Symbols:</strong> <code>VRAM</code> (32×32 colors 0..15),{' '}
-            <code>IN_LEFT</code>, <code>IN_RIGHT</code>, <code>IN_ACTION</code>,{' '}
-            <code>IN_RANDOM</code>, <code>SYNC_VBLANK</code>, <code>MEM_SIZE</code>,{' '}
-            <code>HALT</code>.
-          </div>
-        </div>
-      )}
 
       <div className="editor-surface">
         <div ref={gutterRef} className="editor-gutter" aria-hidden="true">
