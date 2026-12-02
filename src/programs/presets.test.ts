@@ -31,11 +31,30 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     expect(cpu.mem[vram + 32]).toBe(6);
     expect(cpu.mem[vram + 63]).toBe(6);
 
-    let initialBrickPixels = 0;
-    for (let addr = vram + 96; addr < vram + 224; addr++) {
-      if (cpu.mem[addr] > 0) initialBrickPixels++;
+    const brickPixels = () => {
+      let n = 0;
+      for (let addr = vram + 96; addr < vram + 224; addr++) if (cpu.mem[addr] > 0) n++;
+      return n;
+    };
+    // Start animation: brick rows drop in one at a time...
+    expect(brickPixels()).toBe(32);
+    const rowCounts = [32];
+    for (let f = 0; f < 16; f++) {
+      cpu.runSlice(200_000);
+      if (brickPixels() !== rowCounts[rowCounts.length - 1]) rowCounts.push(brickPixels());
     }
-    expect(initialBrickPixels).toBe(128);
+    expect(rowCounts).toEqual([32, 64, 96, 128]);
+
+    // ...then the ball blinks above the paddle before launch
+    const ballCell = vram + 27 * 32 + 15;
+    const blinkStates: number[] = [];
+    for (let f = 0; f < 60; f++) {
+      cpu.runSlice(200_000);
+      const on = cpu.mem[ballCell] === 10 ? 1 : 0;
+      if (blinkStates[blinkStates.length - 1] !== on) blinkStates.push(on);
+    }
+    expect(blinkStates.slice(0, 6)).toEqual([1, 0, 1, 0, 1, 0]);
+    expect(brickPixels()).toBe(128);
 
     const paddleXAddr = asm.symbols.get('paddle_x')!;
     const startPaddleX = cpu.mem[paddleXAddr];
@@ -95,19 +114,33 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     }
     expect(32 - sym('bricks_left')).toBeGreaterThan(0);
     cpu.setInputs({ left: false, right: false });
+    const row = (y: number) => Array.from(cpu.mem.slice(vram + y * 32, vram + y * 32 + 32));
+    let sawCrimsonPaddle = false;
     for (; frame < 4000 && sym('lives') > 0; frame++) {
       cpu.setInputs({ left: sym('paddle_x') > 0, right: false });
       expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
+      // Death animation: the paddle flashes crimson
+      if (row(29).filter((c) => c === 8).length === 6) sawCrimsonPaddle = true;
     }
-    cpu.setInputs({ left: false, right: false });
-    for (let f = 0; f < 5; f++) cpu.runSlice(100_000);
+    expect(sawCrimsonPaddle).toBe(true);
     expect(sym('lives')).toBe(0);
+    cpu.setInputs({ left: false, right: false });
+
+    // Game over animation: a plum curtain rises from the bottom, one row per frame
+    let sawPartialCurtain = false;
+    for (let f = 0; f < 150; f++) {
+      cpu.runSlice(100_000);
+      if (row(31).every((c) => c === 2) && !row(2).every((c) => c === 2)) sawPartialCurtain = true;
+    }
+    expect(sawPartialCurtain).toBe(true);
+    for (const y of [2, 10, 20, 31]) expect(row(y).every((c) => c === 2)).toBe(true);
+    // ...and a crimson band blinks across the middle, ending lit
+    for (const y of [15, 16]) expect(row(y).every((c) => c === 8)).toBe(true);
 
     const scorePips = sym('score_x') - 8;
     expect(scorePips).toBeGreaterThan(0);
-    // Score pips on Row 0 survive game over; banner goes to Row 31
+    // Score pips on Row 0 survive the whole game over sequence
     for (let x = 8; x < 8 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(12);
-    expect(cpu.mem[vram + 31 * 32]).toBe(8);
     expect(sym('best_x')).toBe(sym('score_x'));
 
     // Restart: best score drawn as navy shadow pips, fresh score starts on top
@@ -115,7 +148,7 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     cpu.setInputs({ action: true });
     cpu.runSlice(100_000);
     cpu.setInputs({ action: false });
-    cpu.runSlice(100_000);
+    for (let f = 0; f < 90; f++) cpu.runSlice(100_000);
     expect(sym('lives')).toBe(3);
     const newPips = sym('score_x') - 8;
     for (let x = 8 + newPips; x < 8 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(1);

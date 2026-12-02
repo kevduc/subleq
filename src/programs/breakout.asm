@@ -65,6 +65,12 @@ draw_wall_done:
   NEG_RET_R3, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r3:
+  wf_cnt, wf_cnt
+  NEG_4, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_R3_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_r3_wait:
 
   ; Row 4: Amber Orange (9) with Umber cap (4)
   ptr, ptr
@@ -77,6 +83,12 @@ after_r3:
   NEG_RET_R4, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r4:
+  wf_cnt, wf_cnt
+  NEG_4, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_R4_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_r4_wait:
 
   ; Row 5: Solar Yellow (10) with Amber cap (9)
   ptr, ptr
@@ -89,6 +101,12 @@ after_r4:
   NEG_RET_R5, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r5:
+  wf_cnt, wf_cnt
+  NEG_4, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_R5_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_r5_wait:
 
   ; Row 6: Neon Lime (11) with Emerald cap (3)
   ptr, ptr
@@ -101,6 +119,12 @@ after_r5:
   NEG_RET_R6, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r6:
+  wf_cnt, wf_cnt
+  NEG_4, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_R6_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_r6_wait:
 
   ; --- 4. Initialize Game State ---
   bricks_left, bricks_left
@@ -154,6 +178,15 @@ best_done:
   ONE, ball_dy               ; -1
   ball_tick, ball_tick
 
+  ; Start animation: show the paddle, then blink the ball 3 times before launch
+  ret_paddle + 2, ret_paddle + 2
+  NEG_RET_AFTER_START_PADDLE, ret_paddle + 2
+  Z, Z, show_paddle
+after_start_paddle:
+  ret_blink + 2, ret_blink + 2
+  NEG_RET_AFTER_START_BLINK, ret_blink + 2
+  Z, Z, blink_ball
+after_start_blink:
   Z, Z, frame_loop
 
 ; ----------------------------------------------------------------------------
@@ -599,6 +632,33 @@ erase_life_2:
   VRAM + 3, VRAM + 3
 
 after_life_pip:
+  ; Death animation: paddle flashes crimson 3 times
+  anim_i, anim_i
+  NEG_3, anim_i
+death_flash_loop:
+  ret_flash_on + 2, ret_flash_on + 2
+  NEG_RET_AFTER_FLASH_ON, ret_flash_on + 2
+  Z, Z, flash_paddle_on
+after_flash_on:
+  wf_cnt, wf_cnt
+  NEG_6, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_FLASH_ON_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_flash_on_wait:
+  ret_flash_off + 2, ret_flash_off + 2
+  NEG_RET_AFTER_FLASH_OFF, ret_flash_off + 2
+  Z, Z, flash_paddle_off
+after_flash_off:
+  wf_cnt, wf_cnt
+  NEG_6, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_FLASH_OFF_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_flash_off_wait:
+  ONE, anim_i, death_flash_done
+  Z, Z, death_flash_loop
+death_flash_done:
   ONE, lives, game_over_screen ; if lives <= 0 -> game over!
 
   ; Respawn ball above paddle
@@ -611,6 +671,14 @@ after_life_pip:
   NEG_27, ball_y
   ball_dy, ball_dy
   ONE, ball_dy               ; ball_dy = -1
+  ret_paddle + 2, ret_paddle + 2
+  NEG_RET_AFTER_RESPAWN_PADDLE, ret_paddle + 2
+  Z, Z, show_paddle
+after_respawn_paddle:
+  ret_blink + 2, ret_blink + 2
+  NEG_RET_AFTER_RESPAWN_BLINK, ret_blink + 2
+  Z, Z, blink_ball
+after_respawn_blink:
   Z, Z, draw_ball_and_sync
 
 apply_cand_y:
@@ -643,12 +711,16 @@ after_draw_ball:
 ; The score on Row 0 is left intact; the banner is painted on Row 31.
 ; ============================================================================
 win_screen:
-  banner_c, banner_c
-  NEG_11, banner_c           ; Neon Lime victory banner
+  neg_banner, neg_banner
+  ELEVEN, neg_banner         ; Neon Lime victory band
+  neg_curtain, neg_curtain
+  THREE, neg_curtain         ; Emerald curtain
   Z, Z, end_round
 game_over_screen:
-  banner_c, banner_c
-  NEG_8, banner_c            ; Crimson game over banner
+  neg_banner, neg_banner
+  EIGHT, neg_banner          ; Crimson game over band
+  neg_curtain, neg_curtain
+  TWO, neg_curtain           ; Plum curtain
 
 end_round:
   ; best_x = max(best_x, score_x)
@@ -656,37 +728,100 @@ end_round:
   Z, Z
   score_x, Z
   Z, T1                      ; T1 = score_x
-  best_x, T1, paint_banner   ; score_x - best_x <= 0 -> keep best
+  best_x, T1, curtain_init   ; score_x - best_x <= 0 -> keep best
   best_x, best_x
   Z, Z
   score_x, Z
   Z, best_x                  ; new best!
 
-paint_banner:
-  neg_banner, neg_banner
-  banner_c, neg_banner       ; neg_banner = -banner_c
-  ptr, ptr
-  NEG_ROW31, ptr
-  count, count
-  NEG_32, count
-banner_loop:
-  bn_clr, bn_clr
-  bn_clr + 1, bn_clr + 1
+curtain_init:
+  ; Curtain rises from Row 31 to Row 2, one row per frame (score Row 0 stays visible)
+  cur_ptr, cur_ptr
+  NEG_ROW31, cur_ptr
+  anim_i, anim_i
+  NEG_30, anim_i
+curtain_loop:
+  fs_ptr, fs_ptr
   Z, Z
-  ptr, Z
-  Z, bn_clr
-  Z, bn_clr + 1
-bn_clr:
-  0, 0
-  bn_op + 1, bn_op + 1
+  cur_ptr, Z
+  Z, fs_ptr
+  fs_len, fs_len
+  NEG_32, fs_len
+  fs_neg_col, fs_neg_col
   Z, Z
-  ptr, Z
-  Z, bn_op + 1
-bn_op:
-  neg_banner, 0
-  NEG_ONE, ptr
-  ONE, count, wait_restart_init
-  Z, Z, banner_loop
+  neg_curtain, Z
+  Z, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_CURTAIN_ROW, ret_fill + 2
+  Z, Z, fill_span
+after_curtain_row:
+  wf_cnt, wf_cnt
+  NEG_ONE, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_CURTAIN_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_curtain_wait:
+  POS_32, cur_ptr            ; next row up
+  ONE, anim_i, curtain_done
+  Z, Z, curtain_loop
+curtain_done:
+
+  ; Band across Rows 15-16 blinks 3 times, then stays lit
+  anim_i, anim_i
+  NEG_3, anim_i
+band_loop:
+  fs_ptr, fs_ptr
+  NEG_ROW15, fs_ptr
+  fs_len, fs_len
+  NEG_64, fs_len
+  fs_neg_col, fs_neg_col
+  Z, Z
+  neg_banner, Z
+  Z, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_BAND_ON, ret_fill + 2
+  Z, Z, fill_span
+after_band_on:
+  wf_cnt, wf_cnt
+  NEG_10, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_BAND_ON_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_band_on_wait:
+  fs_ptr, fs_ptr
+  NEG_ROW15, fs_ptr
+  fs_len, fs_len
+  NEG_64, fs_len
+  fs_neg_col, fs_neg_col
+  Z, Z
+  neg_curtain, Z
+  Z, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_BAND_OFF, ret_fill + 2
+  Z, Z, fill_span
+after_band_off:
+  wf_cnt, wf_cnt
+  NEG_10, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_BAND_OFF_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_band_off_wait:
+  ONE, anim_i, band_done
+  Z, Z, band_loop
+band_done:
+  fs_ptr, fs_ptr
+  NEG_ROW15, fs_ptr
+  fs_len, fs_len
+  NEG_64, fs_len
+  fs_neg_col, fs_neg_col
+  Z, Z
+  neg_banner, Z
+  Z, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_BAND_FINAL, ret_fill + 2
+  Z, Z, fill_span
+after_band_final:
+  Z, Z, wait_restart_init
 
 wait_restart_init:
   count, count
@@ -896,6 +1031,149 @@ ret_peek:
   Z, Z, 0
 
 ; ============================================================================
+; ANIMATION SUBROUTINES
+; Each has one return slot (ret_* + 2) patched by the caller before jumping in.
+; ============================================================================
+
+; wait_frames: yields wf_cnt (>= 1) VBlank frames
+wait_frames:
+  ONE, SYNC_VBLANK, wf_next
+wf_next:
+  ONE, wf_cnt, ret_wait
+  Z, Z, wait_frames
+ret_wait:
+  Z, Z, 0
+
+; fill_span: writes color -fs_neg_col into fs_len (>= 1) cells starting at fs_ptr
+fill_span:
+  fs_clr, fs_clr
+  fs_clr + 1, fs_clr + 1
+  Z, Z
+  fs_ptr, Z
+  Z, fs_clr
+  Z, fs_clr + 1
+fs_clr:
+  0, 0
+  fs_wr + 1, fs_wr + 1
+  Z, Z
+  fs_ptr, Z
+  Z, fs_wr + 1
+fs_wr:
+  fs_neg_col, 0
+  NEG_ONE, fs_ptr
+  ONE, fs_len, ret_fill
+  Z, Z, fill_span
+ret_fill:
+  Z, Z, 0
+
+; show_paddle: draws the paddle [7, 12, 12, 12, 12, 7] at paddle_x on Row 29
+show_paddle:
+  fs_ptr, fs_ptr
+  NEG_ROW29, fs_ptr
+  Z, Z
+  paddle_x, Z
+  Z, fs_ptr
+  fs_len, fs_len
+  NEG_6, fs_len
+  fs_neg_col, fs_neg_col
+  SEVEN, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_SP_TIPS, ret_fill + 2
+  Z, Z, fill_span
+after_sp_tips:
+  fs_ptr, fs_ptr
+  NEG_ROW29, fs_ptr
+  Z, Z
+  paddle_x, Z
+  Z, fs_ptr
+  NEG_ONE, fs_ptr
+  fs_len, fs_len
+  NEG_4, fs_len
+  fs_neg_col, fs_neg_col
+  TWELVE, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_SP_BODY, ret_fill + 2
+  Z, Z, fill_span
+after_sp_body:
+ret_paddle:
+  Z, Z, 0
+
+; flash_paddle_on / flash_paddle_off: paddle span in Crimson / erased
+flash_paddle_on:
+  fs_ptr, fs_ptr
+  NEG_ROW29, fs_ptr
+  Z, Z
+  paddle_x, Z
+  Z, fs_ptr
+  fs_len, fs_len
+  NEG_6, fs_len
+  fs_neg_col, fs_neg_col
+  EIGHT, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_FP_ON, ret_fill + 2
+  Z, Z, fill_span
+after_fp_on:
+ret_flash_on:
+  Z, Z, 0
+
+flash_paddle_off:
+  fs_ptr, fs_ptr
+  NEG_ROW29, fs_ptr
+  Z, Z
+  paddle_x, Z
+  Z, fs_ptr
+  fs_len, fs_len
+  NEG_6, fs_len
+  fs_neg_col, fs_neg_col
+  ret_fill + 2, ret_fill + 2
+  NEG_RET_AFTER_FP_OFF, ret_fill + 2
+  Z, Z, fill_span
+after_fp_off:
+ret_flash_off:
+  Z, Z, 0
+
+; blink_ball: ball blinks 3 times at (ball_x, ball_y), ending erased
+blink_ball:
+  bl_i, bl_i
+  NEG_3, bl_i
+blink_loop:
+  plot_x, plot_x
+  Z, Z
+  ball_x, Z
+  Z, plot_x
+  plot_y, plot_y
+  Z, Z
+  ball_y, Z
+  Z, plot_y
+  plot_c, plot_c
+  NEG_10, plot_c
+  ret_plot + 2, ret_plot + 2
+  NEG_RET_AFTER_BLINK_ON, ret_plot + 2
+  Z, Z, plot_pixel
+after_blink_on:
+  wf_cnt, wf_cnt
+  NEG_8, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_BLINK_ON_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_blink_on_wait:
+  plot_c, plot_c
+  ret_plot + 2, ret_plot + 2
+  NEG_RET_AFTER_BLINK_OFF, ret_plot + 2
+  Z, Z, plot_pixel
+after_blink_off:
+  wf_cnt, wf_cnt
+  NEG_8, wf_cnt
+  ret_wait + 2, ret_wait + 2
+  NEG_RET_AFTER_BLINK_OFF_WAIT, ret_wait + 2
+  Z, Z, wait_frames
+after_blink_off_wait:
+  ONE, bl_i, ret_blink
+  Z, Z, blink_loop
+ret_blink:
+  Z, Z, 0
+
+; ============================================================================
 ; CONSTANTS & VARIABLES
 ; ============================================================================
 Z:          .word 0
@@ -905,6 +1183,14 @@ FOUR:       .word 4
 FIVE:       .word 5
 SIX:        .word 6
 EIGHT:      .word 8
+TWO:        .word 2
+THREE:      .word 3
+SEVEN:      .word 7
+ELEVEN:     .word 11
+TWELVE:     .word 12
+POS_32:     .word 32
+NEG_6:      .word -6
+NEG_64:     .word -64
 POS_29:     .word 29
 
 NEG_ONE:    .word -1
@@ -938,6 +1224,7 @@ NEG_ROW5:   .word -(VRAM + 160)
 NEG_ROW6:   .word -(VRAM + 192)
 NEG_ROW29:  .word -(VRAM + 928)
 NEG_ROW31:  .word -(VRAM + 992)
+NEG_ROW15:  .word -(VRAM + 480)
 
 NEG_RET_R3:           .word -after_r3
 NEG_RET_R4:           .word -after_r4
@@ -949,6 +1236,33 @@ NEG_RET_PEEK_SIDE:    .word -after_peek_side
 NEG_RET_PEEK_VERT:    .word -after_peek_vert
 NEG_RET_DESTROY_SIDE: .word -after_destroy_side
 NEG_RET_DESTROY_VERT: .word -after_destroy_vert
+NEG_RET_AFTER_R3_WAIT: .word -after_r3_wait
+NEG_RET_AFTER_R4_WAIT: .word -after_r4_wait
+NEG_RET_AFTER_R5_WAIT: .word -after_r5_wait
+NEG_RET_AFTER_R6_WAIT: .word -after_r6_wait
+NEG_RET_AFTER_START_PADDLE: .word -after_start_paddle
+NEG_RET_AFTER_START_BLINK: .word -after_start_blink
+NEG_RET_AFTER_FLASH_ON: .word -after_flash_on
+NEG_RET_AFTER_FLASH_ON_WAIT: .word -after_flash_on_wait
+NEG_RET_AFTER_FLASH_OFF: .word -after_flash_off
+NEG_RET_AFTER_FLASH_OFF_WAIT: .word -after_flash_off_wait
+NEG_RET_AFTER_RESPAWN_PADDLE: .word -after_respawn_paddle
+NEG_RET_AFTER_RESPAWN_BLINK: .word -after_respawn_blink
+NEG_RET_AFTER_CURTAIN_ROW: .word -after_curtain_row
+NEG_RET_AFTER_CURTAIN_WAIT: .word -after_curtain_wait
+NEG_RET_AFTER_BAND_ON: .word -after_band_on
+NEG_RET_AFTER_BAND_ON_WAIT: .word -after_band_on_wait
+NEG_RET_AFTER_BAND_OFF: .word -after_band_off
+NEG_RET_AFTER_BAND_OFF_WAIT: .word -after_band_off_wait
+NEG_RET_AFTER_BAND_FINAL: .word -after_band_final
+NEG_RET_AFTER_SP_TIPS: .word -after_sp_tips
+NEG_RET_AFTER_SP_BODY: .word -after_sp_body
+NEG_RET_AFTER_FP_ON: .word -after_fp_on
+NEG_RET_AFTER_FP_OFF: .word -after_fp_off
+NEG_RET_AFTER_BLINK_ON: .word -after_blink_on
+NEG_RET_AFTER_BLINK_ON_WAIT: .word -after_blink_on_wait
+NEG_RET_AFTER_BLINK_OFF: .word -after_blink_off
+NEG_RET_AFTER_BLINK_OFF_WAIT: .word -after_blink_off_wait
 
 ; Mutable game state
 ptr:        .word 0
@@ -979,5 +1293,12 @@ bricks_left:.word 32
 lives:      .word 3
 score_x:    .word 8
 best_x:     .word 8
-banner_c:   .word 0
 neg_banner: .word 0
+neg_curtain: .word 0
+cur_ptr:    .word 0
+anim_i:     .word 0
+bl_i:       .word 0
+wf_cnt:     .word 0
+fs_ptr:     .word 0
+fs_len:     .word 0
+fs_neg_col: .word 0
