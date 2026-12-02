@@ -342,7 +342,7 @@ export const App: React.FC = () => {
     [settings.memSize, showNotice]
   );
 
-  const handleSelectProgram = (prog: ProgramEntry) => {
+  const loadProgramNow = (prog: ProgramEntry) => {
     const nextMem = memSizeForProgram(prog, settings.memSize);
     if (nextMem !== settings.memSize) {
       updateSettings({ memSize: nextMem });
@@ -419,7 +419,7 @@ export const App: React.FC = () => {
     showNotice('Deleted saved program');
   };
 
-  const handleImportFileObject = async (file: File) => {
+  const importFileNow = async (file: File) => {
     try {
       const text = await file.text();
       const imported = parseImportedFile(file.name, text);
@@ -448,6 +448,22 @@ export const App: React.FC = () => {
       showNotice(err instanceof Error ? err.message : String(err), 'err');
     }
   };
+
+  // Loading or importing replaces the editor: ask first when it holds unsaved changes
+  type PendingLoad = { kind: 'load'; prog: ProgramEntry } | { kind: 'import'; file: File };
+  const [pendingLoad, setPendingLoad] = useState<PendingLoad | null>(null);
+  const hasUnsavedChanges = editorSource !== activeProgram.source;
+
+  const runLoad = (action: PendingLoad) => {
+    if (action.kind === 'load') loadProgramNow(action.prog);
+    else void importFileNow(action.file);
+  };
+  const guardLoad = (action: PendingLoad) => {
+    if (hasUnsavedChanges) setPendingLoad(action);
+    else runLoad(action);
+  };
+  const handleSelectProgram = (prog: ProgramEntry) => guardLoad({ kind: 'load', prog });
+  const handleImportFileObject = (file: File) => guardLoad({ kind: 'import', file });
 
   const handleExport = (kind: 'asm' | 'subleq' | 'json') => {
     setExportMenuOpen(false);
@@ -909,6 +925,62 @@ ${formatRawWords(compiled.words)}`,
         onSelectProgram={handleSelectProgram}
         onDeleteSavedProgram={handleDeleteSaved}
       />
+
+      {pendingLoad && (
+        <div className="modal-backdrop" onClick={() => setPendingLoad(null)}>
+          <div
+            className="modal-card"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="discard-title"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Escape') setPendingLoad(null);
+            }}
+          >
+            <div className="modal-header">
+              <h2 id="discard-title">Unsaved changes</h2>
+            </div>
+            <div className="modal-body">
+              <p className="confirm-text">
+                “{programTitle}” has changes that aren't saved.{' '}
+                {pendingLoad.kind === 'load'
+                  ? `Loading “${pendingLoad.prog.name}” will replace them.`
+                  : `Importing “${pendingLoad.file.name}” will replace them.`}
+              </p>
+              <div className="modal-footer">
+                <button type="button" className="btn-secondary" onClick={() => setPendingLoad(null)} autoFocus>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    const action = pendingLoad;
+                    setPendingLoad(null);
+                    runLoad(action);
+                  }}
+                >
+                  Discard changes
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={async () => {
+                    const action = pendingLoad;
+                    setPendingLoad(null);
+                    await (activeProgram.builtIn ? handleSaveCopyLocal() : handleSaveLocal());
+                    runLoad(action);
+                  }}
+                >
+                  <Save size={14} /> {activeProgram.builtIn ? 'Save a copy first' : 'Save first'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AiAssistModal
         isOpen={isAiOpen}

@@ -1799,3 +1799,9 @@ textarea {
   min-height: 40px;
   font-family: var(--font-sans);
 }
+
+.confirm-text {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}

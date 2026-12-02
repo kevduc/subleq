@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeAll } from 'vitest';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { App } from './App';
 
 beforeAll(() => {
@@ -112,5 +112,48 @@ describe('keyboard focus', () => {
     });
     expect(container.querySelector('.mem-inline-input')).toBeNull(); // edit committed
     expect(actionPad().className).not.toContain('pressed');
+  });
+});
+
+describe('unsaved changes', () => {
+  it('warns before loading another ROM over unsaved edits', async () => {
+    cleanup(); // unmount apps rendered by earlier tests
+    localStorage.clear();
+    const { container, getByText, queryByText } = render(<App />);
+    const editor = () => container.querySelector('textarea.editor-textarea') as HTMLTextAreaElement;
+    const openLibraryAndLoad = async (name: string) => {
+      await act(async () => {
+        fireEvent.click(getByText(/^Load \(/));
+      });
+      const row = Array.from(container.querySelectorAll('.program-row')).find((r) =>
+        r.querySelector('.program-name')?.textContent?.startsWith(name)
+      )!;
+      await act(async () => {
+        fireEvent.click(row.querySelector('button')!);
+      });
+    };
+
+    await act(async () => {
+      fireEvent.change(editor(), { target: { value: editor().value + '\n; my edit' } });
+    });
+    await openLibraryAndLoad('Prism Weaver');
+    expect(getByText('Unsaved changes')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(getByText('Cancel'));
+    });
+    expect(editor().value).toContain('; my edit'); // kept
+
+    await openLibraryAndLoad('Prism Weaver');
+    await act(async () => {
+      fireEvent.click(getByText('Discard changes'));
+    });
+    expect(queryByText('Unsaved changes')).toBeNull();
+    expect(editor().value).toContain('PRISM');
+    expect(editor().value).not.toContain('; my edit');
+
+    // no unsaved changes now: loading goes straight through
+    await openLibraryAndLoad('Breakout');
+    expect(queryByText('Unsaved changes')).toBeNull();
   });
 });
