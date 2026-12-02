@@ -13,186 +13,186 @@
 
 init:
   ; Draw Slate Charcoal border along top (y=0) and bottom chamber floor (y=28)
-  subleq ptr, ptr
-  subleq NEG_VRAM, ptr
-  subleq bcnt, bcnt
-  subleq NEG_32, bcnt
+  ptr, ptr
+  NEG_VRAM, ptr
+  bcnt, bcnt
+  NEG_32, bcnt
 top_border:
-  subleq tb_w + 1, tb_w + 1
-  subleq Z, Z
-  subleq ptr, Z
-  subleq Z, tb_w + 1
+  tb_w + 1, tb_w + 1
+  Z, Z
+  ptr, Z
+  Z, tb_w + 1
 tb_w:
-  subleq NEG_5, 0
-  subleq NEG_ONE, ptr
-  subleq ONE, bcnt, bottom_border_init
-  subleq Z, Z, top_border
+  NEG_5, 0
+  NEG_ONE, ptr
+  ONE, bcnt, bottom_border_init
+  Z, Z, top_border
 
 bottom_border_init:
-  subleq ptr, ptr
-  subleq NEG_ROW28, ptr
-  subleq bcnt, bcnt
-  subleq NEG_32, bcnt
+  ptr, ptr
+  NEG_ROW28, ptr
+  bcnt, bcnt
+  NEG_32, bcnt
 bottom_border:
-  subleq bb_w + 1, bb_w + 1
-  subleq Z, Z
-  subleq ptr, Z
-  subleq Z, bb_w + 1
+  bb_w + 1, bb_w + 1
+  Z, Z
+  ptr, Z
+  Z, bb_w + 1
 bb_w:
-  subleq NEG_5, 0
-  subleq NEG_ONE, ptr
-  subleq ONE, bcnt, frame_loop
-  subleq Z, Z, bottom_border
+  NEG_5, 0
+  NEG_ONE, ptr
+  ONE, bcnt, frame_loop
+  Z, Z, bottom_border
 
 frame_loop:
   ; --- Check Interactive Inputs ---
   ; Hold Space / Up (IN_ACTION >= 1) -> Pause motion!
-  subleq T, T
-  subleq NEG_ONE, T
-  subleq IN_ACTION, T, paused_sync
+  T, T
+  NEG_ONE, T
+  IN_ACTION, T, paused_sync
 
   ; Press Left -> steer dx = -1, dy = -1
-  subleq T, T
-  subleq NEG_ONE, T
-  subleq IN_LEFT, T, steer_left
-  subleq Z, Z, check_right
+  T, T
+  NEG_ONE, T
+  IN_LEFT, T, steer_left
+  Z, Z, check_right
 
 steer_left:
-  subleq dx, dx
-  subleq ONE, dx                    ; dx = -1
-  subleq dy, dy
-  subleq ONE, dy                    ; dy = -1
-  subleq Z, Z, run_substeps
+  dx, dx
+  ONE, dx                    ; dx = -1
+  dy, dy
+  ONE, dy                    ; dy = -1
+  Z, Z, run_substeps
 
 check_right:
   ; Press Right -> steer dx = +1, dy = +1
-  subleq T, T
-  subleq NEG_ONE, T
-  subleq IN_RIGHT, T, steer_right
-  subleq Z, Z, run_substeps
+  T, T
+  NEG_ONE, T
+  IN_RIGHT, T, steer_right
+  Z, Z, run_substeps
 
 steer_right:
-  subleq dx, dx
-  subleq NEG_ONE, dx                ; dx = +1
-  subleq dy, dy
-  subleq NEG_ONE, dy                ; dy = +1
+  dx, dx
+  NEG_ONE, dx                ; dx = +1
+  dy, dy
+  NEG_ONE, dy                ; dy = +1
 
 run_substeps:
   ; Advance 3 pixels per 60Hz frame for a fast, lively weave!
-  subleq subcnt, subcnt
-  subleq NEG_3, subcnt
+  subcnt, subcnt
+  NEG_3, subcnt
 
 step_prism:
   ; Compute VRAM address = VRAM + y * 32 + x
-  subleq addr, addr
-  subleq Z, Z
-  subleq y, Z
-  subleq Z, addr
+  addr, addr
+  Z, Z
+  y, Z
+  Z, addr
   ; Multiply y by 32 (5 doublings)
-  subleq Z, Z
-  subleq addr, Z
-  subleq Z, addr
-  subleq Z, Z
-  subleq addr, Z
-  subleq Z, addr
-  subleq Z, Z
-  subleq addr, Z
-  subleq Z, addr
-  subleq Z, Z
-  subleq addr, Z
-  subleq Z, addr
-  subleq Z, Z
-  subleq addr, Z
-  subleq Z, addr
+  Z, Z
+  addr, Z
+  Z, addr
+  Z, Z
+  addr, Z
+  Z, addr
+  Z, Z
+  addr, Z
+  Z, addr
+  Z, Z
+  addr, Z
+  Z, addr
+  Z, Z
+  addr, Z
+  Z, addr
 
-  subleq Z, Z
-  subleq x, Z
-  subleq Z, addr
-  subleq NEG_VRAM, addr
+  Z, Z
+  x, Z
+  Z, addr
+  NEG_VRAM, addr
 
   ; Clear & write color at mem[addr]
-  subleq clr_op, clr_op
-  subleq clr_op + 1, clr_op + 1
-  subleq Z, Z
-  subleq addr, Z
-  subleq Z, clr_op
-  subleq Z, clr_op + 1
+  clr_op, clr_op
+  clr_op + 1, clr_op + 1
+  Z, Z
+  addr, Z
+  Z, clr_op
+  Z, clr_op + 1
 clr_op:
-  subleq 0, 0
+  0, 0
 
-  subleq write_op + 1, write_op + 1
-  subleq Z, Z
-  subleq addr, Z
-  subleq Z, write_op + 1
-  subleq T, T
-  subleq color, T
+  write_op + 1, write_op + 1
+  Z, Z
+  addr, Z
+  Z, write_op + 1
+  T, T
+  color, T
 write_op:
-  subleq T, 0
+  T, 0
 
   ; Cycle bright palette colors 8..15
-  subleq NEG_ONE, color
-  subleq T, T
-  subleq NEG_16, T
-  subleq color, T, wrap_color
-  subleq Z, Z, move_x
+  NEG_ONE, color
+  T, T
+  NEG_16, T
+  color, T, wrap_color
+  Z, Z, move_x
 wrap_color:
-  subleq color, color
-  subleq NEG_8, color
+  color, color
+  NEG_8, color
 
 move_x:
-  subleq Z, Z
-  subleq dx, Z
-  subleq Z, x
+  Z, Z
+  dx, Z
+  Z, x
 
   ; Asymmetric X bounds: bounce at x <= 1 or x >= 30 (period 29)
-  subleq T, T
-  subleq Z, Z
-  subleq x, Z
-  subleq Z, T
-  subleq ONE, T, flip_dx
-  subleq T, T
-  subleq NEG_30, T
-  subleq x, T, flip_dx
-  subleq Z, Z, move_y
+  T, T
+  Z, Z
+  x, Z
+  Z, T
+  ONE, T, flip_dx
+  T, T
+  NEG_30, T
+  x, T, flip_dx
+  Z, Z, move_y
 
 flip_dx:
-  subleq T, T
-  subleq dx, T
-  subleq dx, dx
-  subleq Z, Z
-  subleq T, Z
-  subleq Z, dx
+  T, T
+  dx, T
+  dx, dx
+  Z, Z
+  T, Z
+  Z, dx
 
 move_y:
-  subleq Z, Z
-  subleq dy, Z
-  subleq Z, y
+  Z, Z
+  dy, Z
+  Z, y
 
   ; Asymmetric Y bounds: bounce at y <= 1 or y >= 27 (period 26; gcd(29,26)=1!)
-  subleq T, T
-  subleq Z, Z
-  subleq y, Z
-  subleq Z, T
-  subleq ONE, T, flip_dy
-  subleq T, T
-  subleq NEG_27, T
-  subleq y, T, flip_dy
-  subleq Z, Z, next_substep
+  T, T
+  Z, Z
+  y, Z
+  Z, T
+  ONE, T, flip_dy
+  T, T
+  NEG_27, T
+  y, T, flip_dy
+  Z, Z, next_substep
 
 flip_dy:
-  subleq T, T
-  subleq dy, T
-  subleq dy, dy
-  subleq Z, Z
-  subleq T, Z
-  subleq Z, dy
+  T, T
+  dy, T
+  dy, dy
+  Z, Z
+  T, Z
+  Z, dy
 
 next_substep:
-  subleq ONE, subcnt, paused_sync
-  subleq Z, Z, step_prism
+  ONE, subcnt, paused_sync
+  Z, Z, step_prism
 
 paused_sync:
-  subleq ONE, SYNC_VBLANK, frame_loop
+  ONE, SYNC_VBLANK, frame_loop
 
 Z:        .word 0
 T:        .word 0

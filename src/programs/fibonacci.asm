@@ -11,133 +11,133 @@
 ; ============================================================================
 
 redraw:
-  subleq a, a
-  subleq NEG_ONE, a
-  subleq b, b
-  subleq NEG_ONE, b
+  a, a
+  NEG_ONE, a
+  b, b
+  NEG_ONE, b
 
-  subleq row_base, row_base
-  subleq NEG_START_VRAM, row_base
-  subleq steps, steps
-  subleq NEG_8, steps
+  row_base, row_base
+  NEG_START_VRAM, row_base
+  steps, steps
+  NEG_8, steps
 
-  subleq bar_col, bar_col
-  subleq Z, Z
-  subleq base_hue, Z
-  subleq Z, bar_col
+  bar_col, bar_col
+  Z, Z
+  base_hue, Z
+  Z, bar_col
 
 fib_loop:
-  subleq ptr, ptr
-  subleq Z, Z
-  subleq row_base, Z
-  subleq Z, ptr
-  subleq NEG_2, ptr
+  ptr, ptr
+  Z, Z
+  row_base, Z
+  Z, ptr
+  NEG_2, ptr
 
-  subleq cnt, cnt
-  subleq Z, Z
-  subleq a, Z
-  subleq Z, cnt
+  cnt, cnt
+  Z, Z
+  a, Z
+  Z, cnt
 
 bar_loop:
   ; Clear cell then write bar_col
-  subleq c_bar, c_bar
-  subleq c_bar + 1, c_bar + 1
-  subleq Z, Z
-  subleq ptr, Z
-  subleq Z, c_bar
-  subleq Z, c_bar + 1
+  c_bar, c_bar
+  c_bar + 1, c_bar + 1
+  Z, Z
+  ptr, Z
+  Z, c_bar
+  Z, c_bar + 1
 c_bar:
-  subleq 0, 0
+  0, 0
 
-  subleq w_bar + 1, w_bar + 1
-  subleq Z, Z
-  subleq ptr, Z
-  subleq Z, w_bar + 1
-  subleq T, T
-  subleq bar_col, T
+  w_bar + 1, w_bar + 1
+  Z, Z
+  ptr, Z
+  Z, w_bar + 1
+  T, T
+  bar_col, T
 w_bar:
-  subleq T, 0
+  T, 0
 
-  subleq NEG_ONE, ptr
-  subleq ONE, cnt, bar_done
-  subleq Z, Z, bar_loop
+  NEG_ONE, ptr
+  ONE, cnt, bar_done
+  Z, Z, bar_loop
 
 bar_done:
   ; Advance Fibonacci: next_f = a + b; a = b; b = next_f
-  subleq next_f, next_f
-  subleq Z, Z
-  subleq a, Z
-  subleq Z, next_f
-  subleq Z, Z
-  subleq b, Z
-  subleq Z, next_f
+  next_f, next_f
+  Z, Z
+  a, Z
+  Z, next_f
+  Z, Z
+  b, Z
+  Z, next_f
 
-  subleq a, a
-  subleq Z, Z
-  subleq b, Z
-  subleq Z, a
+  a, a
+  Z, Z
+  b, Z
+  Z, a
 
-  subleq b, b
-  subleq Z, Z
-  subleq next_f, Z
-  subleq Z, b
+  b, b
+  Z, Z
+  next_f, Z
+  Z, b
 
   ; Move down 3 rows (+96 words) and advance color
-  subleq NEG_96, row_base
-  subleq NEG_ONE, bar_col
-  subleq T, T
-  subleq NEG_16, T
-  subleq bar_col, T, wrap_bar_col
-  subleq Z, Z, next_bar
+  NEG_96, row_base
+  NEG_ONE, bar_col
+  T, T
+  NEG_16, T
+  bar_col, T, wrap_bar_col
+  Z, Z, next_bar
 wrap_bar_col:
-  subleq bar_col, bar_col
-  subleq NEG_8, bar_col
+  bar_col, bar_col
+  NEG_8, bar_col
 
 next_bar:
-  subleq ONE, steps, input_loop
-  subleq Z, Z, fib_loop
+  ONE, steps, input_loop
+  Z, Z, fib_loop
 
 input_loop:
   ; Space / Up -> Clean HALT (-1)!
-  subleq T, T
-  subleq NEG_ONE, T
-  subleq IN_ACTION, T, HALT
+  T, T
+  NEG_ONE, T
+  IN_ACTION, T, HALT
 
   ; Left -> shift palette -1
-  subleq T, T
-  subleq NEG_ONE, T
-  subleq IN_LEFT, T, hue_prev
-  subleq Z, Z, chk_hue_next
+  T, T
+  NEG_ONE, T
+  IN_LEFT, T, hue_prev
+  Z, Z, chk_hue_next
 hue_prev:
-  subleq ONE, base_hue
-  subleq T, T
-  subleq Z, Z
-  subleq base_hue, Z
-  subleq Z, T
-  subleq SEVEN, T, reset_hue_high
-  subleq ONE, SYNC_VBLANK, redraw
+  ONE, base_hue
+  T, T
+  Z, Z
+  base_hue, Z
+  Z, T
+  SEVEN, T, reset_hue_high
+  ONE, SYNC_VBLANK, redraw
 reset_hue_high:
-  subleq base_hue, base_hue
-  subleq NEG_15, base_hue
-  subleq ONE, SYNC_VBLANK, redraw
+  base_hue, base_hue
+  NEG_15, base_hue
+  ONE, SYNC_VBLANK, redraw
 
 chk_hue_next:
   ; Right -> shift palette +1
-  subleq T, T
-  subleq NEG_ONE, T
-  subleq IN_RIGHT, T, hue_next
-  subleq ONE, SYNC_VBLANK, input_loop
+  T, T
+  NEG_ONE, T
+  IN_RIGHT, T, hue_next
+  ONE, SYNC_VBLANK, input_loop
 
 hue_next:
-  subleq NEG_ONE, base_hue
-  subleq T, T
-  subleq NEG_16, T
-  subleq base_hue, T, reset_hue_low
-  subleq ONE, SYNC_VBLANK, redraw
+  NEG_ONE, base_hue
+  T, T
+  NEG_16, T
+  base_hue, T, reset_hue_low
+  ONE, SYNC_VBLANK, redraw
 reset_hue_low:
-  subleq base_hue, base_hue
-  subleq NEG_8, base_hue
-  subleq ONE, SYNC_VBLANK, redraw
+  base_hue, base_hue
+  NEG_8, base_hue
+  ONE, SYNC_VBLANK, redraw
 
 Z:              .word 0
 T:              .word 0

@@ -38,7 +38,9 @@ export function formatRawWords(words: ArrayLike<number>): string {
     for (let k = i; k < Math.min(i + 3, words.length); k++) {
       chunk.push(words[k]);
     }
-    lines.push(chunk.map((n) => String(n).padStart(7, ' ')).join(' ').trimStart());
+    const text = chunk.map((n) => String(n).padStart(7, ' ')).join(' ').trimStart();
+    // A short tail is data, not an instruction: a bare 2-word line would assemble as `A, B, next`
+    lines.push(chunk.length === 3 ? text : `.word ${chunk.join(', ')}`);
   }
   return lines.join('\n') + '\n';
 }

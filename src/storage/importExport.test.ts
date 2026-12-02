@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseImportedFile } from './importExport';
+import { formatRawWords, parseImportedFile } from './importExport';
+import { assemble } from '../core/assembler';
 
 describe('Import / Export (.asm, .subleq, .json)', () => {
   it('imports .asm assembly files directly and derives title from filename', () => {
@@ -29,5 +30,13 @@ describe('Import / Export (.asm, .subleq, .json)', () => {
     expect(imported.source).toContain('3');
     expect(imported.source).toContain('-1');
     expect(imported.source).toContain('42');
+  });
+
+  it('raw .subleq exports re-assemble to the exact same words for any length', () => {
+    for (const words of [[1], [1, 2], [1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 4, 5], [5, -6, 7, 8, 9, 10]]) {
+      const res = assemble(formatRawWords(words), 4096);
+      expect(res.ok).toBe(true);
+      expect(Array.from(res.words)).toEqual(words);
+    }
   });
 });

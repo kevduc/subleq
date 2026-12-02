@@ -541,9 +541,12 @@ export function assemble(source: string, memSize: number = DEFAULT_MEM_SIZE): As
       }
     }
 
-    // Bare expressions / raw words mode (1 emitted word per item)
+    // Bare operands: the `subleq` mnemonic is optional since it is the only instruction.
+    // `A, B` is an instruction falling through to the next one; any other count emits
+    // one raw word per item (so `A, B, C` is the same as `subleq A, B, C`).
     const ops = splitOperands(body);
     const startAddr = unresolved.length;
+    const isImplicitTwoOperandInstr = ops.length === 2 && ops.every((op) => op.expr);
     recordLineStart(startAddr);
     for (const op of ops) {
       if (!op.expr) {
@@ -560,6 +563,9 @@ export function assemble(source: string, memSize: number = DEFAULT_MEM_SIZE): As
         column: cursor + op.offset + 1,
         hereAddr: startAddr,
       });
+    }
+    if (isImplicitTwoOperandInstr) {
+      unresolved.push({ value: startAddr + 3, line: lineNum });
     }
   }
 

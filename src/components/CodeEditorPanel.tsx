@@ -159,17 +159,19 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
             {showSyntaxHelp && (
               <div className="syntax-help-drawer syntax-help-popover" role="dialog" aria-label="ISA & .asm Guide">
                 <div>
-                  <strong>1 Instruction Only:</strong> <code>subleq A, B, C</code> computes{' '}
+                  <strong>1 Instruction Only:</strong> <code>A, B, C</code> computes{' '}
                   <code>mem[B] = mem[B] - mem[A]</code>; if <code>mem[B] &lt;= 0</code> jumps to{' '}
                   <code>C</code>, else advances <code>PC + 3</code>. Omitting <code>C</code> (
-                  <code>subleq A, B</code>) falls through to <code>PC + 3</code>. Jump to{' '}
-                  <code>HALT</code> (<code>-1</code>) to stop cleanly.
+                  <code>A, B</code>) falls through to <code>PC + 3</code>. Jump to{' '}
+                  <code>HALT</code> (<code>-1</code>) to stop cleanly. The <code>subleq</code>{' '}
+                  mnemonic is optional.
                 </div>
                 <div>
                   <strong>Raw or Assembly:</strong> Paste raw space-separated integers (
                   <code>9 10 3 ...</code>) OR use labels (<code>loop:</code>), expressions (
                   <code>VRAM + 64</code>, <code>op + 1</code>), <code>.const</code>,{' '}
-                  <code>.word</code>, <code>.fill</code>, <code>.org</code>.
+                  <code>.word</code>, <code>.fill</code>, <code>.org</code>. A bare 2-item line is
+                  an instruction, so write 2-word data as <code>.word 5, 7</code>.
                 </div>
                 <div>
                   <strong>Built-in Symbols:</strong> <code>VRAM</code> (32×32 colors 0..15),{' '}

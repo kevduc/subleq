@@ -7,11 +7,33 @@ describe('SUBLEQ Assembler', () => {
       9 10 99
       10 10 6
       10 10 -1
-      3 10
+      .word 3, 10
     `;
     const res = assemble(raw, 4096);
     expect(res.ok).toBe(true);
     expect(Array.from(res.words)).toEqual([9, 10, 99, 10, 10, 6, 10, 10, -1, 3, 10]);
+  });
+
+  it('makes the subleq mnemonic optional (bare 2 operands fall through, 3 are explicit)', () => {
+    const withMnemonic = `
+      start: subleq z, z
+             subleq one, z, start
+      z: .word 0
+      one: .word 1
+    `;
+    const bare = `
+      start: z, z
+             one, z, start
+      z: .word 0
+      one: .word 1
+    `;
+    const a = assemble(withMnemonic, 4096);
+    const b = assemble(bare, 4096);
+    expect(b.ok).toBe(true);
+    expect(Array.from(b.words)).toEqual(Array.from(a.words));
+    expect(Array.from(b.words.slice(0, 3))).toEqual([6, 6, 3]);
+    // 1 or 4+ bare items stay raw words
+    expect(Array.from(assemble('7\n1 2 3 4', 4096).words)).toEqual([7, 1, 2, 3, 4]);
   });
 
   it('resolves labels, .const, 2-operand subleq fallthrough, arithmetic offsets, and MMIO symbols', () => {
