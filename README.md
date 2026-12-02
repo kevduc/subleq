@@ -17,6 +17,7 @@ A browser-based **OISC (One-Instruction Set Computer)** CPU emulator powered exc
   - Import & drag-and-drop `.asm`, `.s`, `.subleq`, `.sq`, `.txt`, and `.json` files.
   - Export as `.asm`, raw `.subleq` words, or `.json` bundles.
 - **Hardware Fault Diagnostics**: Detects and reports out-of-bounds reads (`MEM_READ_OOB`), invalid writes (`MEM_WRITE_OOB`), read-only MMIO writes (`MEM_WRITE_READONLY`), invalid jump targets (`PC_OUT_OF_BOUNDS`), and optional runaway loop watchdogs with source-line & memory linking.
+  - Enable **Return zero for out-of-bounds reads** under **Settings → CPU** to substitute zero for invalid operand A reads. These reads fault by default.
 
 ## Drawing a moving pixel
 

@@ -62,6 +62,7 @@ export function saveWorkspaceSession(session: ActiveWorkspaceSession): void {
 export interface EmulatorSettings {
   memSize: number;
   strictReadOnlyMmio: boolean;
+  zeroOnOutOfBoundsRead: boolean;
   watchdogCycles: number;
   clockSpeed: ClockSpeedId;
   showPixelGrid: boolean;
@@ -75,6 +76,7 @@ export interface EmulatorSettings {
 export const DEFAULT_SETTINGS: EmulatorSettings = {
   memSize: DEFAULT_MEM_SIZE,
   strictReadOnlyMmio: true,
+  zeroOnOutOfBoundsRead: false,
   watchdogCycles: 0,
   clockSpeed: 'vblank60',
   showPixelGrid: true,
@@ -99,6 +101,7 @@ export function loadSettings(): EmulatorSettings {
         typeof parsed.strictReadOnlyMmio === 'boolean'
           ? parsed.strictReadOnlyMmio
           : DEFAULT_SETTINGS.strictReadOnlyMmio,
+      zeroOnOutOfBoundsRead: parsed.zeroOnOutOfBoundsRead === true,
       watchdogCycles:
         typeof parsed.watchdogCycles === 'number' && parsed.watchdogCycles >= 0
           ? Math.floor(parsed.watchdogCycles)

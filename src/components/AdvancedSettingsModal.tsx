@@ -4,6 +4,7 @@ import {
   Settings,
   MemoryStick,
   ShieldCheck,
+  ShieldAlert,
   Timer,
   AppWindow,
   KeyRound,
@@ -53,6 +54,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   const formId = useId();
   const [ramKbInput, setRamKbInput] = useState<string>(String(settings.memSize / WORDS_PER_KB));
   const [strictMmio, setStrictMmio] = useState<boolean>(settings.strictReadOnlyMmio);
+  const [zeroOnOutOfBoundsRead, setZeroOnOutOfBoundsRead] = useState(settings.zeroOnOutOfBoundsRead);
   const [watchdogInput, setWatchdogInput] = useState<string>(String(settings.watchdogCycles));
   const [keepRunningInBackground, setKeepRunningInBackground] = useState(settings.keepRunningInBackground);
   const [applyError, setApplyError] = useState<string | null>(null);
@@ -72,6 +74,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     if (isOpen) {
       setRamKbInput(String(settings.memSize / WORDS_PER_KB));
       setStrictMmio(settings.strictReadOnlyMmio);
+      setZeroOnOutOfBoundsRead(settings.zeroOnOutOfBoundsRead);
       setWatchdogInput(String(settings.watchdogCycles));
       setKeepRunningInBackground(settings.keepRunningInBackground);
       setAiKey(settings.aiApiKey);
@@ -139,6 +142,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       ...settings,
       memSize: memWords,
       strictReadOnlyMmio: strictMmio,
+      zeroOnOutOfBoundsRead,
       watchdogCycles: parsedWatchdog,
       keepRunningInBackground,
       aiApiKey: aiKey.trim(),
@@ -298,6 +302,22 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               <p className="form-hint">
                 Writing to <code>IN_LEFT</code>..<code>IN_DOWN</code> raises a{' '}
                 <code>MEM_WRITE_READONLY</code> fault.
+              </p>
+            </div>
+
+            <div className="form-group">
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={zeroOnOutOfBoundsRead}
+                  onChange={(e) => setZeroOnOutOfBoundsRead(e.target.checked)}
+                />
+                <span className="setting-label">
+                  <ShieldAlert size={14} /> <strong>Return zero for out-of-bounds reads</strong>
+                </span>
+              </label>
+              <p className="form-hint">
+                By default, an invalid operand A raises <code>MEM_READ_OOB</code>. Turn this on to read zero.
               </p>
             </div>
 

@@ -147,6 +147,7 @@ export const App: React.FC = () => {
     const cpu = new SubleqCPU({
       memSize: initialSettings.memSize,
       strictReadOnlyMmio: initialSettings.strictReadOnlyMmio,
+      zeroOnOutOfBoundsRead: initialSettings.zeroOnOutOfBoundsRead,
       watchdogCycles: initialSettings.watchdogCycles,
     });
     const asm = assemble(bootSource, initialSettings.memSize);
@@ -614,6 +615,7 @@ ${formatRawWords(compiled.words)}`,
   const handleApplyAdvanced = (next: EmulatorSettings): string | null => {
     if (next.memSize === settings.memSize) {
       cpuRef.current.strictReadOnlyMmio = next.strictReadOnlyMmio;
+      cpuRef.current.zeroOnOutOfBoundsRead = next.zeroOnOutOfBoundsRead;
       cpuRef.current.watchdogCycles = next.watchdogCycles;
       updateSettings(next);
       return null;
@@ -632,6 +634,7 @@ ${formatRawWords(compiled.words)}`,
       cpu.watchdogCycles = next.watchdogCycles;
       cpu.resizeMemory(next.memSize, compiled.words);
       cpu.loadProgram(compiled.words, wasRunning);
+      cpu.zeroOnOutOfBoundsRead = next.zeroOnOutOfBoundsRead;
       loadedAddressToLine.current = compiled.addressToLine;
       autoplayStateAddress.current = compiled.symbols.get('AUTOPLAY_STATE');
       setAsmResult(compiled);

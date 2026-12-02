@@ -44,6 +44,23 @@ describe('SubleqCPU', () => {
     expect(cpu.fault?.operandName).toBe('A');
   });
 
+  it('can substitute zero for an invalid A without changing write or jump checks', () => {
+    const cpu = new SubleqCPU({ memSize: 4096, zeroOnOutOfBoundsRead: true });
+    cpu.loadProgram([-1, 6, -1, 4096, 7, -1, 17, 0], true);
+    expect(cpu.step()).toBe('CONTINUE');
+    expect(cpu.pc).toBe(3);
+    expect(cpu.mem[6]).toBe(17);
+    expect(cpu.step()).toBe('HALTED');
+
+    cpu.loadProgram([4096, 4096, 0], true);
+    expect(cpu.step()).toBe('FAULT');
+    expect(cpu.fault?.code).toBe('MEM_WRITE_OOB');
+
+    cpu.loadProgram([4096, 3, 4096, 0], true);
+    expect(cpu.step()).toBe('FAULT');
+    expect(cpu.fault?.code).toBe('PC_OUT_OF_BOUNDS');
+  });
+
   it('faults with MEM_WRITE_OOB when operand B is negative or past memory end', () => {
     const cpu = new SubleqCPU({ memSize: 4096 });
     cpu.loadProgram([0, -5, 0], true);

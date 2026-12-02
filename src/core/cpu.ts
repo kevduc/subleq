@@ -39,6 +39,8 @@ export interface InputState {
 export interface CpuOptions {
   memSize?: number;
   strictReadOnlyMmio?: boolean;
+  /** Treat out-of-bounds operand A reads as zero instead of faulting. */
+  zeroOnOutOfBoundsRead?: boolean;
   /** Fault if this many consecutive cycles execute without hitting SYNC_VBLANK (0 = disabled). */
   watchdogCycles?: number;
   rngSeed?: number;
@@ -61,6 +63,7 @@ export class SubleqCPU {
   public fault: CpuFault | null = null;
   public lastWrittenAddr: number | null = null;
   public strictReadOnlyMmio: boolean;
+  public zeroOnOutOfBoundsRead: boolean;
   public watchdogCycles: number;
 
   private initialImage: Int32Array;
@@ -77,6 +80,7 @@ export class SubleqCPU {
     this.initialImage = new Int32Array(0);
     this.writeCycleStamp = new Uint32Array(memSize);
     this.strictReadOnlyMmio = options.strictReadOnlyMmio ?? true;
+    this.zeroOnOutOfBoundsRead = options.zeroOnOutOfBoundsRead ?? false;
     this.watchdogCycles = options.watchdogCycles ?? 0;
     this.rngState = (options.rngSeed ?? 0x13579bdf) >>> 0 || 1;
     this.syncInputRegisters();
@@ -236,7 +240,8 @@ export class SubleqCPU {
     const cAddr = this.mem[pc + 2];
     const instr: [number, number, number] = [aAddr, bAddr, cAddr];
 
-    if (aAddr < 0 || aAddr >= memSize) {
+    const aOutOfBounds = aAddr < 0 || aAddr >= memSize;
+    if (aOutOfBounds && !this.zeroOnOutOfBoundsRead) {
       return this.raiseFault({
         code: 'MEM_READ_OOB',
         title: 'Invalid Memory Read (Operand A)',
@@ -280,7 +285,7 @@ export class SubleqCPU {
       this.refreshRandomRegister();
     }
 
-    const valA = this.mem[aAddr];
+    const valA = aOutOfBounds ? 0 : this.mem[aAddr];
     const valB = this.mem[bAddr];
     const result = (valB - valA) | 0;
 

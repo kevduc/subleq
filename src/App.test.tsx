@@ -69,6 +69,43 @@ describe('ROM library onboarding', () => {
   });
 });
 
+it('faults on invalid reads by default and applies the opt-in across reloads', () => {
+  cleanup();
+  localStorage.clear();
+  const app = render(<App />);
+  try {
+    const editor = app.container.querySelector<HTMLTextAreaElement>('.editor-textarea')!;
+    fireEvent.change(editor, { target: { value: 'MEM_SIZE, slot, HALT\nslot: .word 0' } });
+    const assemble = () => fireEvent.click(app.getByRole('button', { name: 'Assemble' }));
+    const step = () => fireEvent.click(app.getByRole('button', { name: 'Step' }));
+    assemble();
+    step();
+    expect(app.getByRole('button', { name: 'Copy error' })).toBeTruthy();
+
+    assemble();
+    fireEvent.click(app.getByRole('button', { name: 'Settings' }));
+    const toggle = app.getByRole('checkbox', { name: 'Return zero for out-of-bounds reads' }) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    fireEvent.click(app.getByRole('button', { name: 'Apply' }));
+    expect(loadSettings().zeroOnOutOfBoundsRead).toBe(true);
+    step();
+    expect(app.queryByRole('button', { name: 'Copy error' })).toBeNull();
+
+    app.unmount();
+    const reopened = render(<App />);
+    try {
+      fireEvent.click(reopened.getByRole('button', { name: 'Step' }));
+      expect(reopened.queryByRole('button', { name: 'Copy error' })).toBeNull();
+    } finally {
+      reopened.unmount();
+    }
+  } finally {
+    app.unmount();
+    localStorage.clear();
+  }
+});
+
 describe('background pause', () => {
   it('saves the opt-in and runs hidden-tab frames without resetting the current ROM', () => {
     cleanup();
