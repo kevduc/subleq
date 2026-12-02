@@ -10,7 +10,7 @@ const CLOCK_OPTIONS: Array<{ id: ClockSpeedId; label: string }> = [
   { id: '250hz', label: '250 Hz' },
   { id: '5khz', label: '5 kHz' },
   { id: 'vblank60', label: '60 Hz' },
-  { id: 'turbo', label: 'Turbo ×4' },
+  { id: 'turbo', label: '240 Hz' }, // 4 frames per screen refresh
 ];
 import { DISPLAY_HEIGHT, DISPLAY_WIDTH, formatHexAddr } from '../core/memoryMap';
 import { RETRO_PALETTE } from '../core/palette';
