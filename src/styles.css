@@ -1612,11 +1612,15 @@ textarea {
   color: #7d8aa3;
 }
 
-/* "Unassembled edits" sits on its own line under the editor heading */
-.editor-title-group {
+/* Editor header: heading + "Unassembled edits" on one line, the buttons on the next */
+.editor-toolbar {
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: stretch;
+}
+
+.editor-title-group {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .icon-warning-pill {
