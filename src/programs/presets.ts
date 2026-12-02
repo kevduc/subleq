@@ -43,8 +43,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     name: 'Breakout',
     category: 'Games',
     minMemSize: 8192, // music, text and effects need ~3.4K words of program RAM
-    description:
-      'Playable 32×32 Breakout clone in 100% SUBLEQ, with music and sound effects. Left/Right (A/D) moves the paddle, Space serves the ball from the paddle and restarts after GAME OVER / YOU WIN. Best score stays on the HUD in navy until a full reset.',
+    description: 'Classic brick breaker with music. Left/Right move the paddle; Space serves the ball.',
     source: breakoutAsm,
     builtIn: true,
     autoRun: true,
@@ -54,8 +53,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:circuit-rover',
     name: 'Circuit Rover',
     category: 'Games',
-    description:
-      'Steer a little rover through a circuit-board maze, sweeping up charge sparks while three security drones hunt you. Arrows/WASD steer (turns are buffered until the corridor allows them); Space/Enter pauses, and restarts after Game Over. Blinking overcharge cells make the drones vulnerable for a few seconds.',
+    description: 'Maze chase: sweep up sparks, dodge the drones. Arrows steer; Space pauses.',
     source: circuitRoverAsm,
     builtIn: true,
     autoRun: true,
@@ -65,8 +63,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:crate-pusher',
     name: 'Crate Pusher',
     category: 'Games',
-    description:
-      'Warehouse box-pushing puzzle: shove every crate onto a goal across 10 original levels of rising difficulty. D-pad walks and pushes, Space restarts the level.',
+    description: 'Box-pushing puzzle with 10 levels. Arrows walk and push; Space restarts the level.',
     source: sokobanAsm,
     builtIn: true,
     autoRun: true,
@@ -76,8 +73,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:bouncer',
     name: 'Prism Weaver',
     category: 'Demos',
-    description:
-      'Non-repeating Lissajous prism tapestry. Left/Right steers trajectory; hold Space to pause motion.',
+    description: 'Non-repeating Lissajous prism tapestry. Left/Right steer; hold Space to pause.',
     source: bouncerAsm,
     builtIn: true,
     autoRun: true,
@@ -87,8 +83,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:palette',
     name: '16-Color Plasma',
     category: 'Demos',
-    description:
-      'Animated 60Hz raster waves. Left reverses scroll, Right boosts speed, hold Space to flip wave angle.',
+    description: 'Animated 16-color raster waves. Left/Right change scroll; hold Space to flip the angle.',
     source: paletteAsm,
     builtIn: true,
     autoRun: true,
@@ -98,8 +93,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:fibonacci',
     name: 'Fibonacci Explorer',
     category: 'Demos',
-    description:
-      'Explore the Fibonacci sequence as an area of F(n) pixels: Left/Right step to the previous/next number (n = 1..15, up to 610), Space toggles stack mode showing F(n-1) (cyan) + F(n-2) (magenta) filling F(n).',
+    description: 'Fibonacci numbers as pixel bars. Left/Right step through n; Space shows F(n-1) + F(n-2).',
     source: fibonacciAsm,
     builtIn: true,
     autoRun: true,
@@ -109,8 +103,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:fault-demo',
     name: 'Fault Tester',
     category: 'Diagnostics',
-    description:
-      'Trigger real CPU exceptions on demand from three hazard keycaps: Left = Read-Only MMIO Write, Space = Out-of-Bounds Read, Right = Invalid PC.',
+    description: 'Trigger real CPU faults on demand: Left, Space and Right each raise a different one.',
     source: faultDemoAsm,
     builtIn: true,
     autoRun: true,
