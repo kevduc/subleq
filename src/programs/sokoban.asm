@@ -19,6 +19,7 @@
 ;                     after a short delay
 ;   Space (IN_ACTION) -> restart the current level
 ;                     (on the win screen: play again from level 1)
+;   On the win screen, arrows let the keeper walk around the heart.
 ;
 ; Levels are stored packed: 5 tiles per word in base 8 (20 words per level),
 ; unpacked with subtraction loops when a level loads.
@@ -132,6 +133,14 @@ ld_word_done:
   ONE, wn, ld_done
   Z, Z, lw_loop
 ld_done:
+  ; The win screen uses black floor so the player can walk around the art.
+  spr_tab + 2, spr_tab + 2
+  Z, mode, ld_floor
+  =-spr_out, spr_tab + 2
+  Z, Z, ld_effects
+ld_floor:
+  =-spr_floor, spr_tab + 2
+ld_effects:
   spr_tab + 5, spr_tab + 5
   NEG_SPR_BOXG, spr_tab + 5  ; crates on goals drawn plain (not sparkling)
   flt, flt
@@ -296,7 +305,7 @@ cel_end:
 ; --- crates on goals sparkle during celebrations and on the win screen ---
 flash:
   ONE, flt, fl_tog
-  Z, Z, render
+  Z, Z, flash_draw
 fl_tog:
   flt, flt
   NEG_FLASH_RATE, flt
@@ -307,6 +316,10 @@ fl_tog:
   spr_tab + 5, spr_tab + 5
   NEG_SPR_SUM, spr_tab + 5
   T, spr_tab + 5             ; swap spr_boxg <-> spr_spark
+flash_draw:
+  T, T
+  NEG_TWO, T
+  mode, T, pl_dir            ; allow movement on the win screen
   Z, Z, render
 
 playing:
@@ -358,6 +371,9 @@ rd_a1:
   Z, Z
   ONE, T, mv_bump            ; wall / outside
   TWO, T, mv_walk            ; floor / goal (t1 <= 3)
+  T, T
+  NEG_TWO, T
+  mode, T, mv_bump           ; keep the heart intact on the win screen
   ; crate ahead: look one more tile along
   a2, a2
   a1, Z
@@ -864,17 +880,17 @@ levels:
   .word 4749, 21129, 5282, 9369, 5194, 4753, 5266, 5265, 4681, 4681
 ; --- win screen art (shown after level 10) ---
 ;   __________
-;   __**__**__
+;   _-**--**-_
 ;   _********_
 ;   _********_
 ;   _********_
-;   __******__
-;   ___****___
-;   ____**____
+;   _-******-_
+;   _--****--_
+;   _---**---_
+;   _---@----_
 ;   __________
-;   ____@_____
-  .word 0, 0, 360, 2880, 2925, 23400, 2925, 23400, 2925, 23400
-  .word 365, 23360, 45, 23040, 5, 20480, 0, 0, 6, 0
+  .word 0, 0, 1386, 11088, 2925, 23400, 2925, 23400, 2925, 23400
+  .word 1389, 23376, 1197, 23184, 1173, 21648, 1174, 9360, 0, 0
 
 ; ============================================================================
 ; CHEAT MODE: Left, Right, Left, Right, Up, Up, then Space.

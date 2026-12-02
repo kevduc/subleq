@@ -187,15 +187,15 @@ const LEVELS: Level[] = [
 
 const WIN_ART = [
   '__________',
-  '__**__**__',
+  '_-**--**-_',
   '_********_',
   '_********_',
   '_********_',
-  '__******__',
-  '___****___',
-  '____**____',
+  '_-******-_',
+  '_--****--_',
+  '_---**---_',
+  '_---@----_',
   '__________',
-  '____@_____',
 ];
 
 const CEL_FRAMES = 72;
@@ -451,13 +451,23 @@ describe('Crate Pusher ROM (sokoban.asm)', () => {
       seen.add(r.cpu.mem[heartPixel]);
     }
     expect(seen.size).toBe(2);
-    // Directions do nothing; Action plays again from level 1
+    // Walk around the heart, keeping the art intact.
+    const winStart = r.keeper();
     r.tap('up');
+    expect(r.keeper()).toBe(winStart); // heart blocks movement
+    r.tap('down');
+    expect(r.keeper()).toBe(winStart); // outer border blocks movement
+    r.tap('left');
+    r.tap('up');
+    expect(r.keeper()).toBe(winStart - 11);
     expect(r.sym('mode')).toBe(2);
+    expect(r.board()).toEqual(decode(WIN_ART).board);
+    // Action plays again from level 1.
     r.tap('action');
     expect(r.sym('mode')).toBe(0);
     expect(r.sym('level')).toBe(0);
     expect(r.board()).toEqual(decode(LEVELS[0].rows).board);
+    expect(Array.from(r.cpu.mem.slice(r.vram, r.vram + 1024))).toEqual(expectedScreen(LEVELS[0].rows, 0));
     expect(r.pip(0)).toEqual([YELLOW, YELLOW]);
     expect(r.pip(1)).toEqual([SLATE, SLATE]);
   });
