@@ -581,7 +581,7 @@ export const App: React.FC = () => {
             onClick={handleStepInstruction}
             title="Execute 1 SUBLEQ instruction"
           >
-            <SkipForward size={15} /> Step Instr
+            <SkipForward size={15} /> Step
           </button>
 
           <button
