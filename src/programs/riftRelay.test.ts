@@ -94,9 +94,14 @@ describe('Rift Relay ROM', () => {
     for (const [room, route] of routes.entries()) {
       expect(get('room')).toBe(room);
       const startEnemy = get('enemy_state');
+      const portal = get('hatch');
+      const portalFrame = [-192, -97, -95, -1, 1];
+      expect(portalFrame.map((offset) => cpu.mem[portal + offset])).toEqual([28, 28, 28, 28, 28]);
+      expect(cpu.mem[portal]).toBe(6);
+      let portalOpened = false;
       if (room === 2) {
         const spike = address('world') + 45 * 96 + 61;
-        expect([-96, -1, 0, 1].map((offset) => cpu.mem[spike + offset])).toEqual([8, 8, 8, 8]);
+        expect([-96, -1, 0, 1].map((offset) => cpu.mem[spike + offset])).toEqual([13, 13, 13, 13]);
       }
       for (const [step, command] of [...route].entries()) {
         const x = get('cam_x');
@@ -105,6 +110,11 @@ describe('Rift Relay ROM', () => {
         const playerY = get('py');
         move(command);
         if (get('room') !== room) break;
+        if (get('cells') === 3 && !portalOpened) {
+          expect(cpu.mem[portal]).toBe(11);
+          expect(portalFrame.map((offset) => cpu.mem[portal + offset])).toEqual([28, 28, 28, 28, 28]);
+          portalOpened = true;
+        }
         expect(Math.abs(get('px') - playerX), `station ${room + 1}, tick ${step + 1}, from (${playerX}, ${playerY})`).toBeLessThanOrEqual(1);
         if (step === 0) {
           expect(get('SND2_NOTE')).toBe(firstNotes[room]);
@@ -132,6 +142,7 @@ describe('Rift Relay ROM', () => {
         if (get('cam_y') < y) scrolling.add('up');
       }
       expect(get('room'), `station ${room + 1}, ended at (${get('px')}, ${get('py')}) with ${get('cells')} cells`).toBe(room + 1);
+      expect(portalOpened).toBe(true);
     }
     expect(scrolling).toEqual(new Set(['left', 'right', 'up', 'down']));
     expect(checkedLiftColors).toBe(true);

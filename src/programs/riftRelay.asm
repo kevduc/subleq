@@ -1,11 +1,11 @@
 ; @icon: 0CB-0B0-BC0
-; @desc: Explore six scrolling relay stations. Jump gaps, dodge patrols and collect three signal cells to unlock each hatch.
+; @desc: Explore six scrolling relay stations. Jump gaps, dodge patrols and collect three signal cells to unlock each portal.
 ; ============================================================================
 ; RIFT RELAY
 ; ============================================================================
 ; Left/Right or A/D: move. Space or Up: jump.
-; Gold cells power each hatch. Silver means locked, lime means open.
-; Avoid red floor patrols, green lift patrols, and spikes.
+; Gold cells power each portal. A silver center means locked, lime means open.
+; Avoid red floor patrols, green lift patrols, and lavender spikes.
 ; Falls and hits retry the station.
 ; The robot's four visible pixels are its collision box.
 ; The camera follows on both axes. Pips show charge (left) and station (right).
@@ -23,12 +23,14 @@
 .const SKY = 1
 .const TERRAIN = 5
 .const LOCKED = 6
-.const SPIKE = 8
+.const ENEMY_BODY = 8
 .const ENEMY = 9
 .const LIFT_BODY = 19
 .const LIFT_LENS = 27
 .const CELL = 10
 .const OPEN = 11
+.const SPIKE = 13
+.const PORTAL_FRAME = 28          ; cyan in VRAM, passable around the portal center
 .const CELL_TOP = 41
 .const CELL_RIGHT = 57
 .const CELL_BOTTOM = 73
@@ -295,13 +297,14 @@ check_contact:
   =1, contact, collect_center
   =1, contact, room_done
   =(LIFT_LENS - OPEN), contact, crash
+  =(PORTAL_FRAME - LIFT_LENS), contact, body_next
   ; The four rim IDs share the same displayed color. Their offsets lead
   ; back to the center so touching any gold pixel takes the entire cell.
   sprite_base, sprite_base
   Z, Z
   body_read, Z
   Z, sprite_base
-  =(CELL_TOP - LIFT_LENS), contact, collect_top
+  =(CELL_TOP - PORTAL_FRAME), contact, collect_top
   =16, contact, collect_right
   =16, contact, collect_bottom
   =-1, sprite_base
@@ -530,12 +533,12 @@ view_read:
   T, Z
   =0, Z, view_sky
   =15, Z, view_store
-  =(LIFT_LENS - 15), Z, view_lift
+  =(PORTAL_FRAME - 15), Z, view_tagged_color
   T, T
   =ENEMY, T                       ; pickup rims all display amber
   Z, Z, view_store
-view_lift:
-  =-16, T                         ; lift patrol colors carry a separate collision tag
+view_tagged_color:
+  =-16, T                         ; patrol and portal tags use the low palette color
   Z, Z, view_store
 view_sky:
   =SKY, T
@@ -1023,7 +1026,7 @@ robot_right_pixels:
 robot_left_pixels:
   .word -32, LENS, -31, BODY, 0, BODY, 1, BODY, -999
 enemy_pixels:
-  .word -WIDTH, ENEMY, 1 - WIDTH, ENEMY, 0, SPIKE, 1, SPIKE, -999
+  .word -WIDTH, ENEMY, 1 - WIDTH, ENEMY, 0, ENEMY_BODY, 1, ENEMY_BODY, -999
 lift_pixels:
   .word -WIDTH, LIFT_LENS, 1 - WIDTH, LIFT_LENS, 0, LIFT_BODY, 1, LIFT_BODY, -999
 enemy_erase_pixels:
@@ -1061,7 +1064,12 @@ dockline:
   .word world + 47 * WIDTH + 80, 1, CELL
   .word world + 47 * WIDTH + 81, 1, CELL_RIGHT
   .word world + 48 * WIDTH + 80, 1, CELL_BOTTOM
+  .word world + 46 * WIDTH + 93, 1, PORTAL_FRAME
+  .word world + 47 * WIDTH + 92, 1, PORTAL_FRAME
+  .word world + 47 * WIDTH + 94, 1, PORTAL_FRAME
+  .word world + 48 * WIDTH + 92, 1, PORTAL_FRAME
   .word world + 48 * WIDTH + 93, 1, LOCKED
+  .word world + 48 * WIDTH + 94, 1, PORTAL_FRAME
   .word 0
 dockline_patrols:
   .fill 12, 0
@@ -1097,8 +1105,13 @@ freight_lift:
   .word world + 33 * WIDTH + 78, 1, CELL_RIGHT
   .word world + 34 * WIDTH + 77, 1, CELL_BOTTOM
   .word world + 39 * WIDTH + 58, 2, ENEMY
-  .word world + 40 * WIDTH + 58, 2, SPIKE
+  .word world + 40 * WIDTH + 58, 2, ENEMY_BODY
+  .word world + 26 * WIDTH + 93, 1, PORTAL_FRAME
+  .word world + 27 * WIDTH + 92, 1, PORTAL_FRAME
+  .word world + 27 * WIDTH + 94, 1, PORTAL_FRAME
+  .word world + 28 * WIDTH + 92, 1, PORTAL_FRAME
   .word world + 28 * WIDTH + 93, 1, LOCKED
+  .word world + 28 * WIDTH + 94, 1, PORTAL_FRAME
   .word 0
 freight_lift_patrols:
   .word world + 40 * WIDTH + 58, world + 40 * WIDTH + 55, world + 40 * WIDTH + 62, 1
@@ -1147,10 +1160,15 @@ relay_spine:
   .word world + 18 * WIDTH + 24, 1, SPIKE
   .word world + 19 * WIDTH + 23, 3, SPIKE
   .word world + 48 * WIDTH + 49, 2, ENEMY
-  .word world + 49 * WIDTH + 49, 2, SPIKE
+  .word world + 49 * WIDTH + 49, 2, ENEMY_BODY
   .word world + 37 * WIDTH + 70, 2, LIFT_LENS
   .word world + 38 * WIDTH + 70, 2, LIFT_BODY
+  .word world + 15 * WIDTH + 3, 1, PORTAL_FRAME
+  .word world + 16 * WIDTH + 2, 1, PORTAL_FRAME
+  .word world + 16 * WIDTH + 4, 1, PORTAL_FRAME
+  .word world + 17 * WIDTH + 2, 1, PORTAL_FRAME
   .word world + 17 * WIDTH + 3, 1, LOCKED
+  .word world + 17 * WIDTH + 4, 1, PORTAL_FRAME
   .word 0
 relay_spine_patrols:
   .word world + 49 * WIDTH + 49, world + 49 * WIDTH + 46, world + 49 * WIDTH + 52, 1
@@ -1200,10 +1218,15 @@ lower_circuit:
   .word world + 55 * WIDTH + 73, 1, SPIKE
   .word world + 56 * WIDTH + 72, 3, SPIKE
   .word world + 49 * WIDTH + 50, 2, ENEMY
-  .word world + 50 * WIDTH + 50, 2, SPIKE
+  .word world + 50 * WIDTH + 50, 2, ENEMY_BODY
   .word world + 42 * WIDTH + 80, 2, LIFT_LENS
   .word world + 43 * WIDTH + 80, 2, LIFT_BODY
+  .word world + 23 * WIDTH + 94, 1, PORTAL_FRAME
+  .word world + 24 * WIDTH + 93, 1, PORTAL_FRAME
+  .word world + 24 * WIDTH + 95, 1, PORTAL_FRAME
+  .word world + 25 * WIDTH + 93, 1, PORTAL_FRAME
   .word world + 25 * WIDTH + 94, 1, LOCKED
+  .word world + 25 * WIDTH + 95, 1, PORTAL_FRAME
   .word 0
 lower_circuit_patrols:
   .word world + 50 * WIDTH + 50, world + 50 * WIDTH + 49, world + 50 * WIDTH + 52, 1
@@ -1257,12 +1280,17 @@ switchyard:
   .word world + 9 * WIDTH + 20, 1, SPIKE
   .word world + 10 * WIDTH + 19, 3, SPIKE
   .word world + 39 * WIDTH + 57, 2, ENEMY
-  .word world + 40 * WIDTH + 57, 2, SPIKE
+  .word world + 40 * WIDTH + 57, 2, ENEMY_BODY
   .word world + 28 * WIDTH + 83, 2, ENEMY
-  .word world + 29 * WIDTH + 83, 2, SPIKE
+  .word world + 29 * WIDTH + 83, 2, ENEMY_BODY
   .word world + 22 * WIDTH + 43, 2, LIFT_LENS
   .word world + 23 * WIDTH + 43, 2, LIFT_BODY
+  .word world + 5 * WIDTH + 3, 1, PORTAL_FRAME
+  .word world + 6 * WIDTH + 2, 1, PORTAL_FRAME
+  .word world + 6 * WIDTH + 4, 1, PORTAL_FRAME
+  .word world + 7 * WIDTH + 2, 1, PORTAL_FRAME
   .word world + 7 * WIDTH + 3, 1, LOCKED
+  .word world + 7 * WIDTH + 4, 1, PORTAL_FRAME
   .word 0
 switchyard_patrols:
   .word world + 40 * WIDTH + 57, world + 40 * WIDTH + 54, world + 40 * WIDTH + 59, 1
@@ -1328,12 +1356,17 @@ beacon_crown:
   .word world + 7 * WIDTH + 76, 1, SPIKE
   .word world + 8 * WIDTH + 75, 3, SPIKE
   .word world + 54 * WIDTH + 24, 2, ENEMY
-  .word world + 55 * WIDTH + 24, 2, SPIKE
+  .word world + 55 * WIDTH + 24, 2, ENEMY_BODY
   .word world + 32 * WIDTH + 76, 2, ENEMY
-  .word world + 33 * WIDTH + 76, 2, SPIKE
+  .word world + 33 * WIDTH + 76, 2, ENEMY_BODY
   .word world + 8 * WIDTH + 67, 2, LIFT_LENS
   .word world + 9 * WIDTH + 67, 2, LIFT_BODY
+  .word world + 6 * WIDTH + 93, 1, PORTAL_FRAME
+  .word world + 7 * WIDTH + 92, 1, PORTAL_FRAME
+  .word world + 7 * WIDTH + 94, 1, PORTAL_FRAME
+  .word world + 8 * WIDTH + 92, 1, PORTAL_FRAME
   .word world + 8 * WIDTH + 93, 1, LOCKED
+  .word world + 8 * WIDTH + 94, 1, PORTAL_FRAME
   .word 0
 beacon_crown_patrols:
   .word world + 55 * WIDTH + 24, world + 55 * WIDTH + 22, world + 55 * WIDTH + 28, 1
