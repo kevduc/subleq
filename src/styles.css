@@ -251,6 +251,12 @@ textarea {
   background: var(--bg-3);
 }
 
+.export-menu {
+  width: max-content;
+  min-width: min(220px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+}
+
 /* Transport bar */
 .transport-bar {
   flex-shrink: 0;

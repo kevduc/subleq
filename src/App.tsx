@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Play,
   Pause,
@@ -186,8 +186,28 @@ export const App: React.FC = () => {
   const [isDragOver, setIsDragOver] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const soundRef = useRef<SoundOutput>(new SoundOutput());
   const resetRef = useRef<() => void>(() => {});
+
+  useLayoutEffect(() => {
+    if (!exportMenuOpen) return;
+    const menu = exportMenuRef.current;
+    const anchor = menu?.parentElement;
+    if (!menu || !anchor) return;
+
+    const fitMenu = () => {
+      const gutter = 8;
+      const rightEdge = document.documentElement.clientWidth - gutter;
+      const anchorRight = anchor.getBoundingClientRect().right;
+      const menuWidth = menu.getBoundingClientRect().width;
+      const menuRight = Math.max(gutter + menuWidth, Math.min(anchorRight, rightEdge));
+      menu.style.right = `${anchorRight - menuRight}px`;
+    };
+    fitMenu();
+    window.addEventListener('resize', fitMenu);
+    return () => window.removeEventListener('resize', fitMenu);
+  }, [exportMenuOpen]);
 
   // ROMs that expose AUTOPLAY_STATE let the host request takeover even for
   // keyboard keys that have no corresponding arcade input register.
@@ -913,11 +933,13 @@ ${formatRawWords(compiled.words)}`,
               type="button"
               className="btn-secondary btn-sm"
               onClick={() => setExportMenuOpen((v) => !v)}
+              aria-expanded={exportMenuOpen}
+              aria-controls={exportMenuOpen ? 'export-menu' : undefined}
             >
               <Upload size={14} /> Export ▾
             </button>
             {exportMenuOpen && (
-              <div className="dropdown-menu" onMouseLeave={() => setExportMenuOpen(false)}>
+              <div id="export-menu" ref={exportMenuRef} className="dropdown-menu export-menu" onMouseLeave={() => setExportMenuOpen(false)}>
                 <button type="button" onClick={() => handleExport('asm')}>
                   Export Assembly (<code>.asm</code>)
                 </button>
