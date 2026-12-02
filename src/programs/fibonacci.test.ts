@@ -56,17 +56,17 @@ describe('Fibonacci Explorer ROM', () => {
     expect(n()).toBe(16);
   });
 
-  it('stack mode draws every bar as F(k-1) cyan followed by F(k-2) magenta', () => {
+  it('stack mode shows F(n-1) and F(n-2) above a sum line, and F(n) built from both', () => {
     const { row, tap } = boot();
     tap('action');
-    // F(8) = 21 = 13 + 8
-    expect(row(1).slice(0, 13).every((c) => c === 12)).toBe(true);
-    expect(row(1).slice(13, 21).every((c) => c === 14)).toBe(true);
-    expect(row(0)[31]).toBe(14); // stack marker
-    // F(9) = 34 = 21 + 13 across rows 3-4
-    const bar = [...row(3), ...row(4)].slice(0, 34);
-    expect(bar.filter((c) => c === 12)).toHaveLength(fib(8));
-    expect(bar.filter((c) => c === 14)).toHaveLength(fib(7));
+    // n = 8: F(7) = 13 cyan, F(6) = 8 magenta, sum line, then 13 cyan + 8 magenta = F(8) = 21
+    expect(row(1).filter((c) => c === 12)).toHaveLength(fib(7));
+    expect(row(3).filter((c) => c === 14)).toHaveLength(fib(6));
+    expect(row(5).every((c) => c === 5)).toBe(true);
+    expect(row(7).slice(0, 13).every((c) => c === 12)).toBe(true);
+    expect(row(7).slice(13, 21).every((c) => c === 14)).toBe(true);
+    expect(row(7).slice(21).every((c) => c === 0)).toBe(true);
+    expect(row(0).slice(8).every((c) => c === 0)).toBe(true); // no stray marker pixels
     tap('action');
     expect(row(1).filter((c) => c === 10)).toHaveLength(21);
   });

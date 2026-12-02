@@ -169,9 +169,13 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
                     autoFocus
                     onChange={(e) => setEditValue(e.target.value)}
                     onKeyDown={(e) => {
+                      // Keys typed here belong to this field: never let them reach the arcade controls
+                      e.stopPropagation();
+                      if (e.key === 'Enter' || e.key === 'Escape') e.preventDefault();
                       if (e.key === 'Enter') commitEdit();
                       if (e.key === 'Escape') setEditingAddr(null);
                     }}
+                    onKeyUp={(e) => e.stopPropagation()}
                   />
                   <button type="button" className="mem-mini-btn" onClick={commitEdit} title="Save">
                     <Check size={11} />

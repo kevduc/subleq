@@ -92,3 +92,25 @@ describe('top bar ROM icon', () => {
     expect(container.querySelector('.icon-warning-pill')).toBeNull();
   }, 60_000);
 });
+
+describe('keyboard focus', () => {
+  it('pressing Enter to confirm a memory cell edit does not press Action', async () => {
+    localStorage.clear();
+    const { container } = render(<App />);
+    const actionPad = () => container.querySelector('.pad-action') as HTMLElement;
+    const cell = container.querySelector('button.mem-cell') as HTMLButtonElement;
+    await act(async () => {
+      fireEvent.click(cell);
+    });
+    const input = container.querySelector('.mem-inline-input') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    await act(async () => {
+      fireEvent.change(input, { target: { value: '42' } });
+    });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    });
+    expect(container.querySelector('.mem-inline-input')).toBeNull(); // edit committed
+    expect(actionPad().className).not.toContain('pressed');
+  });
+});
