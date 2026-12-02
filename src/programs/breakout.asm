@@ -140,18 +140,18 @@ after_r6_wait:
   NEG_3, lives               ; 3 lives
 
   score_x, score_x
-  NEG_8, score_x             ; HUD score bar starts at x = 8 on Row 0
+  =-4, score_x               ; HUD score bar starts at x = 4 on Row 0
 
-  ; Draw best-score shadow pips (Deep Navy 1) on Row 0 for x = 8 .. best_x - 1.
+  ; Draw best-score shadow pips (Slate 5) on Row 0 for x = 4 .. best_x - 1.
   ; best_x lives in RAM, so it survives game restarts until a full CPU reset.
   ptr, ptr
   NEG_VRAM, ptr
-  NEG_8, ptr                 ; ptr = VRAM + 8
+  =-4, ptr                   ; ptr = VRAM + 4
   count, count
   Z, Z
   best_x, Z
   Z, count                   ; count = best_x
-  EIGHT, count, best_done    ; count = best_x - 8; nothing to draw if <= 0
+  =4, count, best_done       ; count = best_x - 4; nothing to draw if <= 0
 best_loop:
   bs_op + 1, bs_op + 1
   Z, Z
@@ -164,10 +164,10 @@ bs_op:
   Z, Z, best_loop
 best_done:
 
-  ; Draw 3 Crimson life pips at (1,0), (3,0), (5,0)
+  ; Draw 3 Crimson life pips packed at (0,0), (1,0), (2,0)
+  NEG_8, VRAM + 0
   NEG_8, VRAM + 1
-  NEG_8, VRAM + 3
-  NEG_8, VRAM + 5
+  NEG_8, VRAM + 2
 
   ; Center paddle at x = 13 (width 6 -> 13..18)
   paddle_x, paddle_x
@@ -381,6 +381,13 @@ serve_pressed:
   =0, T1, do_serve           ; held now but not last frame -> serve
   Z, Z, draw_ball_and_sync
 do_serve:
+  ; sound: rising "pew" as the ball leaves the paddle
+  SND1_NOTE, SND1_NOTE
+  =-59, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-9, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-5, SND1_LEN
   stuck, stuck
   ball_dy, ball_dy
   =1, ball_dy                ; up
@@ -686,13 +693,13 @@ ball_missed:
   T1, T1
   NEG_2, T1
   lives, T1, erase_life_2    ; lives >= 2
-  VRAM + 1, VRAM + 1
+  VRAM + 0, VRAM + 0
   Z, Z, after_life_pip
 erase_life_3:
-  VRAM + 5, VRAM + 5
+  VRAM + 2, VRAM + 2
   Z, Z, after_life_pip
 erase_life_2:
-  VRAM + 3, VRAM + 3
+  VRAM + 1, VRAM + 1
 
 after_life_pip:
   ; sound: life lost: low buzz (C3)
@@ -1455,7 +1462,7 @@ NEG_31:     .word -31
 NEG_32:     .word -32
 NEG_1024:   .word -1024
 NEG_COL_WALL: .word -6
-NEG_BEST_COL: .word -1
+NEG_BEST_COL: .word -5
 
 NEG_VRAM:   .word -VRAM
 NEG_ROW1:   .word -(VRAM + 32)
@@ -1530,8 +1537,8 @@ plot_c:     .word 0
 peek_val:   .word 0
 bricks_left:.word 32
 lives:      .word 3
-score_x:    .word 8
-best_x:     .word 8
+score_x:    .word 4
+best_x:     .word 4
 neg_banner: .word 0
 neg_curtain: .word 0
 cur_ptr:    .word 0

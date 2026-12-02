@@ -179,10 +179,10 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
       '..101.111.110..', '..101.010.101..', '..111.010.101..', '..111.010.101..', '..101.111.101..',
     ].map((r) => r.replace(/0/g, '.')));
 
-    const scorePips = sym('score_x') - 8;
+    const scorePips = sym('score_x') - 4;
     expect(scorePips).toBeGreaterThan(0);
     // Score pips on Row 0 survive the whole game over sequence
-    for (let x = 8; x < 8 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(12);
+    for (let x = 4; x < 4 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(12);
     expect(sym('best_x')).toBe(sym('score_x'));
 
     // Restart: best score drawn as navy shadow pips, fresh score starts on top
@@ -193,9 +193,9 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     for (let f = 0; f < 90; f++) cpu.runSlice(100_000);
     expect(sym('lives')).toBe(3);
     expect(sym('stuck')).toBe(1); // new game: ball waits on the paddle again
-    const newPips = sym('score_x') - 8;
-    for (let x = 8 + newPips; x < 8 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(1);
-    expect(cpu.mem[vram + 8 + scorePips]).toBe(0);
+    const newPips = sym('score_x') - 4;
+    for (let x = 4 + newPips; x < 4 + scorePips; x++) expect(cpu.mem[vram + x]).toBe(5);
+    expect(cpu.mem[vram + 4 + scorePips]).toBe(0);
   });
 
   it('Breakout plays sound effects: intro theme, paddle/brick blips, a low tone and a ready tune on a lost life', () => {
