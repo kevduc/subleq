@@ -91,12 +91,13 @@ describe('Rift Relay ROM', () => {
     const tempos = [22, 18, 16, 25, 12, 14];
     const scrolling = new Set<string>();
     let checkedLiftColors = false;
+    let checkedPortalColor = false;
     for (const [room, route] of routes.entries()) {
       expect(get('room')).toBe(room);
       const startEnemy = get('enemy_state');
       const portal = get('hatch');
       const portalFrame = [-192, -97, -95, -1, 1];
-      expect(portalFrame.map((offset) => cpu.mem[portal + offset])).toEqual([28, 28, 28, 28, 28]);
+      expect(portalFrame.map((offset) => cpu.mem[portal + offset])).toEqual([30, 30, 30, 30, 30]);
       expect(cpu.mem[portal]).toBe(6);
       let portalOpened = false;
       if (room === 2) {
@@ -112,8 +113,16 @@ describe('Rift Relay ROM', () => {
         if (get('room') !== room) break;
         if (get('cells') === 3 && !portalOpened) {
           expect(cpu.mem[portal]).toBe(11);
-          expect(portalFrame.map((offset) => cpu.mem[portal + offset])).toEqual([28, 28, 28, 28, 28]);
+          expect(portalFrame.map((offset) => cpu.mem[portal + offset])).toEqual([30, 30, 30, 30, 30]);
           portalOpened = true;
+        }
+        if (room === 0 && !checkedPortalColor) {
+          const roofX = 93 - get('cam_x');
+          const roofY = 46 - get('cam_y');
+          if (roofX < 32 && roofY > 0 && roofY < 32) {
+            expect(pixel(roofX, roofY)).toBe(14);
+            checkedPortalColor = true;
+          }
         }
         expect(Math.abs(get('px') - playerX), `station ${room + 1}, tick ${step + 1}, from (${playerX}, ${playerY})`).toBeLessThanOrEqual(1);
         if (step === 0) {
@@ -146,6 +155,7 @@ describe('Rift Relay ROM', () => {
     }
     expect(scrolling).toEqual(new Set(['left', 'right', 'up', 'down']));
     expect(checkedLiftColors).toBe(true);
+    expect(checkedPortalColor).toBe(true);
     expect([pixel(29, 0), pixel(30, 0), pixel(31, 0)]).toEqual([11, 11, 11]);
     expect(pixel(1, 6)).toBe(11); // WIN banner
     expect(pixel(16, 21)).toBe(15); // starting pose

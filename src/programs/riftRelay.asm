@@ -30,7 +30,7 @@
 .const CELL = 10
 .const OPEN = 11
 .const SPIKE = 13
-.const PORTAL_FRAME = 28          ; cyan in VRAM, passable around the portal center
+.const PORTAL_FRAME = 30          ; magenta in VRAM, passable around the portal center
 .const CELL_TOP = 41
 .const CELL_RIGHT = 57
 .const CELL_BOTTOM = 73
