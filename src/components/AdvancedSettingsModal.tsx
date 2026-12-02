@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   X,
   Settings,
@@ -50,6 +50,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   onClose,
   onApply,
 }) => {
+  const formId = useId();
   const [ramKbInput, setRamKbInput] = useState<string>(String(settings.memSize / WORDS_PER_KB));
   const [strictMmio, setStrictMmio] = useState<boolean>(settings.strictReadOnlyMmio);
   const [watchdogInput, setWatchdogInput] = useState<string>(String(settings.watchdogCycles));
@@ -166,7 +167,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal-card"
+        className="modal-card settings-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="adv-modal-title"
@@ -184,7 +185,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="modal-body">
+        <form id={formId} onSubmit={handleSubmit} className="modal-body">
           {/* ---------------------------------------------------------------- Memory */}
           <section className="settings-section">
             <h3 className="settings-section-title">
@@ -391,22 +392,22 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               </div>
             )}
           </section>
-
-          {applyError && <div className="field-error-box">{applyError}</div>}
-
-          <div className="modal-footer">
-            <button type="button" className="btn-secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={!memValidation.valid || !watchdogValid || !fitsCurrentProgram || invalidAiModel}
-            >
-              Apply
-            </button>
-          </div>
         </form>
+
+        <div className="modal-footer">
+          {applyError && <div className="field-error-box" role="alert">{applyError}</div>}
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form={formId}
+            className="btn-primary"
+            disabled={!memValidation.valid || !watchdogValid || !fitsCurrentProgram || invalidAiModel}
+          >
+            Apply
+          </button>
+        </div>
       </div>
     </div>
   );
