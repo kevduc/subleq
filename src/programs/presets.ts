@@ -8,6 +8,7 @@ import sokobanAsm from './sokoban.asm?raw';
 import mazeRunnerAsm from './mazeRunner.asm?raw';
 import beeGardenAsm from './beeGarden.asm?raw';
 import snakeAsm from './snake.asm?raw';
+import droneSiegeAsm from './droneSiege.asm?raw';
 import { romDescription } from '../core/romMeta';
 
 export interface ProgramEntry {
@@ -79,6 +80,17 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     category: 'Games',
     description: romDescription(sokobanAsm),
     source: sokobanAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:drone-siege',
+    name: 'Drone Siege',
+    category: 'Games',
+    minMemSize: 8192, // ~3.1K words: just over what 16 KB of RAM leaves for programs
+    description: romDescription(droneSiegeAsm),
+    source: droneSiegeAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
