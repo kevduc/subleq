@@ -31,7 +31,6 @@ import {
   triggerDownload,
 } from './storage/importExport';
 import {
-  ClockSpeedId,
   EmulatorSettings,
   deleteUserProgram,
   listSavedPrograms,
@@ -59,15 +58,6 @@ import {
   resolveRomIcon,
   setSourceRomIcon,
 } from './core/romIcon';
-
-const CLOCK_OPTIONS: Array<{ id: ClockSpeedId; label: string }> = [
-  { id: '1hz', label: '1 Hz (Watch Step)' },
-  { id: '10hz', label: '10 Hz (Slow)' },
-  { id: '250hz', label: '250 Hz' },
-  { id: '5khz', label: '5 kHz' },
-  { id: 'vblank60', label: '60 Hz VSync (Arcade)' },
-  { id: 'turbo', label: 'Turbo (4×)' },
-];
 
 function isTypingElement(el: EventTarget | Element | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -805,21 +795,6 @@ ${formatRawWords(compiled.words)}`,
           </button>
         </div>
 
-        <div className="speed-selector">
-          <label htmlFor="clock-select">Clock:</label>
-          <select
-            id="clock-select"
-            value={settings.clockSpeed}
-            onChange={(e) => updateSettings({ clockSpeed: e.target.value as ClockSpeedId })}
-          >
-            {CLOCK_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
         <div className="cpu-telemetry mono">
           <span>
             PC:{' '}
@@ -863,6 +838,8 @@ ${formatRawWords(compiled.words)}`,
           renderTick={renderTick}
           showPixelGrid={settings.showPixelGrid}
           onToggleGrid={() => updateSettings({ showPixelGrid: !settings.showPixelGrid })}
+          clockSpeed={settings.clockSpeed}
+          onClockChange={(clockSpeed) => updateSettings({ clockSpeed })}
           soundMuted={settings.soundMuted}
           onToggleSound={() => {
             soundRef.current.unlock();

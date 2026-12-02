@@ -1868,3 +1868,25 @@ a:hover {
   right: auto;
   left: 0;
 }
+
+/* Clock speed picker inside the monitor's LIVE pill */
+.status-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.badge-select {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  padding: 0 2px;
+  cursor: pointer;
+  outline: none;
+}
+
+.badge-select option {
+  background: var(--bg-2);
+  color: var(--text-main);
+}

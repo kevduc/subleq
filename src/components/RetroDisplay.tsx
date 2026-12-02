@@ -1,6 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
 import { CpuStatus, InputState, SubleqCPU } from '../core/cpu';
+import { ClockSpeedId } from '../storage/programStore';
+
+/** CPU clock choices, shown inside the monitor's status pill. */
+const CLOCK_OPTIONS: Array<{ id: ClockSpeedId; label: string }> = [
+  { id: '1hz', label: '1 Hz' },
+  { id: '10hz', label: '10 Hz' },
+  { id: '250hz', label: '250 Hz' },
+  { id: '5khz', label: '5 kHz' },
+  { id: 'vblank60', label: '60 Hz' },
+  { id: 'turbo', label: 'Turbo ×4' },
+];
 import { DISPLAY_HEIGHT, DISPLAY_WIDTH, formatHexAddr } from '../core/memoryMap';
 import { RETRO_PALETTE } from '../core/palette';
 
@@ -11,6 +22,8 @@ interface RetroDisplayProps {
   onToggleGrid: () => void;
   soundMuted: boolean;
   onToggleSound: () => void;
+  clockSpeed: ClockSpeedId;
+  onClockChange: (speed: ClockSpeedId) => void;
   onInputChange: (patch: Partial<InputState>) => void;
 }
 
@@ -25,6 +38,8 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
   onToggleGrid,
   soundMuted,
   onToggleSound,
+  clockSpeed,
+  onClockChange,
   onInputChange,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -103,10 +118,10 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
   };
 
   const statusLabel: Record<CpuStatus, { text: string; cls: string }> = {
-    RUNNING: { text: 'LIVE 60Hz', cls: 'badge-running' },
+    RUNNING: { text: 'LIVE', cls: 'badge-running' },
     PAUSED: { text: 'PAUSED', cls: 'badge-paused' },
-    HALTED: { text: 'HALTED (PC = -1)', cls: 'badge-halted' },
-    FAULT: { text: 'CPU FAULT', cls: 'badge-fault' },
+    HALTED: { text: 'HALTED', cls: 'badge-halted' },
+    FAULT: { text: 'FAULT', cls: 'badge-fault' },
   };
 
   const badge = statusLabel[cpu.status];
@@ -169,7 +184,27 @@ export const RetroDisplay: React.FC<RetroDisplayProps> = ({
           >
             {soundMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
-          <span className={`status-badge ${badge.cls}`}>{badge.text}</span>
+          <span className={`status-badge status-clock ${badge.cls}`}>
+            {badge.text}
+            {cpu.status === 'RUNNING' && (
+              <>
+                {' ·'}
+                <select
+                  className="badge-select"
+                  value={clockSpeed}
+                  onChange={(e) => onClockChange(e.target.value as ClockSpeedId)}
+                  aria-label="CPU clock speed"
+                  title="CPU clock speed"
+                >
+                  {CLOCK_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+          </span>
           <button
             type="button"
             className="btn-icon"
