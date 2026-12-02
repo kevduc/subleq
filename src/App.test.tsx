@@ -157,3 +157,27 @@ describe('unsaved changes', () => {
     expect(queryByText('Unsaved changes')).toBeNull();
   });
 });
+
+describe('ROM icon editor', () => {
+  it('paints a cell and writes the @icon line into the code', async () => {
+    cleanup();
+    localStorage.clear();
+    const { container, getByText } = render(<App />);
+    const editor = container.querySelector('textarea.editor-textarea') as HTMLTextAreaElement;
+    await act(async () => {
+      fireEvent.click(container.querySelector('.program-bar .rom-icon-grid')!);
+    });
+    const swatches = container.querySelectorAll('.icon-editor-swatch');
+    await act(async () => {
+      fireEvent.click(swatches[7]); // white
+    });
+    await act(async () => {
+      fireEvent.click(container.querySelectorAll('.icon-editor-cell')[0]);
+    });
+    await act(async () => {
+      fireEvent.click(getByText('Apply'));
+    });
+    expect(container.querySelector('.icon-editor')).toBeNull();
+    expect(editor.value).toMatch(/@icon:\s*7/);
+  });
+});

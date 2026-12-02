@@ -1919,3 +1919,77 @@ a:hover {
   background: var(--bg-2);
   color: var(--text-muted);
 }
+
+/* ROM icon editor (popup under the top-bar icon) */
+.icon-editor-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.icon-editor {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  width: 236px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-bright);
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.icon-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: 4px;
+  padding: 6px;
+  background: #050609;
+  border-radius: 6px;
+  align-self: center;
+}
+
+.icon-editor-cell {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.icon-editor-cell:hover {
+  border-color: var(--accent);
+}
+
+.icon-editor-palette {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.icon-editor-swatch {
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.icon-editor-swatch.active {
+  outline: 2px solid var(--text-main);
+  outline-offset: 1px;
+}
+
+.icon-editor-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.icon-editor-spacer {
+  flex: 1;
+}

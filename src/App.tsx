@@ -46,6 +46,7 @@ import { FaultBanner } from './components/FaultBanner';
 import { MemoryInspector } from './components/MemoryInspector';
 import { ProgramLibraryModal } from './components/ProgramLibraryModal';
 import { AiAssistModal } from './components/AiAssistModal';
+import { IconEditor } from './components/IconEditor';
 import { RetroDisplay } from './components/RetroDisplay';
 import { RomIconBadge } from './components/RomIconBadge';
 import { SoundOutput, readSoundChannels } from './core/soundOutput';
@@ -148,6 +149,7 @@ export const App: React.FC = () => {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [isAiOpen, setIsAiOpen] = useState(false);
+  const [isIconEditorOpen, setIsIconEditorOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
@@ -352,9 +354,6 @@ export const App: React.FC = () => {
     setEditorSource(next);
   };
 
-  const handleRerollIcon = () => {
-    applySourceRewrite(setSourceRomIcon(editorSource, generateRandomRomIcon()));
-  };
 
   const handleSaveLocal = async () => {
     const cleanTitle = programTitle.trim() || 'Untitled SUBLEQ Program';
@@ -614,16 +613,21 @@ ${formatRawWords(compiled.words)}`,
         </div>
 
         <div className="program-bar">
-          <RomIconBadge
-            icon={activeIcon}
-            size={30}
-            onClick={activeProgram.builtIn ? undefined : handleRerollIcon}
-            title={
-              activeProgram.builtIn
-                ? 'ROM icon'
-                : 'ROM icon (stored as an @icon comment in the source). Click to re-roll.'
-            }
-          />
+          <div className="icon-editor-anchor">
+            <RomIconBadge
+              icon={activeIcon}
+              size={30}
+              onClick={() => setIsIconEditorOpen((v) => !v)}
+              title="Edit the ROM icon (saved as an @icon line in the code)"
+            />
+            {isIconEditorOpen && (
+              <IconEditor
+                icon={activeIcon}
+                onApply={(icon) => applySourceRewrite(setSourceRomIcon(editorSource, icon))}
+                onClose={() => setIsIconEditorOpen(false)}
+              />
+            )}
+          </div>
           <input
             type="text"
             className="program-title-input"
