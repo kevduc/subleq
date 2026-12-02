@@ -904,6 +904,12 @@ apply_cand_y:
 
   ; --- 9. Draw Ball (Solar Yellow 10) & VBlank Sync ---
 draw_ball_and_sync:
+  ; every frame: all bricks gone (side or vertical hit) -> win
+  T1, T1
+  Z, Z
+  bricks_left, Z
+  Z, T1
+  =0, T1, win_screen
   plot_x, plot_x
   Z, Z
   ball_x, Z

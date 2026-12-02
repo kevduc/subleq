@@ -292,6 +292,11 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
     }
     expect(sym('bricks_left')).toBe(0);
     expect(sym('lives')).toBe(3); // never missed
+    // ...and the game actually ends: YOU WIN with a full score bar
+    for (let f = 0; f < 150; f++) cpu.runSlice(100_000);
+    const v = cpu.layout.vramBase;
+    expect(Array.from(cpu.mem.slice(v + 4, v + 32)).every((c) => c === 12)).toBe(true);
+    expect(cpu.mem[v + 10 * 32 + 10]).toBe(10); // Y of YOU
   });
 
   it('loading a ROM only ever raises the memory size to its minimum', () => {
