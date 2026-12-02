@@ -1,4 +1,5 @@
 ; @icon: 600-AA0-CCE
+; @desc: Fibonacci numbers as pixel bars. Left/Right step through n; Space shows F(n-1) + F(n-2).
 ; ============================================================================
 ; FIBONACCI EXPLORER
 ; ============================================================================

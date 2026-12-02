@@ -1,4 +1,5 @@
 ; @icon: 89A-9AB-ABC
+; @desc: Animated 16-color raster waves. Left/Right change scroll; hold Space to flip the angle.
 ; ============================================================================
 ; INTERACTIVE 16-COLOR RASTER PLASMA
 ; ============================================================================

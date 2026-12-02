@@ -1,4 +1,5 @@
 ; @icon: C0E-0A0-E0C
+; @desc: Non-repeating Lissajous prism tapestry. Left/Right steer; hold Space to pause.
 ; ============================================================================
 ; INTERACTIVE PRISM WEAVER (SUBLEQ Lissajous Graphics)
 ; ============================================================================

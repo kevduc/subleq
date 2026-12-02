@@ -1,4 +1,5 @@
 ; @icon: A0A-0A0-98E
+; @desc: Trigger real CPU faults on demand: Left, Space and Right each raise a different one.
 ; ============================================================================
 ; INTERACTIVE HARDWARE FAULT TESTER
 ; ============================================================================

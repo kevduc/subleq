@@ -49,6 +49,7 @@ import { ProgramLibraryModal } from './components/ProgramLibraryModal';
 import { RetroDisplay } from './components/RetroDisplay';
 import { RomIconBadge } from './components/RomIconBadge';
 import { SoundOutput, readSoundChannels } from './core/soundOutput';
+import { romDescription } from './core/romMeta';
 import {
   ensureSourceHasRomIcon,
   formatIconComment,
@@ -366,7 +367,7 @@ export const App: React.FC = () => {
     const saved = await saveUserProgram({
       id,
       name: cleanTitle,
-      description: `Custom SUBLEQ program`,
+      description: romDescription(source) || 'Custom SUBLEQ program',
       source,
       builtIn: false,
       autoRun: true,
@@ -387,7 +388,7 @@ export const App: React.FC = () => {
     const saved = await saveUserProgram({
       id: `user:${Date.now()}`,
       name: cleanTitle,
-      description: 'Saved copy',
+      description: romDescription(source) || 'Saved copy',
       source,
       builtIn: false,
       autoRun: true,
@@ -419,7 +420,7 @@ export const App: React.FC = () => {
       const newProg: ProgramEntry = {
         id: `imported:${Date.now()}`,
         name: imported.name,
-        description: imported.description,
+        description: romDescription(imported.source) || imported.description,
         source: ensureSourceHasRomIcon(imported.source).source,
         builtIn: false,
         autoRun: true,

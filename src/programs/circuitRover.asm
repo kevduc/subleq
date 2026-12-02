@@ -1,4 +1,5 @@
 ; @icon: DDD-C58-DDD
+; @desc: Maze chase: sweep up sparks, dodge the drones. Arrows steer; Space pauses.
 ; ============================================================================
 ; CIRCUIT ROVER  -  a maze-chase game in 100% SUBLEQ
 ; ============================================================================

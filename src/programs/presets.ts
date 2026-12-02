@@ -5,6 +5,7 @@ import fibonacciAsm from './fibonacci.asm?raw';
 import faultDemoAsm from './faultDemo.asm?raw';
 import circuitRoverAsm from './circuitRover.asm?raw';
 import sokobanAsm from './sokoban.asm?raw';
+import { romDescription } from '../core/romMeta';
 
 export interface ProgramEntry {
   id: string;
@@ -43,7 +44,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     name: 'Breakout',
     category: 'Games',
     minMemSize: 8192, // music, text and effects need ~3.4K words of program RAM
-    description: 'Classic brick breaker with music. Left/Right move the paddle; Space serves the ball.',
+    description: romDescription(breakoutAsm),
     source: breakoutAsm,
     builtIn: true,
     autoRun: true,
@@ -53,7 +54,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:circuit-rover',
     name: 'Circuit Rover',
     category: 'Games',
-    description: 'Maze chase: sweep up sparks, dodge the drones. Arrows steer; Space pauses.',
+    description: romDescription(circuitRoverAsm),
     source: circuitRoverAsm,
     builtIn: true,
     autoRun: true,
@@ -63,7 +64,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:crate-pusher',
     name: 'Crate Pusher',
     category: 'Games',
-    description: 'Box-pushing puzzle with 10 levels. Arrows walk and push; Space restarts the level.',
+    description: romDescription(sokobanAsm),
     source: sokobanAsm,
     builtIn: true,
     autoRun: true,
@@ -73,7 +74,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:bouncer',
     name: 'Prism Weaver',
     category: 'Demos',
-    description: 'Non-repeating Lissajous prism tapestry. Left/Right steer; hold Space to pause.',
+    description: romDescription(bouncerAsm),
     source: bouncerAsm,
     builtIn: true,
     autoRun: true,
@@ -83,7 +84,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:palette',
     name: '16-Color Plasma',
     category: 'Demos',
-    description: 'Animated 16-color raster waves. Left/Right change scroll; hold Space to flip the angle.',
+    description: romDescription(paletteAsm),
     source: paletteAsm,
     builtIn: true,
     autoRun: true,
@@ -93,7 +94,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:fibonacci',
     name: 'Fibonacci Explorer',
     category: 'Demos',
-    description: 'Fibonacci numbers as pixel bars. Left/Right step through n; Space shows F(n-1) + F(n-2).',
+    description: romDescription(fibonacciAsm),
     source: fibonacciAsm,
     builtIn: true,
     autoRun: true,
@@ -103,7 +104,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:fault-demo',
     name: 'Fault Tester',
     category: 'Diagnostics',
-    description: 'Trigger real CPU faults on demand: Left, Space and Right each raise a different one.',
+    description: romDescription(faultDemoAsm),
     source: faultDemoAsm,
     builtIn: true,
     autoRun: true,

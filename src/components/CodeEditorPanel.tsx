@@ -220,8 +220,9 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
                   <code>SND0_LEN, SND0_LEN</code> · <code>NEG_6, SND0_LEN</code>.
                 </div>
                 <div>
-                  <strong>ROM Icon:</strong> <code>; @icon: 89B-0A0-CCC</code> near the top sets
-                  the 3×3 icon (9 palette colors, row by row, hex 0..F).
+                  <strong>ROM Metadata:</strong> comment lines travel with the code.{' '}
+                  <code>; @icon: 89B-0A0-CCC</code> sets the 3×3 icon (9 palette colors, row by
+                  row, hex 0..F); <code>; @desc: ...</code> sets the description.
                 </div>
               </div>
             )}
