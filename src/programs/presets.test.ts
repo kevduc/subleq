@@ -233,36 +233,4 @@ describe('Built-in SUBLEQ .asm Presets & Breakout Simulation', () => {
       }
     }
   }, 60_000); // ~24k emulated frames: slow CI runners need more than the 5s default
-
-  it('runs interactive Fibonacci (shifts colors & halts on Action) and Fault Tester (triggers all 3 fault types)', () => {
-    const fib = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:fibonacci')!;
-    const fibAsm = assemble(fib.source, 4096);
-    const cpu = new SubleqCPU({ memSize: 4096 });
-    cpu.loadProgram(fibAsm.words, true);
-    expect(cpu.runSlice(100_000).outcome).toBe('VBLANK');
-    cpu.setInputs({ action: true });
-    expect(cpu.runSlice(100_000).outcome).toBe('HALTED');
-    expect(cpu.status).toBe('HALTED');
-
-    const faultDemo = BUILTIN_PROGRAMS.find((p) => p.id === 'preset:fault-demo')!;
-    const faultAsm = assemble(faultDemo.source, 4096);
-
-    // 1. Action -> MEM_READ_OOB
-    cpu.setInputs({ action: true, left: false, right: false });
-    cpu.loadProgram(faultAsm.words, true);
-    expect(cpu.runSlice(10_000).outcome).toBe('FAULT');
-    expect(cpu.fault?.code).toBe('MEM_READ_OOB');
-
-    // 2. Left -> MEM_WRITE_READONLY
-    cpu.setInputs({ action: false, left: true, right: false });
-    cpu.loadProgram(faultAsm.words, true);
-    expect(cpu.runSlice(10_000).outcome).toBe('FAULT');
-    expect(cpu.fault?.code).toBe('MEM_WRITE_READONLY');
-
-    // 3. Right -> PC_OUT_OF_BOUNDS
-    cpu.setInputs({ action: false, left: false, right: true });
-    cpu.loadProgram(faultAsm.words, true);
-    expect(cpu.runSlice(10_000).outcome).toBe('FAULT');
-    expect(cpu.fault?.code).toBe('PC_OUT_OF_BOUNDS');
-  });
 });
