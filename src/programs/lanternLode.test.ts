@@ -67,6 +67,7 @@ describe('Lantern Lode ROM', () => {
     expect([pixel(6, 7), pixel(7, 7), pixel(6, 8), pixel(7, 8)]).toEqual([10, 7, 2, 2]);
     expect(pixel(14, 5)).toBe(12);
     expect(pixel(14, 11)).toBe(11);
+    expect(pixel(10, 15)).toBe(15);
     expect([pixel(8, 23), pixel(9, 23)]).toEqual([7, 2]);
     for (let i = 0; i < 38; i++) frame();
     expect(read('crawler')).toBe(board + 10 * 16 + 2);
@@ -104,7 +105,7 @@ describe('Lantern Lode ROM', () => {
     walkTo(11, 8);
     walkTo(7, 14);
     expect(read('tier')).toBe(2);
-    expect(pixel(2, 0)).toBe(14);
+    expect(pixel(2, 0)).toBe(15);
     expect(pixel(15, 0)).toBe(5);
     walkTo(1, 17);
     stroke('down');

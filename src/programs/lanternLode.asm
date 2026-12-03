@@ -9,7 +9,7 @@
 ; appears above you. Defeat drops your geodes in a gold and pink pile.
 ; Space returns you to the surface. Dig back to the pile to recover it.
 ; Drill upgrades and tunnels survive a defeat.
-; HUD: geodes (magenta), drill (cyan), boss health (red), lantern (gold).
+; HUD: geodes (peach), drill (cyan), boss health (red), lantern (gold).
 
 .const COLS = 16
 .const ROWS = 56
@@ -1028,7 +1028,7 @@ hud:
   geodes, T
   T, filled
   lit_ink, lit_ink
-  =14, lit_ink
+  =15, lit_ink
   bar_return + 2, bar_return + 2
   =-(hud_drill), bar_return + 2
   Z, Z, hud_pip
@@ -1132,7 +1132,7 @@ patterns:
   .word 4, 4, 4, 2    ; clay
   .word 4, 9, 2, 4    ; sandstone
   .word 5, 1, 5, 5    ; basalt
-  .word 14, 7, 13, 14 ; geode
+  .word 15, 7, 13, 15 ; geode
   .word 12, 12, 12, 12 ; sky
   .word 5, 5, 1, 5    ; bedrock
   .word 9, 10, 8, 9   ; lava
