@@ -56,6 +56,8 @@ describe('Life Lab ROM', () => {
 
   it('pauses, cycles seeds, and applies the chosen generation speed', () => {
     const { frame, read, pixel, advance, liveCells } = boot();
+    const seedPips = () => [1, 2, 3, 4, 5, 6].map((x) => pixel(x, 0));
+    expect(seedPips()).toEqual([14, 5, 5, 5, 5, 5]);
     frame({ action: true });
     expect(read('paused')).toBe(1);
     expect(pixel(30, 0)).toBe(10);
@@ -64,10 +66,12 @@ describe('Life Lab ROM', () => {
 
     frame({ right: true });
     expect(read('preset')).toBe(2);
+    expect(seedPips()).toEqual([5, 14, 5, 5, 5, 5]);
     const pulsar = liveCells();
     expect(pulsar).toHaveLength(48);
     frame({ up: true });
     expect(read('speed')).toBe(4);
+    expect([14, 15, 16, 17, 18].map((x) => pixel(x, 0))).toEqual([12, 12, 12, 12, 5]);
     expect(read('wait')).toBe(5);
     frame({ action: true });
     expect(read('paused')).toBe(0);
@@ -82,6 +86,7 @@ describe('Life Lab ROM', () => {
     frame();
     frame({ left: true });
     expect(read('preset')).toBe(6);
+    expect(seedPips()).toEqual([5, 5, 5, 5, 5, 14]);
     expect(read('generation')).toBe(0);
     expect(liveCells().length).toBeGreaterThan(90);
     expect(liveCells().length).toBeLessThan(180);
@@ -93,7 +98,7 @@ describe('Life Lab ROM', () => {
     frame();
     frame({ left: true });
     expect(read('preset')).toBe(5);
-    expect(pixel(6, 0)).toBe(5);
+    expect([1, 2, 3, 4, 5, 6].map((x) => pixel(x, 0))).toEqual([5, 5, 5, 5, 14, 5]);
     const shot = [337, 338, 368, 369, 402];
     const expectIsolatedGlider = (cells: number[]) => {
       const live = new Set(liveCells().map((offset) => offset + 3 * 32));

@@ -3,7 +3,7 @@
 ; @desc: Conway's Game of Life. Left/Right change the seed, Up/Down change the speed, and Space pauses or resumes.
 ;
 ; Seeds: Gliders, Pulsar, Diehard, R-pentomino, Glider Gun, Random.
-; Magenta pips show the seed and cyan pips show speed. The top-right light
+; A magenta cursor marks the seed and cyan pips show speed. The top-right light
 ; blinks green while running and stays gold while paused. The outer cells stay dead.
 ; A dead cell is born with exactly three live neighbors. A live cell survives
 ; with two or three. The whole board is calculated before any cell is replaced.
@@ -320,8 +320,9 @@ read_delay:
 hud:
   T, T
   preset, T
+  cursor, cursor
+  T, cursor
   filled, filled
-  T, filled
   bar_color, bar_color
   =14, bar_color
   bar_address, bar_address
@@ -378,11 +379,16 @@ draw_bar:
   T, paint_pip + 1
 draw_pip:
   ink, ink
+  =0, cursor, fill_pip
+  =1, cursor, active_pip
+  Z, Z, empty_pip
+fill_pip:
   =0, filled, empty_pip
+  =1, filled
+active_pip:
   T, T
   bar_color, T
   T, ink
-  =1, filled
   Z, Z, erase_pip
 empty_pip:
   =5, ink
@@ -415,6 +421,7 @@ sum: .word 0
 count: .word 0
 columns_left: .word 0
 rows_left: .word 0
+cursor: .word 0
 filled: .word 0
 bar_color: .word 0
 bar_address: .word 0
