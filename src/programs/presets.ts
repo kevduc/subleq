@@ -103,7 +103,7 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     id: 'preset:lantern-lode',
     name: romTitle(lanternLodeAsm),
     category: 'Games',
-    minMemSize: 4096,
+    minMemSize: 8192,
     description: romDescription(lanternLodeAsm),
     source: lanternLodeAsm,
     builtIn: true,
