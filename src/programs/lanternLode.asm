@@ -1091,7 +1091,7 @@ patterns:
   .word 12, 12, 12, 12 ; sky
   .word 5, 5, 1, 5    ; bedrock
   .word 9, 10, 8, 9   ; lava
-  .word 10, 7, 12, 12 ; miner
+  .word 10, 7, 2, 2   ; miner with plum boots
   .word 7, 7, 10, 10  ; lantern flash
   .word 8, 8, 4, 8    ; defeated miner
   .word 7, 2, 2, 2    ; crawler left

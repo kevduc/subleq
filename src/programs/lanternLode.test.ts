@@ -62,7 +62,7 @@ describe('Lantern Lode ROM', () => {
   it('starts above ground and flips the crawler sprite when it turns', () => {
     const { read, board, tile, pixel, frame, move } = boot();
     expect(read('player')).toBe(board + 2 * 16 + 3);
-    expect([pixel(6, 7), pixel(7, 7), pixel(6, 8), pixel(7, 8)]).toEqual([10, 7, 12, 12]);
+    expect([pixel(6, 7), pixel(7, 7), pixel(6, 8), pixel(7, 8)]).toEqual([10, 7, 2, 2]);
     expect(pixel(14, 5)).toBe(12);
     expect(pixel(14, 11)).toBe(11);
     expect([pixel(8, 23), pixel(9, 23)]).toEqual([7, 2]);
