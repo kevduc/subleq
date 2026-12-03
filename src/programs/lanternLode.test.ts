@@ -90,7 +90,7 @@ describe('Lantern Lode ROM', () => {
     expect(lit.read('crawler')).toBe(lit.board + 10 * 16 + 13);
   });
 
-  it('scrolls through the rock layers, upgrades the drill, and reaches the boss from the surface', () => {
+  it('upgrades the drill, retries from the surface after defeat, and reaches the boss', () => {
     const { read, board, tile, pixel, frame, stroke, move, walkTo } = boot();
     walkTo(1, 17);
     stroke('down');
@@ -128,9 +128,12 @@ describe('Lantern Lode ROM', () => {
     expect(tile(5, 38)).toBe(7);
     frame({ action: true });
     expect(read('mode')).toBe(0);
-    expect(read('player')).toBe(board + 35 * 16 + 4);
+    expect(read('player')).toBe(board + 2 * 16 + 3);
+    expect(read('camera_y')).toBe(0);
     expect(read('tier')).toBe(3);
     expect(read('geodes')).toBe(7);
+    expect(tile(1, 33)).toBe(0);
+    expect(tile(4, 35)).toBe(0);
 
     walkTo(9, 41);
     walkTo(12, 45);

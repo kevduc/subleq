@@ -6,7 +6,8 @@
 ; cut sandstone, six let it cut basalt, and nine shorten lantern recharge.
 ; Harder rock needs repeated strokes. Lava and cave creatures are lethal.
 ; Flash the lantern near the boss to damage it. Move when the pink warning
-; appears above you. Space retries from your last geode or the cave entrance.
+; appears above you. After a defeat, Space returns you to the surface with
+; your geodes, upgrades, and tunnels intact.
 ; HUD: geodes (magenta), drill (cyan), boss health (red), lantern (gold).
 
 .const COLS = 16
@@ -33,21 +34,12 @@
 .const GRASS_TILE = 27
 
 start:
-  mode, mode
   geodes, geodes
-  arena_entered, arena_entered
-  save_checkpoint, save_checkpoint
   victory_wait, victory_wait
   tier, tier
   =-1, tier
   recharge, recharge
   =-108, recharge
-  checkpoint, checkpoint
-  =-(board + 35), checkpoint
-  checkpoint_x, checkpoint_x
-  =-3, checkpoint_x
-  checkpoint_y, checkpoint_y
-  =-2, checkpoint_y
   ; Copy the authored terrain to mutable RAM.
 
   read_seed, read_seed
@@ -77,6 +69,7 @@ write_seed:
 
 retry:
   mode, mode
+  arena_entered, arena_entered
   crawler, crawler
   =-(board + 164), crawler
   crawler_step, crawler_step
@@ -114,18 +107,12 @@ retry:
   cooldown, cooldown
   dig_target, dig_target
   player_wait, player_wait
-  T, T
   player, player
-  checkpoint, T
-  T, player
-  T, T
+  =-(board + 2 * COLS + 3), player
   player_x, player_x
-  checkpoint_x, T
-  T, player_x
-  T, T
+  =-3, player_x
   player_y, player_y
-  checkpoint_y, T
-  T, player_y
+  =-2, player_y
   Z, Z, draw
 
 ; A fresh Action press flashes the lantern or retries after a defeat.
@@ -295,11 +282,11 @@ collect_geode:
   geodes, T, upgrade_lantern
   =3, T, upgrade_basalt
   =3, T, upgrade_sandstone
-  Z, Z, collect_checkpoint
+  Z, Z, clear_geode
 upgrade_lantern:
   recharge, recharge
   =-66, recharge
-  Z, Z, collect_checkpoint
+  Z, Z, clear_geode
 upgrade_basalt:
   tier, tier
   =-3, tier
@@ -309,7 +296,7 @@ upgrade_basalt:
   =-9, SND0_VOL
   SND0_LEN, SND0_LEN
   =-18, SND0_LEN
-  Z, Z, collect_checkpoint
+  Z, Z, clear_geode
 upgrade_sandstone:
   tier, tier
   =-2, tier
@@ -319,8 +306,7 @@ upgrade_sandstone:
   =-9, SND0_VOL
   SND0_LEN, SND0_LEN
   =-18, SND0_LEN
-collect_checkpoint:
-  ; Enter the collected tile, then save it as the new checkpoint.
+clear_geode:
   T, T
   candidate, T
   erase_geode, erase_geode
@@ -329,10 +315,6 @@ collect_checkpoint:
   T, erase_geode + 1
 erase_geode:
   0, 0
-
-  save_checkpoint, save_checkpoint
-  =-1, save_checkpoint
-  Z, Z, enter_tile
 enter_tile:
   dig_target, dig_target
   move_x, player_x
@@ -342,10 +324,6 @@ enter_tile:
   player, player
   candidate, T
   T, player
-  =0, save_checkpoint, arena_entry
-  save_checkpoint, save_checkpoint
-  Z, Z, mark_checkpoint
-arena_entry:
   T, T
   =-48, T
   player_y, T, check_arena
@@ -355,19 +333,6 @@ check_arena:
   Z, Z, before_patrols
 first_entry:
   =-1, arena_entered
-mark_checkpoint:
-  T, T
-  checkpoint, checkpoint
-  player, T
-  T, checkpoint
-  T, T
-  checkpoint_x, checkpoint_x
-  player_x, T
-  T, checkpoint_x
-  T, T
-  checkpoint_y, checkpoint_y
-  player_y, T
-  T, checkpoint_y
   Z, Z, before_patrols
 
 ; Check contact both before and after movement so crossing paths still counts.
@@ -1183,9 +1148,6 @@ arena_entered: .word 0
 victory_wait: .word 0
 tier: .word 0
 recharge: .word 0
-checkpoint: .word 0
-checkpoint_x: .word 0
-checkpoint_y: .word 0
 remaining: .word 0
 crawler: .word 0
 crawler_step: .word 0
@@ -1219,7 +1181,6 @@ move_y: .word 0
 candidate: .word 0
 ground: .word 0
 hits: .word 0
-save_checkpoint: .word 0
 camera_y: .word 0
 tile: .word 0
 screen: .word 0
