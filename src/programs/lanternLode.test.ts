@@ -15,6 +15,8 @@ function boot() {
   const read = (name: string) => cpu.mem[asm.symbols.get(name)!];
   const board = asm.symbols.get('board')!;
   const tile = (x: number, y: number) => cpu.mem[board + y * 16 + x];
+  const drops = asm.symbols.get('drops')!;
+  const pile = (x: number, y: number) => cpu.mem[drops + y * 16 + x];
   const pixel = (x: number, y: number) => cpu.mem[cpu.layout.vramBase + y * 32 + x];
   const frame = (input: Partial<InputState> = {}) => {
     cpu.setInputs({ left: false, right: false, up: false, down: false, action: false, ...input });
@@ -55,7 +57,7 @@ function boot() {
     throw new Error(`Could not reach world cell ${goal}`);
   };
   frame();
-  return { read, board, tile, pixel, frame, stroke, move, walkTo };
+  return { read, board, tile, pile, pixel, frame, stroke, move, walkTo };
 }
 
 describe('Lantern Lode ROM', () => {
@@ -90,8 +92,8 @@ describe('Lantern Lode ROM', () => {
     expect(lit.read('crawler')).toBe(lit.board + 10 * 16 + 13);
   });
 
-  it('upgrades the drill, retries from the surface after defeat, and reaches the boss', () => {
-    const { read, board, tile, pixel, frame, stroke, move, walkTo } = boot();
+  it('drops carried geodes on defeat and lets the miner recover them on the way to the boss', () => {
+    const { read, board, tile, pile, pixel, frame, stroke, move, walkTo } = boot();
     walkTo(1, 17);
     stroke('down');
     expect(read('player_y')).toBe(17);
@@ -122,18 +124,30 @@ describe('Lantern Lode ROM', () => {
     expect(tile(1, 33)).toBe(0);
 
     walkTo(4, 35);
+    expect(read('recharge')).toBe(80);
     walkTo(5, 37);
     stroke('down');
     expect(read('mode')).toBe(1);
     expect(tile(5, 38)).toBe(7);
+    expect(pile(5, 37)).toBe(7);
+    expect(pile(5, 38)).toBe(0);
     frame({ action: true });
     expect(read('mode')).toBe(0);
     expect(read('player')).toBe(board + 2 * 16 + 3);
     expect(read('camera_y')).toBe(0);
     expect(read('tier')).toBe(3);
-    expect(read('geodes')).toBe(7);
+    expect(read('geodes')).toBe(0);
+    expect(read('recharge')).toBe(108);
     expect(tile(1, 33)).toBe(0);
     expect(tile(4, 35)).toBe(0);
+
+    walkTo(5, 36);
+    const pileRow = 3 + 2 * (37 - read('camera_y'));
+    expect([pixel(10, pileRow), pixel(11, pileRow)]).toEqual([14, 10]);
+    move('down');
+    expect(read('geodes')).toBe(7);
+    expect(read('recharge')).toBe(80);
+    expect(pile(5, 37)).toBe(0);
 
     walkTo(9, 41);
     walkTo(12, 45);

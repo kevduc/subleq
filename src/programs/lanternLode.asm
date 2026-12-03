@@ -3,17 +3,19 @@
 ; @desc: Dig from the surface to the boss cave. Arrows dig, geodes upgrade your drill, and Space flashes your lantern.
 ;
 ; Nine geodes are scattered through the descent. Three upgrade the drill to
-; cut sandstone, six let it cut basalt, and nine shorten lantern recharge.
+; cut sandstone and six let it cut basalt. Carry more for a faster lantern recharge.
 ; Harder rock needs repeated strokes. Lava and cave creatures are lethal.
 ; Flash the lantern near the boss to damage it. Move when the pink warning
-; appears above you. After a defeat, Space returns you to the surface with
-; your geodes, upgrades, and tunnels intact.
+; appears above you. Defeat drops your geodes in a gold and pink pile.
+; Space returns you to the surface. Dig back to the pile to recover it.
+; Drill upgrades and tunnels survive a defeat.
 ; HUD: geodes (magenta), drill (cyan), boss health (red), lantern (gold).
 
 .const COLS = 16
 .const ROWS = 56
 .const VIEW = 14
 .const TILES = COLS * ROWS
+.const DROP_OFFSET = TILES       ; each pile count sits one board-length past its tile
 .const VIEW_TILES = COLS * VIEW
 .const GEODE = 4
 .const WALL = 6
@@ -32,9 +34,11 @@
 .const WARNING_TILE = 25
 .const EMBER_TILE = 26
 .const GRASS_TILE = 27
+.const GEODE_PILE = 28
 
 start:
   geodes, geodes
+  geodes_dug, geodes_dug
   victory_wait, victory_wait
   tier, tier
   =-1, tier
@@ -50,6 +54,10 @@ start:
   =-(board), clear_seed + 1
   write_seed + 1, write_seed + 1
   =-(board), write_seed + 1
+  clear_pile, clear_pile
+  clear_pile + 1, clear_pile + 1
+  =-drops, clear_pile
+  =-drops, clear_pile + 1
   remaining, remaining
   =-(TILES), remaining
 copy_seed:
@@ -60,10 +68,14 @@ clear_seed:
   0, 0
 write_seed:
   ink, 0
+clear_pile:
+  0, 0
   =-1, read_seed
   =-1, clear_seed
   =-1, clear_seed + 1
   =-1, write_seed + 1
+  =-1, clear_pile
+  =-1, clear_pile + 1
   =1, remaining, retry
   Z, Z, copy_seed
 
@@ -270,6 +282,7 @@ erase_ground:
 
 collect_geode:
   =-1, geodes
+  =-1, geodes_dug
 
   SND0_NOTE, SND0_NOTE
   =-62, SND0_NOTE
@@ -278,15 +291,12 @@ collect_geode:
   SND0_LEN, SND0_LEN
   =-12, SND0_LEN
   T, T
-  =-9, T
-  geodes, T, upgrade_lantern
-  =3, T, upgrade_basalt
+  =-6, T
+  geodes_dug, T, check_basalt_upgrade
   =3, T, upgrade_sandstone
   Z, Z, clear_geode
-upgrade_lantern:
-  recharge, recharge
-  =-66, recharge
-  Z, Z, clear_geode
+check_basalt_upgrade:
+  =-1, T, clear_geode
 upgrade_basalt:
   tier, tier
   =-3, tier
@@ -298,6 +308,7 @@ upgrade_basalt:
   =-18, SND0_LEN
   Z, Z, clear_geode
 upgrade_sandstone:
+  =-1, T, clear_geode
   tier, tier
   =-2, tier
   SND0_NOTE, SND0_NOTE
@@ -324,6 +335,48 @@ enter_tile:
   player, player
   candidate, T
   T, player
+
+  ; Pick up any geodes left here by an earlier defeat.
+  T, T
+  =DROP_OFFSET, T
+  player, T
+  read_pile, read_pile
+  T, read_pile
+  ink, ink
+read_pile:
+  0, ink
+  U, U
+  ink, U, refresh_recharge
+  ink, geodes
+  empty_pile, empty_pile
+  empty_pile + 1, empty_pile + 1
+  T, empty_pile
+  T, empty_pile + 1
+empty_pile:
+  0, 0
+  SND0_NOTE, SND0_NOTE
+  =-76, SND0_NOTE
+  SND0_VOL, SND0_VOL
+  =-9, SND0_VOL
+  SND0_LEN, SND0_LEN
+  =-16, SND0_LEN
+
+refresh_recharge:
+  recharge, recharge
+  =-108, recharge
+  T, T
+  =-9, T
+  geodes, T, fast_recharge
+  =3, T, medium_recharge
+  =3, T, mild_recharge
+  Z, Z, enter_arena
+fast_recharge:
+  =14, recharge
+medium_recharge:
+  =14, recharge
+mild_recharge:
+  =14, recharge
+enter_arena:
   T, T
   =-48, T
   player_y, T, check_arena
@@ -692,6 +745,20 @@ caught:
   =-12, SND1_VOL
   SND1_LEN, SND1_LEN
   =-23, SND1_LEN
+  =0, geodes, draw
+  ; Drop at the current tile. A failed step into lava leaves the pile on safe ground.
+  T, T
+  =DROP_OFFSET, T
+  player, T
+  add_to_pile + 1, add_to_pile + 1
+  T, add_to_pile + 1
+  ink, ink
+  geodes, ink
+add_to_pile:
+  ink, 0
+  geodes, geodes
+  recharge, recharge
+  =-108, recharge
   Z, Z, draw
 
 ; The camera follows six tiles above the miner and stops at either end.
@@ -859,6 +926,15 @@ boss_face_right:
   =-4, tile_id
   Z, Z, select_pattern
 draw_ground:
+  T, T
+  =DROP_OFFSET, T
+  tile, T
+  read_pile_pixel, read_pile_pixel
+  T, read_pile_pixel
+  ink, ink
+read_pile_pixel:
+  0, ink
+  =-1, ink, draw_geode_pile
   read_tile, read_tile
   ink, ink
   tile_id, tile_id
@@ -881,6 +957,10 @@ surface_check:
 surface_grass:
   tile_id, tile_id
   =-GRASS_TILE, tile_id
+  Z, Z, select_pattern
+draw_geode_pile:
+  tile_id, tile_id
+  =-GEODE_PILE, tile_id
   ; Tile patterns are four palette entries in raster order.
 
 select_pattern:
@@ -1076,6 +1156,7 @@ patterns:
   .word 14, 1, 1, 14  ; ember warning
   .word 1, 9, 10, 8   ; falling ember
   .word 11, 3, 4, 4   ; grassy lip
+  .word 14, 10, 10, 14 ; dropped geodes
 pixel_steps: .word -1, -31, -1
 ; Tile IDs: . tunnel, c clay, s sandstone, b basalt, * geode, space sky,
 ; # bedrock, ~ lava. Row 47 narrows to the entrance of the final cave.
@@ -1144,6 +1225,7 @@ T: .word 0
 U: .word 0
 mode: .word 0
 geodes: .word 0
+geodes_dug: .word 0
 arena_entered: .word 0
 victory_wait: .word 0
 tier: .word 0
@@ -1194,3 +1276,4 @@ pips: .word 0
 lit_ink: .word 0
 filled: .word 0
 board: .fill TILES, 0
+drops: .fill TILES, 0
