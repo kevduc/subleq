@@ -1,11 +1,13 @@
 ; @title: Lantern Lode
-; @icon: 070-7A7-0C0
+; @icon: 040-4AF-1F1
 ; @desc: Dig from the surface to the boss cave. Arrows dig, geodes upgrade your drill, and Space flashes your lantern.
 ;
-; Nine geodes are scattered through the descent. Three upgrade the drill to
-; cut sandstone and six let it cut basalt. Carry more for a faster lantern recharge.
-; Harder rock needs repeated strokes. Lava and cave creatures are lethal.
-; Flash the lantern near the boss to damage it. Move when the pink warning
+; Carry three geodes to unlock sandstone and six to unlock basalt.
+; Dropped geodes count again when recovered. Lime dots mark the upgrades.
+; Carry more geodes for a faster lantern recharge. Harder rock takes more strokes.
+; Space flashes the lantern when the top-right light is gold. It stuns enemies
+; on adjacent tiles and takes one hit point from the boss when you're close.
+; Stunned enemies and the boss flash white on impact. Move when the pink warning
 ; appears above you. Defeat drops your geodes in a gold and pink pile.
 ; Space returns you to the surface. Dig back to the pile to recover it.
 ; Drill upgrades and tunnels survive a defeat.
@@ -38,7 +40,6 @@
 
 start:
   geodes, geodes
-  geodes_dug, geodes_dug
   victory_wait, victory_wait
   tier, tier
   =-1, tier
@@ -80,6 +81,10 @@ clear_pile:
   Z, Z, copy_seed
 
 retry:
+  music_read, music_read
+  =-cave_theme, music_read
+  music_wait, music_wait
+  =-1, music_wait
   mode, mode
   arena_entered, arena_entered
   crawler, crawler
@@ -116,6 +121,10 @@ retry:
   fall_wait, fall_wait
   flash, flash
   boss_hit, boss_hit
+  boss_hurt, boss_hurt
+  crawler_hurt, crawler_hurt
+  burrower_hurt, burrower_hurt
+  hunter_hurt, hunter_hurt
   cooldown, cooldown
   dig_target, dig_target
   player_wait, player_wait
@@ -129,6 +138,39 @@ retry:
 
 ; A fresh Action press flashes the lantern or retries after a defeat.
 frame:
+  =0, mode, music_tick
+  T, T
+  =-2, T
+  mode, T, music_tick
+  Z, Z, tick_flash
+music_tick:
+  =1, music_wait, music_step
+  Z, Z, tick_flash
+music_step:
+  T, T
+music_read:
+  0, T
+  Z, T, play_music
+  ; A negative sentinel loops the cave theme and ends the victory fanfare.
+  =0, mode, loop_cave_theme
+  music_wait, music_wait
+  =-14, music_wait
+  Z, Z, tick_flash
+loop_cave_theme:
+  music_read, music_read
+  =-cave_theme, music_read
+  Z, Z, music_step
+play_music:
+  SND2_NOTE, SND2_NOTE
+  T, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  =-4, SND2_VOL
+  SND2_LEN, SND2_LEN
+  =-11, SND2_LEN
+  music_wait, music_wait
+  =-14, music_wait
+  =-1, music_read
+tick_flash:
   =0, flash, check_cooldown
   =1, flash
 check_cooldown:
@@ -238,12 +280,12 @@ drill_rock:
   ground, T
   tier, T, check_target
 
-  SND2_NOTE, SND2_NOTE
-  =-18, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  =-4, SND2_VOL
-  SND2_LEN, SND2_LEN
-  =-4, SND2_LEN
+  SND1_NOTE, SND1_NOTE
+  =-18, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-4, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-4, SND1_LEN
   Z, Z, before_patrols
 check_target:
   U, U
@@ -261,12 +303,12 @@ new_target:
   hits, hits
   ground, hits
 drill_stroke:
-  SND2_NOTE, SND2_NOTE
-  =-23, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  =-4, SND2_VOL
-  SND2_LEN, SND2_LEN
-  =-4, SND2_LEN
+  SND1_NOTE, SND1_NOTE
+  =-23, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-4, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-4, SND1_LEN
   =1, hits, clear_tile
   Z, Z, before_patrols
 clear_tile:
@@ -282,7 +324,6 @@ erase_ground:
 
 collect_geode:
   =-1, geodes
-  =-1, geodes_dug
 
   SND0_NOTE, SND0_NOTE
   =-62, SND0_NOTE
@@ -290,33 +331,6 @@ collect_geode:
   =-9, SND0_VOL
   SND0_LEN, SND0_LEN
   =-12, SND0_LEN
-  T, T
-  =-6, T
-  geodes_dug, T, check_basalt_upgrade
-  =3, T, upgrade_sandstone
-  Z, Z, clear_geode
-check_basalt_upgrade:
-  =-1, T, clear_geode
-upgrade_basalt:
-  tier, tier
-  =-3, tier
-  SND0_NOTE, SND0_NOTE
-  =-72, SND0_NOTE
-  SND0_VOL, SND0_VOL
-  =-9, SND0_VOL
-  SND0_LEN, SND0_LEN
-  =-18, SND0_LEN
-  Z, Z, clear_geode
-upgrade_sandstone:
-  =-1, T, clear_geode
-  tier, tier
-  =-2, tier
-  SND0_NOTE, SND0_NOTE
-  =-67, SND0_NOTE
-  SND0_VOL, SND0_VOL
-  =-9, SND0_VOL
-  SND0_LEN, SND0_LEN
-  =-18, SND0_LEN
 clear_geode:
   T, T
   candidate, T
@@ -369,13 +383,43 @@ refresh_recharge:
   geodes, T, fast_recharge
   =3, T, medium_recharge
   =3, T, mild_recharge
-  Z, Z, enter_arena
+  Z, Z, check_drill
 fast_recharge:
   =14, recharge
 medium_recharge:
   =14, recharge
 mild_recharge:
   =14, recharge
+
+; Only geodes in hand count toward the next tier. Earned drill tiers stay.
+check_drill:
+  T, T
+  =-6, T
+  geodes, T, check_basalt
+  =3, T, check_sandstone
+  Z, Z, enter_arena
+check_basalt:
+  T, T
+  =-3, T
+  tier, T, enter_arena
+  tier, tier
+  =-3, tier
+  SND0_NOTE, SND0_NOTE
+  =-72, SND0_NOTE
+  Z, Z, upgrade_chime
+check_sandstone:
+  T, T
+  =-2, T
+  tier, T, enter_arena
+  tier, tier
+  =-2, tier
+  SND0_NOTE, SND0_NOTE
+  =-67, SND0_NOTE
+upgrade_chime:
+  SND0_VOL, SND0_VOL
+  =-9, SND0_VOL
+  SND0_LEN, SND0_LEN
+  =-18, SND0_LEN
 enter_arena:
   T, T
   =-48, T
@@ -398,66 +442,100 @@ after_patrols:
   =-(draw), contact_return + 2
   Z, Z, contact
 contact:
+  ; Compare the miner to each patrol. During a flash, orthogonal neighbors
+  ; are stunned in place. Without a flash, only exact contact is lethal.
+  U, U
+  player, U
 crawler_contact:
-  T, T
-  U, U
-  player, U
-  U, T
-  crawler, T, match_crawler
+  =0, crawler_hurt, check_crawler
   Z, Z, burrower_contact
-match_crawler:
+check_crawler:
+  T, T
+  U, T
+  crawler, T
+  =0, flash, touch_crawler
+  =-16, T, hit_crawler
+  =15, T, hit_crawler
+  =1, T, hit_crawler
+  =1, T, hit_crawler
+  =15, T, hit_crawler
+  Z, Z, burrower_contact
+hit_crawler:
   =-1, T, burrower_contact
-  =0, flash, caught
-  crawler, crawler
-  =-(board + 173), crawler
-  crawler_step, crawler_step
-  =-1, crawler_step
+  =-28, crawler_hurt
   SND1_NOTE, SND1_NOTE
   =-47, SND1_NOTE
   SND1_VOL, SND1_VOL
   =-7, SND1_VOL
   SND1_LEN, SND1_LEN
   =-8, SND1_LEN
+  Z, Z, burrower_contact
+touch_crawler:
+  Z, T, touch_crawler_exact
+  Z, Z, burrower_contact
+touch_crawler_exact:
+  =-1, T, burrower_contact
+  Z, Z, caught
 burrower_contact:
-  T, T
-  U, U
-  player, U
-  U, T
-  burrower, T, match_burrower
+  =0, burrower_hurt, check_burrower
   Z, Z, hunter_contact
-match_burrower:
-  =-1, T, hunter_contact
-  =0, flash, caught
-  burrower, burrower
-  =-(board + 492), burrower
-  burrower_step, burrower_step
-  =-16, burrower_step
-  SND1_NOTE, SND1_NOTE
-  =-47, SND1_NOTE
-  SND1_VOL, SND1_VOL
-  =-7, SND1_VOL
-  SND1_LEN, SND1_LEN
-  =-8, SND1_LEN
-hunter_contact:
+check_burrower:
   T, T
-  U, U
-  player, U
   U, T
-  hunter, T, match_hunter
-  Z, Z, arena_contact
-match_hunter:
-  =-1, T, arena_contact
-  =0, flash, caught
-  hunter, hunter
-  =-(board + 653), hunter
-  hunter_step, hunter_step
-  =-1, hunter_step
+  burrower, T
+  =0, flash, touch_burrower
+  =-16, T, hit_burrower
+  =15, T, hit_burrower
+  =1, T, hit_burrower
+  =1, T, hit_burrower
+  =15, T, hit_burrower
+  Z, Z, hunter_contact
+hit_burrower:
+  =-1, T, hunter_contact
+  =-28, burrower_hurt
   SND1_NOTE, SND1_NOTE
   =-47, SND1_NOTE
   SND1_VOL, SND1_VOL
   =-7, SND1_VOL
   SND1_LEN, SND1_LEN
   =-8, SND1_LEN
+  Z, Z, hunter_contact
+touch_burrower:
+  Z, T, touch_burrower_exact
+  Z, Z, hunter_contact
+touch_burrower_exact:
+  =-1, T, hunter_contact
+  Z, Z, caught
+hunter_contact:
+  =0, hunter_hurt, check_hunter
+  Z, Z, arena_contact
+check_hunter:
+  T, T
+  U, T
+  hunter, T
+  =0, flash, touch_hunter
+  =-16, T, hit_hunter
+  =15, T, hit_hunter
+  =1, T, hit_hunter
+  =1, T, hit_hunter
+  =15, T, hit_hunter
+  Z, Z, arena_contact
+hit_hunter:
+  =-1, T, arena_contact
+  =-28, hunter_hurt
+  SND1_NOTE, SND1_NOTE
+  =-47, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-7, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-8, SND1_LEN
+  Z, Z, arena_contact
+touch_hunter:
+  Z, T, touch_hunter_exact
+  Z, Z, arena_contact
+touch_hunter_exact:
+  =-1, T, arena_contact
+  Z, Z, caught
 arena_contact:
   =0, arena_entered, contact_return
   T, T
@@ -496,6 +574,10 @@ contact_return:
   Z, Z, draw
 ; Patrols start slow near the surface. The basalt hunter tracks your column.
 crawl_tick:
+  =0, crawler_hurt, crawler_mobile
+  =1, crawler_hurt
+  Z, Z, burrow_tick
+crawler_mobile:
   =1, crawler_wait, step_crawler
   Z, Z, burrow_tick
 step_crawler:
@@ -521,6 +603,10 @@ turn_crawler_forward:
   =1, crawler_step
   Z, Z, burrow_tick
 burrow_tick:
+  =0, burrower_hurt, burrower_mobile
+  =1, burrower_hurt
+  Z, Z, hunt_tick
+burrower_mobile:
   =1, burrower_wait, step_burrower
   Z, Z, hunt_tick
 step_burrower:
@@ -546,6 +632,10 @@ turn_burrower_forward:
   =16, burrower_step
   Z, Z, hunt_tick
 hunt_tick:
+  =0, hunter_hurt, hunter_mobile
+  =1, hunter_hurt
+  Z, Z, arena_tick
+hunter_mobile:
   T, T
   =-33, T
   player_y, T, hunter_active
@@ -591,6 +681,10 @@ arena_tick:
   player_y, T, boss_tick
   Z, Z, after_patrols
 boss_tick:
+  =0, boss_hurt, boss_mobile
+  =1, boss_hurt
+  Z, Z, boss_pulse
+boss_mobile:
   =1, boss_wait, step_boss
   Z, Z, boss_pulse
 step_boss:
@@ -651,6 +745,8 @@ boss_range_left:
   =-9, T, cave_hazard
   boss_hit, boss_hit
   =-1, boss_hit
+  boss_hurt, boss_hurt
+  =-14, boss_hurt
   =1, boss_hp, victorious
   SND1_NOTE, SND1_NOTE
   =-31, SND1_NOTE
@@ -662,6 +758,12 @@ boss_range_left:
 victorious:
   mode, mode
   =-2, mode
+  victory_wait, victory_wait
+  =-24, victory_wait
+  music_read, music_read
+  =-victory_theme, music_read
+  music_wait, music_wait
+  =-1, music_wait
   hazard, hazard
   SND0_NOTE, SND0_NOTE
   =-72, SND0_NOTE
@@ -683,12 +785,12 @@ cave_hazard:
   =1, warning, drop_start
   Z, Z, after_patrols
 drop_start:
-  SND2_NOTE, SND2_NOTE
-  =-31, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  =-7, SND2_VOL
-  SND2_LEN, SND2_LEN
-  =-8, SND2_LEN
+  SND1_NOTE, SND1_NOTE
+  =-31, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-7, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-8, SND1_LEN
   Z, Z, after_patrols
 fall:
   =1, fall_wait, fall_step
@@ -729,14 +831,15 @@ warn_column:
   =-14, warning
   fall_wait, fall_wait
   =-4, fall_wait
-  SND2_NOTE, SND2_NOTE
-  =-52, SND2_NOTE
-  SND2_VOL, SND2_VOL
-  =-6, SND2_VOL
-  SND2_LEN, SND2_LEN
-  =-8, SND2_LEN
+  SND1_NOTE, SND1_NOTE
+  =-52, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-6, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-8, SND1_LEN
   Z, Z, after_patrols
 caught:
+  SND2_VOL, SND2_VOL
   mode, mode
   =-1, mode
   SND1_NOTE, SND1_NOTE
@@ -807,6 +910,12 @@ begin_render:
 draw_tile:
   U, U
   tile, U
+  =0, victory_wait, draw_actors
+  T, T
+  =-(board + 51 * COLS), T
+  tile, T, draw_actors
+  =7 * COLS, T, draw_victory
+draw_actors:
   T, T
   U, T
   player, T, sprite_player
@@ -836,6 +945,9 @@ draw_crawler:
   Z, Z, draw_burrower
 sprite_crawler:
   =-1, T, draw_burrower
+  =0, crawler_hurt, face_crawler
+  Z, Z, stunned_sprite
+face_crawler:
   =0, crawler_step, crawler_other_way
   tile_id, tile_id
   =-(CRAWLER_LEFT), tile_id
@@ -851,6 +963,9 @@ draw_burrower:
   Z, Z, draw_hunter
 sprite_burrower:
   =-1, T, draw_hunter
+  =0, burrower_hurt, face_burrower
+  Z, Z, stunned_sprite
+face_burrower:
   =0, burrower_step, burrower_other_way
   tile_id, tile_id
   =-(BURROWER_UP), tile_id
@@ -866,6 +981,9 @@ draw_hunter:
   Z, Z, draw_hazard
 sprite_hunter:
   =-1, T, draw_hazard
+  =0, hunter_hurt, face_hunter
+  Z, Z, stunned_sprite
+face_hunter:
   =0, hunter_step, hunter_other_way
   tile_id, tile_id
   =-(HUNTER_LEFT), tile_id
@@ -873,6 +991,10 @@ sprite_hunter:
 hunter_other_way:
   tile_id, tile_id
   =-(HUNTER_RIGHT), tile_id
+  Z, Z, select_pattern
+stunned_sprite:
+  tile_id, tile_id
+  =-29, tile_id
   Z, Z, select_pattern
 draw_hazard:
   T, T
@@ -920,10 +1042,35 @@ boss_bottom_right:
   =-(BOSS_LEFT + 3), tile_id
   Z, Z, boss_orientation
 boss_orientation:
+  =0, boss_hurt, boss_direction
+  =-13, tile_id
+  Z, Z, select_pattern
+boss_direction:
   =0, boss_step, boss_face_right
   Z, Z, select_pattern
 boss_face_right:
   =-4, tile_id
+  Z, Z, select_pattern
+draw_victory:
+  ; Stamp the animated banner over the seven rows above the cave floor.
+  T, T
+  =victory_art - (board + 44 * COLS), T
+  tile, T
+  read_victory_art, read_victory_art
+  T, read_victory_art
+  tile_id, tile_id
+read_victory_art:
+  0, tile_id
+  =-1, tile_id, victory_ink
+  Z, Z, draw_actors
+victory_ink:
+  T, T
+  =-12, T
+  victory_wait, T, victory_bright
+  =-37, tile_id
+  Z, Z, select_pattern
+victory_bright:
+  =-35, tile_id
   Z, Z, select_pattern
 draw_ground:
   T, T
@@ -1073,16 +1220,27 @@ hud_boss:
 hud_pip:
   ink, ink
   =5, ink
-  =1, filled, last_pip_color
-  Z, Z, lit_pip
-last_pip_color:
-  =-1, filled, clear_pip
+  T, T
+  =VRAM + 3, T
+  U, U
+  clear_pip, U
+  U, T, milestone_match
+  =3, T, milestone_match
+  =3, T, milestone_match
+normal_pip:
+  =0, filled, clear_pip
   =1, filled
-lit_pip:
   T, T
   ink, ink
   lit_ink, T
   T, ink
+  Z, Z, clear_pip
+milestone_match:
+  =-1, T, normal_pip
+  =8, ink                  ; Dusk indigo while empty, lime once filled.
+  =0, filled, clear_pip
+  =1, filled
+  =-2, ink
 clear_pip:
   0, 0
 paint_pip:
@@ -1157,7 +1315,33 @@ patterns:
   .word 1, 9, 10, 8   ; falling ember
   .word 11, 3, 4, 4   ; grassy lip
   .word 14, 10, 10, 14 ; dropped geodes
+  .word 7, 9, 9, 7    ; stunned patrol
+  .word 0, 7, 7, 9    ; boss impact: top left
+  .word 7, 0, 9, 7    ; boss impact: top right
+  .word 9, 7, 0, 7    ; boss impact: bottom left
+  .word 7, 9, 7, 0    ; boss impact: bottom right
+  .word 10, 10, 10, 10 ; victory lettering, golden
+  .word 1, 7, 10, 1   ; victory sparkles, bright
+  .word 11, 11, 11, 11 ; victory lettering, lime
+  .word 12, 1, 1, 14  ; victory sparkles, offset
 pixel_steps: .word -1, -31, -1
+; Original cave melody and victory fanfare. A zero is a rest; -1 ends a phrase.
+cave_theme:
+  .word 40, 0, 47, 0, 43, 45, 47, 0, 38, 0, 45, 0, 41, 43, 40, 0
+  .word 40, 47, 52, 0, 50, 47, 45, 0, 38, 45, 50, 0, 47, 43, 40, 0, -1
+victory_theme:
+  .word 52, 56, 59, 64, 0, 59, 64, 68, 0, 64, -1
+
+; WIN lettering and sparkles, one entry per world tile.
+victory_art:
+  .word 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0
+  .word 0, 2, 0, 0, 0, 2, 0, 2, 2, 2, 0, 2, 0, 0, 2, 0
+  .word 0, 2, 0, 0, 0, 2, 0, 0, 2, 0, 0, 2, 2, 0, 2, 0
+  .word 0, 2, 0, 2, 0, 2, 0, 0, 2, 0, 0, 2, 0, 2, 2, 0
+  .word 0, 2, 0, 2, 0, 2, 0, 0, 2, 0, 0, 2, 0, 0, 2, 0
+  .word 0, 0, 2, 0, 2, 0, 0, 2, 2, 2, 0, 2, 0, 0, 2, 0
+  .word 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0
+
 ; Tile IDs: . tunnel, c clay, s sandstone, b basalt, * geode, space sky,
 ; # bedrock, ~ lava. Row 47 narrows to the entrance of the final cave.
 terrain:
@@ -1225,7 +1409,6 @@ T: .word 0
 U: .word 0
 mode: .word 0
 geodes: .word 0
-geodes_dug: .word 0
 arena_entered: .word 0
 victory_wait: .word 0
 tier: .word 0
@@ -1251,6 +1434,11 @@ warning: .word 0
 fall_wait: .word 0
 flash: .word 0
 boss_hit: .word 0
+boss_hurt: .word 0
+crawler_hurt: .word 0
+burrower_hurt: .word 0
+hunter_hurt: .word 0
+music_wait: .word 0
 cooldown: .word 0
 dig_target: .word 0
 player_wait: .word 0

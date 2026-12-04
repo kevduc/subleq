@@ -159,44 +159,11 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
             const stamp = cpu.writeCycleStamp[addr];
             const isRecent = stamp > 0 && stamp >= recentThreshold;
 
-            if (editingAddr === addr) {
-              return (
-                <span key={offset} className="mem-cell editing">
-                  <input
-                    type="text"
-                    className="mem-inline-input"
-                    value={editValue}
-                    autoFocus
-                    onChange={(e) => setEditValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      // Keys typed here belong to this field: never let them reach the arcade controls
-                      e.stopPropagation();
-                      if (e.key === 'Enter' || e.key === 'Escape') e.preventDefault();
-                      if (e.key === 'Enter') commitEdit();
-                      if (e.key === 'Escape') setEditingAddr(null);
-                    }}
-                    onKeyUp={(e) => e.stopPropagation()}
-                  />
-                  <button type="button" className="mem-mini-btn" onClick={commitEdit} title="Save">
-                    <Check size={11} />
-                  </button>
-                  <button
-                    type="button"
-                    className="mem-mini-btn"
-                    onClick={() => setEditingAddr(null)}
-                    title="Cancel"
-                  >
-                    <X size={11} />
-                  </button>
-                </span>
-              );
-            }
-
             return (
               <button
                 key={offset}
                 type="button"
-                className={`mem-cell ${isPcExact ? 'cell-pc' : ''} ${isRecent ? 'cell-mutated' : ''}`}
+                className={`mem-cell ${isPcExact ? 'cell-pc' : ''} ${isRecent ? 'cell-mutated' : ''} ${editingAddr === addr ? 'editing' : ''}`}
                 onClick={() => startEditing(addr)}
                 title={`mem[${addr}] (${formatHexAddr(addr, cpu.layout.memSize)}) = ${val} — Click to edit live`}
               >
@@ -284,6 +251,54 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
         </form>
       </div>
 
+      {editingAddr !== null && (
+        <form
+          className="mem-edit-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            commitEdit();
+          }}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setEditingAddr(null);
+            }
+            if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+              e.preventDefault();
+              commitEdit();
+            }
+          }}
+          onKeyUp={(e) => e.stopPropagation()}
+        >
+          <label htmlFor="mem-edit-value" className="mono">
+            Edit {formatHexAddr(editingAddr, cpu.layout.memSize)}
+          </label>
+          <input
+            key={editingAddr}
+            id="mem-edit-value"
+            type="text"
+            className="mem-inline-input"
+            value={editValue}
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus
+            onChange={(e) => setEditValue(e.target.value)}
+          />
+          <button type="submit" className="mem-mini-btn" aria-label="Save memory value" title="Save">
+            <Check size={16} />
+          </button>
+          <button
+            type="button"
+            className="mem-mini-btn"
+            aria-label="Cancel memory edit"
+            title="Cancel"
+            onClick={() => setEditingAddr(null)}
+          >
+            <X size={16} />
+          </button>
+        </form>
+      )}
       <div
         ref={scrollRef}
         className="mem-viewport"
