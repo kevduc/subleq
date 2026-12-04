@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <rect width="16" height="16" fill="#0d0e15"/>
+  <!-- The pins share the same rows and columns as the outer die cells. -->
+  <path fill="#c2c3c7" d="M4 1h2v2H4z M10 1h2v2h-2z M4 13h2v2H4z M10 13h2v2h-2z
+    M1 4h2v2H1z M1 10h2v2H1z M13 4h2v2h-2z M13 10h2v2h-2z"/>
+  <!-- All nine cells are 2×2 pixels with a one-pixel gap at tab size. -->
+  <path fill="#29adff" d="M4 4h2v2H4z M7 4h2v2H7z M10 4h2v2h-2z
+    M4 7h2v2H4z M10 7h2v2h-2z
+    M4 10h2v2H4z M7 10h2v2H7z M10 10h2v2h-2z"/>
+  <rect x="7" y="7" width="2" height="2" fill="#ffec27"/>
+</svg>
