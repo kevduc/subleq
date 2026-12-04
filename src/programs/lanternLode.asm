@@ -3,7 +3,7 @@
 ; @desc: Dig from the surface to the boss cave. Arrows dig, geodes upgrade your drill, and Space flashes your lantern.
 ;
 ; Carry three geodes to unlock sandstone and six to unlock basalt.
-; Dropped geodes count again when recovered. Lime dots mark the upgrades.
+; Dropped geodes count again when recovered. Amber dots mark the upgrades.
 ; Carry more geodes for a faster lantern recharge. Harder rock takes more strokes.
 ; Space flashes the lantern when the top-right light is gold. It stuns enemies
 ; on adjacent tiles and takes one hit point from the boss when you're close.
@@ -1237,10 +1237,10 @@ normal_pip:
   Z, Z, clear_pip
 milestone_match:
   =-1, T, normal_pip
-  =8, ink                  ; Dusk indigo while empty, lime once filled.
+  =8, ink                  ; Dusk indigo while empty, amber once filled.
   =0, filled, clear_pip
   =1, filled
-  =-2, ink
+  =-4, ink
 clear_pip:
   0, 0
 paint_pip:

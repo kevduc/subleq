@@ -121,7 +121,7 @@ describe('Lantern Lode ROM', () => {
     frame({ down: true, action: true });
     expect(read('geodes')).toBe(3);
     expect(read('tier')).toBe(2);
-    expect(pixel(3, 0)).toBe(11);
+    expect(pixel(3, 0)).toBe(9);
   });
 
   it('drops carried geodes on defeat and lets the miner recover them on the way to the boss', () => {
@@ -137,7 +137,7 @@ describe('Lantern Lode ROM', () => {
     walkTo(7, 14);
     expect(read('tier')).toBe(2);
     expect(pixel(2, 0)).toBe(15);
-    expect(pixel(3, 0)).toBe(11);
+    expect(pixel(3, 0)).toBe(9);
     expect(pixel(15, 0)).toBe(5);
     walkTo(1, 17);
     stroke('down');
