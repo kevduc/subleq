@@ -14,7 +14,11 @@ interface MemoryInspectorProps {
 type ViewMode = 'triples' | 'words8';
 
 const ROW_HEIGHT = 28;
-const DEFAULT_VIEWPORT_HEIGHT = 600;
+const CELL_MIN_WIDTH = 114;
+const CELL_GAP = 5;
+const STACKED_CELL_HEIGHT = 30;
+const STACKED_ROW_HEADER_HEIGHT = 27;
+const MAX_SCROLL_HEIGHT = 8_000_000;
 
 export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
   cpu,
@@ -25,7 +29,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
 }) => {
   const [mode, setMode] = useState<ViewMode>('triples');
   const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
+  const [viewport, setViewport] = useState({ width: 800, height: 600 });
   const [jumpInput, setJumpInput] = useState('');
   const [editingAddr, setEditingAddr] = useState<number | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -35,8 +39,11 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
     const el = scrollRef.current;
     if (!el) return;
     const measure = () => {
-      if (el.clientHeight > 0) {
-        setViewportHeight(el.clientHeight);
+      const { clientWidth: width, clientHeight: height } = el;
+      if (width > 0 && height > 0) {
+        setViewport((previous) => previous.width === width && previous.height === height
+          ? previous
+          : { width, height });
       }
     };
     measure();
@@ -48,17 +55,48 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
   }, []);
 
   const stepPerRow = mode === 'triples' ? 3 : 8;
+  const rowContentWidth = viewport.width - 16;
+  const inlineHeaderWidth = mode === 'triples' ? 118 + 96 + 12 : 118 + 6;
+  const inlineCellsWidth = stepPerRow * CELL_MIN_WIDTH + (stepPerRow - 1) * CELL_GAP;
+  const stacked = inlineHeaderWidth + inlineCellsWidth > rowContentWidth;
+  const columns = stacked
+    ? Math.min(stepPerRow, Math.max(1, Math.floor((rowContentWidth + CELL_GAP) / (CELL_MIN_WIDTH + CELL_GAP))))
+    : stepPerRow;
+  const rowHeight = stacked
+    ? STACKED_ROW_HEADER_HEIGHT + Math.ceil(stepPerRow / columns) * (STACKED_CELL_HEIGHT + CELL_GAP)
+    : ROW_HEIGHT;
   const totalRows = Math.ceil(cpu.layout.memSize / stepPerRow);
-  const totalHeight = totalRows * ROW_HEIGHT;
+  const totalHeight = totalRows * rowHeight;
+  // Large memories can exceed browser element-height limits with stacked rows.
+  const scrollHeight = Math.min(totalHeight, MAX_SCROLL_HEIGHT);
+  const scrollScale = totalHeight > scrollHeight
+    ? (totalHeight - viewport.height) / (scrollHeight - viewport.height)
+    : 1;
+  const virtualTop = scrollTop * scrollScale;
+  const previousLayout = useRef({ rowHeight, stepPerRow, scrollScale });
+
+  React.useLayoutEffect(() => {
+    const previous = previousLayout.current;
+    if (previous.rowHeight === rowHeight && previous.stepPerRow === stepPerRow
+      && previous.scrollScale === scrollScale) return;
+    previousLayout.current = { rowHeight, stepPerRow, scrollScale };
+    const firstAddress = Math.floor(scrollTop * previous.scrollScale / previous.rowHeight)
+      * previous.stepPerRow;
+    const nextScroll = Math.floor(firstAddress / stepPerRow) * rowHeight / scrollScale;
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = nextScroll;
+      setScrollTop(scrollRef.current.scrollTop);
+    }
+  }, [rowHeight, stepPerRow, scrollScale, scrollTop]);
 
   const scrollToAddress = (addr: number) => {
     const clamped = Math.max(0, Math.min(cpu.layout.memSize - 1, addr));
     const rowIdx = Math.floor(clamped / stepPerRow);
-    const nextScroll = Math.max(0, rowIdx * ROW_HEIGHT - ROW_HEIGHT * 3);
+    const nextScroll = Math.max(0, (rowIdx - 3) * rowHeight / scrollScale);
     if (scrollRef.current) {
       scrollRef.current.scrollTop = nextScroll;
     }
-    setScrollTop(nextScroll);
+    setScrollTop(scrollRef.current?.scrollTop ?? nextScroll);
   };
 
   React.useEffect(() => {
@@ -93,8 +131,8 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
     }
   };
 
-  const startRow = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 4);
-  const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + 8;
+  const startRow = Math.max(0, Math.floor(virtualTop / rowHeight) - 4);
+  const visibleCount = Math.ceil(viewport.height / rowHeight) + 8;
   const endRow = Math.min(totalRows, startRow + visibleCount);
 
   const regionBadge = (addr: number) => {
@@ -128,13 +166,13 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
     rows.push(
       <div
         key={r}
-        className={`mem-row ${isPcRow ? 'mem-row-pc' : ''} ${regionBadge(baseAddr)}`}
+        className={`mem-row ${stacked ? 'mem-row-stacked' : ''} ${isPcRow ? 'mem-row-pc' : ''} ${regionBadge(baseAddr)}`}
         style={{
           position: 'absolute',
-          top: r * ROW_HEIGHT,
+          top: r * rowHeight + scrollTop - virtualTop,
           left: 0,
           right: 0,
-          height: ROW_HEIGHT,
+          height: rowHeight,
         }}
       >
         <span className="mem-addr" title={`Decimal address: ${baseAddr}`}>
@@ -148,7 +186,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
           </span>
         )}
 
-        <div className="mem-cells" style={{ '--mem-cols': stepPerRow } as React.CSSProperties}>
+        <div className="mem-cells" style={{ '--mem-cols': columns } as React.CSSProperties}>
           {Array.from({ length: stepPerRow }).map((_, offset) => {
             const addr = baseAddr + offset;
             if (addr >= cpu.layout.memSize) {
@@ -304,7 +342,12 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
         className="mem-viewport"
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       >
-        <div style={{ height: totalHeight, position: 'relative' }}>{rows}</div>
+        <div style={{
+          height: scrollHeight,
+          position: 'relative',
+          '--mem-cell-gap': `${CELL_GAP}px`,
+          '--mem-stacked-cell-height': `${STACKED_CELL_HEIGHT}px`,
+        } as React.CSSProperties}>{rows}</div>
       </div>
     </div>
   );

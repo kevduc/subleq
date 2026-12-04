@@ -1044,6 +1044,31 @@ textarea {
   border-bottom: 1px solid rgba(43, 52, 77, 0.35);
 }
 
+.mem-row-stacked {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 18px auto;
+  gap: 5px 6px;
+  padding-block: 4px;
+}
+
+.mem-row-stacked .mem-addr {
+  width: auto;
+}
+
+.mem-row-stacked .mem-label {
+  width: auto;
+}
+
+.mem-row-stacked .mem-cells {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.mem-row-stacked .mem-cell {
+  height: var(--mem-stacked-cell-height);
+}
+
 .mem-row-pc {
   background: rgba(41, 173, 255, 0.13);
 }
@@ -1082,7 +1107,7 @@ textarea {
   grid-template-columns: repeat(var(--mem-cols, 3), minmax(0, 1fr));
   flex: 1;
   min-width: 0;
-  gap: 5px;
+  gap: var(--mem-cell-gap);
 }
 
 .mem-cell {
@@ -1096,8 +1121,9 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .mem-cell:hover {
