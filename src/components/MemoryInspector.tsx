@@ -19,6 +19,7 @@ const CELL_GAP = 5;
 const STACKED_CELL_HEIGHT = 30;
 const STACKED_ROW_HEADER_HEIGHT = 27;
 const MAX_SCROLL_HEIGHT = 8_000_000;
+const TOUCH_EDITOR_QUERY = '(max-width: 600px), (pointer: coarse)';
 
 export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
   cpu,
@@ -33,7 +34,19 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
   const [jumpInput, setJumpInput] = useState('');
   const [editingAddr, setEditingAddr] = useState<number | null>(null);
   const [editValue, setEditValue] = useState('');
+  const [touchEditor, setTouchEditor] = useState(
+    () => window.matchMedia?.(TOUCH_EDITOR_QUERY).matches ?? false,
+  );
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const restoreFocusAddr = useRef<number | null>(null);
+  const dockEditor = touchEditor || viewport.width < 320;
+
+  React.useEffect(() => {
+    const query = window.matchMedia?.(TOUCH_EDITOR_QUERY);
+    const update = () => setTouchEditor(query?.matches ?? false);
+    query?.addEventListener('change', update);
+    return () => query?.removeEventListener('change', update);
+  }, []);
 
   React.useEffect(() => {
     const el = scrollRef.current;
@@ -89,15 +102,33 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
     }
   }, [rowHeight, stepPerRow, scrollScale, scrollTop]);
 
-  const scrollToAddress = (addr: number) => {
+  const scrollToAddress = React.useCallback((addr: number) => {
     const clamped = Math.max(0, Math.min(cpu.layout.memSize - 1, addr));
     const rowIdx = Math.floor(clamped / stepPerRow);
-    const nextScroll = Math.max(0, (rowIdx - 3) * rowHeight / scrollScale);
+    const contextRows = Math.min(3, Math.max(0, Math.floor(viewport.height / rowHeight) - 1));
+    const nextScroll = Math.max(0, (rowIdx - contextRows) * rowHeight / scrollScale);
     if (scrollRef.current) {
       scrollRef.current.scrollTop = nextScroll;
     }
     setScrollTop(scrollRef.current?.scrollTop ?? nextScroll);
-  };
+  }, [cpu.layout.memSize, stepPerRow, rowHeight, scrollScale, viewport.height]);
+
+  React.useLayoutEffect(() => {
+    const addr = restoreFocusAddr.current;
+    const viewport = scrollRef.current;
+    if (editingAddr !== null || addr === null || !viewport) return;
+
+    const cell = viewport.querySelector<HTMLButtonElement>(`[data-memory-address="${addr}"]`);
+    const cellBounds = cell?.getBoundingClientRect();
+    const viewportBounds = viewport.getBoundingClientRect();
+    if (!cell || !cellBounds || cellBounds.top < viewportBounds.top
+      || cellBounds.bottom > viewportBounds.bottom) {
+      scrollToAddress(addr);
+      return;
+    }
+    restoreFocusAddr.current = null;
+    cell.focus({ preventScroll: true });
+  }, [editingAddr, scrollTop, scrollToAddress]);
 
   React.useEffect(() => {
     if (jumpTarget) {
@@ -142,8 +173,14 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
   };
 
   const startEditing = (addr: number) => {
+    restoreFocusAddr.current = null;
     setEditingAddr(addr);
     setEditValue(String(cpu.mem[addr]));
+  };
+
+  const closeEdit = () => {
+    restoreFocusAddr.current = editingAddr;
+    setEditingAddr(null);
   };
 
   const commitEdit = () => {
@@ -152,7 +189,58 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
     if (Number.isFinite(parsed)) {
       onPokeMemory(editingAddr, parsed | 0);
     }
-    setEditingAddr(null);
+    closeEdit();
+  };
+
+  const renderEditor = (addr: number, align?: 'left' | 'right') => {
+    const addressLabel = `Edit ${formatHexAddr(addr, cpu.layout.memSize)}`;
+    return (
+      <form
+        className={`mem-edit-form${align ? ` mem-edit-form-inline align-${align}` : ''}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          commitEdit();
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeEdit();
+          }
+          if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+            e.preventDefault();
+            commitEdit();
+          }
+        }}
+        onKeyUp={(e) => e.stopPropagation()}
+      >
+        {!align && <label htmlFor="mem-edit-value" className="mono">{addressLabel}</label>}
+        <input
+          key={addr}
+          id="mem-edit-value"
+          type="text"
+          className="mem-inline-input"
+          aria-label={align ? addressLabel : undefined}
+          value={editValue}
+          autoComplete="off"
+          spellCheck={false}
+          autoFocus
+          onChange={(e) => setEditValue(e.target.value)}
+        />
+        <button type="submit" className="mem-mini-btn" aria-label="Save memory value" title="Save">
+          <Check size={16} />
+        </button>
+        <button
+          type="button"
+          className="mem-mini-btn"
+          aria-label="Cancel memory edit"
+          title="Cancel"
+          onClick={closeEdit}
+        >
+          <X size={16} />
+        </button>
+      </form>
+    );
   };
 
   const recentThreshold = useMemo(() => Math.max(1, cpu.cycles - 64), [cpu.cycles]);
@@ -197,10 +285,20 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
             const stamp = cpu.writeCycleStamp[addr];
             const isRecent = stamp > 0 && stamp >= recentThreshold;
 
+            if (editingAddr === addr && !dockEditor) {
+              const align = (offset % columns) + 0.5 <= columns / 2 ? 'left' : 'right';
+              return (
+                <div key={offset} className="mem-cell-editor">
+                  {renderEditor(addr, align)}
+                </div>
+              );
+            }
+
             return (
               <button
                 key={offset}
                 type="button"
+                data-memory-address={addr}
                 className={`mem-cell ${isPcExact ? 'cell-pc' : ''} ${isRecent ? 'cell-mutated' : ''} ${editingAddr === addr ? 'editing' : ''}`}
                 onClick={() => startEditing(addr)}
                 title={`mem[${addr}] (${formatHexAddr(addr, cpu.layout.memSize)}) = ${val} — Click to edit live`}
@@ -289,54 +387,7 @@ export const MemoryInspector: React.FC<MemoryInspectorProps> = ({
         </form>
       </div>
 
-      {editingAddr !== null && (
-        <form
-          className="mem-edit-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            commitEdit();
-          }}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              setEditingAddr(null);
-            }
-            if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
-              e.preventDefault();
-              commitEdit();
-            }
-          }}
-          onKeyUp={(e) => e.stopPropagation()}
-        >
-          <label htmlFor="mem-edit-value" className="mono">
-            Edit {formatHexAddr(editingAddr, cpu.layout.memSize)}
-          </label>
-          <input
-            key={editingAddr}
-            id="mem-edit-value"
-            type="text"
-            className="mem-inline-input"
-            value={editValue}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-            onChange={(e) => setEditValue(e.target.value)}
-          />
-          <button type="submit" className="mem-mini-btn" aria-label="Save memory value" title="Save">
-            <Check size={16} />
-          </button>
-          <button
-            type="button"
-            className="mem-mini-btn"
-            aria-label="Cancel memory edit"
-            title="Cancel"
-            onClick={() => setEditingAddr(null)}
-          >
-            <X size={16} />
-          </button>
-        </form>
-      )}
+      {editingAddr !== null && dockEditor && renderEditor(editingAddr)}
       <div
         ref={scrollRef}
         className="mem-viewport"

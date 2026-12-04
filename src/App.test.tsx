@@ -593,7 +593,7 @@ describe('keyboard focus', () => {
     }
   });
 
-  it('pressing Enter to confirm a memory cell edit does not press Action', async () => {
+  it('saves an inline memory edit with Enter and restores focus to that cell', async () => {
     localStorage.clear();
     const { container } = render(<App />);
     const actionPad = () => container.querySelector('.pad-action') as HTMLElement;
@@ -603,6 +603,7 @@ describe('keyboard focus', () => {
     });
     const input = container.querySelector('.mem-inline-input') as HTMLInputElement;
     expect(input).not.toBeNull();
+    expect(input.closest('.mem-cell-editor')).not.toBeNull();
     await act(async () => {
       fireEvent.change(input, { target: { value: '42' } });
     });
@@ -610,7 +611,16 @@ describe('keyboard focus', () => {
       fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
     });
     expect(container.querySelector('.mem-inline-input')).toBeNull(); // edit committed
+    expect(document.activeElement).toBe(container.querySelector('[data-memory-address="0"]'));
+    expect(document.activeElement?.textContent).toContain('42');
     expect(actionPad().className).not.toContain('pressed');
+
+    const nextCell = container.querySelector('[data-memory-address="1"]') as HTMLButtonElement;
+    fireEvent.click(nextCell);
+    const nextInput = container.querySelector('.mem-inline-input') as HTMLInputElement;
+    fireEvent.keyDown(nextInput, { key: 'Escape', code: 'Escape' });
+    expect(document.activeElement).toBe(container.querySelector('[data-memory-address="1"]'));
+    expect(container.querySelector('.mem-inline-input')).toBeNull();
   });
 });
 

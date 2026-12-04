@@ -1149,6 +1149,20 @@ textarea {
   border-color: var(--accent);
 }
 
+.mem-cell:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.mem-cell-editor {
+  position: relative;
+  min-height: 22px;
+}
+
+.mem-row-stacked .mem-cell-editor {
+  min-height: var(--mem-stacked-cell-height);
+}
+
 .mem-edit-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1184,6 +1198,39 @@ textarea {
   border-radius: 4px;
   cursor: pointer;
   color: var(--text-muted);
+}
+
+.mem-edit-form-inline {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  transform: translateY(-50%);
+  width: max(100%, 164px);
+  gap: 2px;
+  padding: 1px 2px;
+  background: var(--bg-1);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+
+.mem-edit-form-inline.align-left {
+  left: 0;
+}
+
+.mem-edit-form-inline.align-right {
+  right: 0;
+}
+
+.mem-edit-form-inline .mem-inline-input {
+  min-height: 20px;
+  padding: 0 4px;
+  border: 0;
+  font-size: 13px;
+}
+
+.mem-edit-form-inline .mem-mini-btn {
+  width: 20px;
+  height: 20px;
 }
 
 .mem-val {
