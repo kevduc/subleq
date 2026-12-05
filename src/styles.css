@@ -934,7 +934,7 @@ textarea {
 .tok-comment { color: #8592aa; font-style: italic; }
 .tok-meta { color: #80cbbf; font-style: italic; }
 .tok-label { color: #ffcc66; }
-.tok-label-ref { color: #efc98d; }
+.tok-label-ref { color: #bcb59e; }
 .tok-mnemonic { color: #ff77a8; }
 .tok-directive { color: #c49bff; }
 .tok-number { color: #7ee787; }
