@@ -934,10 +934,12 @@ textarea {
 .tok-comment { color: #8592aa; font-style: italic; }
 .tok-meta { color: #80cbbf; font-style: italic; }
 .tok-label { color: #ffcc66; }
+.tok-label-ref { color: #efc98d; }
 .tok-mnemonic { color: #ff77a8; }
 .tok-directive { color: #c49bff; }
 .tok-number { color: #7ee787; }
-.tok-builtin { color: #29adff; }
+.tok-register { color: #70d2ff; }
+.tok-constant { color: #dfa7ff; }
 .tok-ident { color: #e9eef7; }
 .tok-punct { color: #93a0b8; }
 

@@ -6,7 +6,9 @@ import { CodeEditorPanel } from './CodeEditorPanel';
 afterEach(cleanup);
 
 it('keeps a bounded window of line numbers and syntax while scrolling and jumping', () => {
-  const lines = Array.from({ length: 10_000 }, (_, index) => `subleq Z, Z, HALT ; line ${index + 1}`);
+  const lines = Array.from({ length: 10_000 }, (_, index) => `subleq =STEP, IN_LEFT, later ; line ${index + 1}`);
+  lines[9_998] = '.const STEP = 1';
+  lines[9_999] = 'later: .word 0';
   const props = {
     source: lines.join('\r\n'),
     isDirty: false,
@@ -39,6 +41,9 @@ it('keeps a bounded window of line numbers and syntax while scrolling and jumpin
   expect(gutter()).not.toContain(1);
   expect(gutter().length).toBeLessThan(30);
   expect(code()).toEqual(gutter().map((line) => lines[line - 1]));
+  expect(container.querySelector('.tok-constant')?.textContent).toBe('STEP');
+  expect(container.querySelector('.tok-register')?.textContent).toBe('IN_LEFT');
+  expect(container.querySelector('.tok-label-ref')?.textContent).toBe('later');
   expect(container.querySelector<HTMLElement>('.editor-surface')?.style.getPropertyValue('--editor-scroll-left')).toBe('120px');
 
   rerender(<CodeEditorPanel {...props} focusLineRequest={{ line: 9_998, nonce: 1 }} />);

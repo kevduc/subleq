@@ -37,6 +37,8 @@ interface UnresolvedWord {
 }
 
 const IDENT_RE = /^[A-Za-z_.$?][A-Za-z0-9_.$?]*$/;
+export const LEADING_LABEL_RE = /^(\s*)([A-Za-z_.][A-Za-z0-9_.]*)\s*:/;
+export const CONSTANT_DECLARATION_RE = /^\s*([A-Za-z_.][A-Za-z0-9_.]*)\s*(?:=\s*|\s+)([\s\S]+)$/;
 
 function stripComment(rawLine: string): string {
   const semi = rawLine.indexOf(';');
@@ -312,7 +314,7 @@ export function assemble(source: string, memSize: number = DEFAULT_MEM_SIZE): As
     // Extract any leading labels (`foo: bar: ...`)
     while (cursor < clean.length) {
       const rest = clean.slice(cursor);
-      const labelMatch = rest.match(/^(\s*)([A-Za-z_.][A-Za-z0-9_.]*)\s*:/);
+      const labelMatch = rest.match(LEADING_LABEL_RE);
       if (!labelMatch) break;
 
       const labelName = labelMatch[2];
@@ -360,7 +362,7 @@ export function assemble(source: string, memSize: number = DEFAULT_MEM_SIZE): As
 
     // Directives
     if (headLower === '.const' || headLower === '.equ') {
-      const eqMatch = tail.match(/^\s*([A-Za-z_.][A-Za-z0-9_.]*)\s*(?:=\s*|\s+)([\s\S]+)$/);
+      const eqMatch = tail.match(CONSTANT_DECLARATION_RE);
       if (!eqMatch) {
         errors.push({
           line: lineNum,

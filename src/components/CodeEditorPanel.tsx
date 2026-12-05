@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Play, HelpCircle, Hammer, FileCode2, Sparkles } from 'lucide-react';
 import { AssemblerDiagnostic } from '../core/assembler';
-import { highlightLine } from '../core/highlight';
+import { collectHighlightSymbols, highlightLine } from '../core/highlight';
 
 const LINE_HEIGHT = 20;
 const OVERSCAN_LINES = 8;
@@ -64,10 +64,11 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   }, [showSyntaxHelp]);
 
   const sourceLines = useMemo(() => source.split(/\r\n?|\n/), [source]);
+  const highlightSymbols = useMemo(() => collectHighlightSymbols(sourceLines), [sourceLines]);
   const { start, end } = lineWindow;
   const highlighted = useMemo(
-    () => sourceLines.slice(start, end).map(highlightLine),
-    [sourceLines, start, end]
+    () => sourceLines.slice(start, end).map((line) => highlightLine(line, highlightSymbols)),
+    [sourceLines, highlightSymbols, start, end]
   );
   const surfaceStyle = {
     '--editor-line-height': `${LINE_HEIGHT}px`,

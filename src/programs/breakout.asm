@@ -16,6 +16,8 @@
 ; self-modifying VRAM pointers, brick alignment, lives, and score HUD —
 ; executes using ONLY the 3-word SUBLEQ instruction:
 ;   mem[B] = mem[B] - mem[A]; if (mem[B] <= 0) goto C
+; An operand like =-1 reads -1 from the assembler's literal pool.
+; Subtracting that value adds one to the destination.
 ; ============================================================================
 
 init_game:
@@ -28,9 +30,9 @@ init_game:
   =-1, music_left
   ; --- 1. Clear entire 32x32 VRAM (1024 words) ---
   ptr, ptr
-  NEG_VRAM, ptr              ; ptr = VRAM
+  =-VRAM, ptr                ; ptr = VRAM
   count, count
-  NEG_1024, count            ; count = 1024
+  =-1024, count              ; count = 1024
 
 clear_vram_loop:
   clr_vram_op, clr_vram_op
@@ -41,16 +43,16 @@ clear_vram_loop:
   Z, clr_vram_op + 1
 clr_vram_op:
   0, 0                       ; mem[ptr] = 0
-  NEG_ONE, ptr               ; ptr += 1
-  ONE, count, clear_vram_done
+  =-1, ptr                   ; ptr += 1
+  =1, count, clear_vram_done
   Z, Z, clear_vram_loop
 clear_vram_done:
 
   ; --- 2. Draw solid top border wall on Row 1 (y = 1, color 6 Silver) ---
   ptr, ptr
-  NEG_ROW1, ptr              ; ptr = VRAM + 32
+  =-(VRAM + 32), ptr         ; ptr = VRAM + 32
   count, count
-  NEG_32, count              ; 32 columns
+  =-32, count                ; 32 columns
 
 draw_wall_loop:
   wall_op + 1, wall_op + 1
@@ -58,91 +60,91 @@ draw_wall_loop:
   ptr, Z
   Z, wall_op + 1
 wall_op:
-  NEG_COL_WALL, 0            ; mem[ptr] = 6
-  NEG_ONE, ptr
-  ONE, count, draw_wall_done
+  =-6, 0                     ; mem[ptr] = 6
+  =-1, ptr
+  =1, count, draw_wall_done
   Z, Z, draw_wall_loop
 draw_wall_done:
 
   ; --- 3. Draw 4 rows x 8 bricks (32 bricks total, 4 pixels wide each) ---
   ; Row 3: Crimson (8) with Plum cap (2)
   ptr, ptr
-  NEG_ROW3, ptr
+  =-(VRAM + 96), ptr
   col_main, col_main
-  NEG_8, col_main
+  =-8, col_main
   col_cap, col_cap
-  NEG_2, col_cap
+  =-2, col_cap
   ret_brick_row + 2, ret_brick_row + 2
-  NEG_RET_R3, ret_brick_row + 2
+  =-after_r3, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r3:
   wf_cnt, wf_cnt
-  NEG_4, wf_cnt
+  =-4, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_R3_WAIT, ret_wait + 2
+  =-after_r3_wait, ret_wait + 2
   Z, Z, wait_frames
 after_r3_wait:
 
   ; Row 4: Amber Orange (9) with Umber cap (4)
   ptr, ptr
-  NEG_ROW4, ptr
+  =-(VRAM + 128), ptr
   col_main, col_main
-  NEG_9, col_main
+  =-9, col_main
   col_cap, col_cap
-  NEG_4, col_cap
+  =-4, col_cap
   ret_brick_row + 2, ret_brick_row + 2
-  NEG_RET_R4, ret_brick_row + 2
+  =-after_r4, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r4:
   wf_cnt, wf_cnt
-  NEG_4, wf_cnt
+  =-4, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_R4_WAIT, ret_wait + 2
+  =-after_r4_wait, ret_wait + 2
   Z, Z, wait_frames
 after_r4_wait:
 
   ; Row 5: Solar Yellow (10) with Amber cap (9)
   ptr, ptr
-  NEG_ROW5, ptr
+  =-(VRAM + 160), ptr
   col_main, col_main
-  NEG_10, col_main
+  =-10, col_main
   col_cap, col_cap
-  NEG_9, col_cap
+  =-9, col_cap
   ret_brick_row + 2, ret_brick_row + 2
-  NEG_RET_R5, ret_brick_row + 2
+  =-after_r5, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r5:
   wf_cnt, wf_cnt
-  NEG_4, wf_cnt
+  =-4, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_R5_WAIT, ret_wait + 2
+  =-after_r5_wait, ret_wait + 2
   Z, Z, wait_frames
 after_r5_wait:
 
   ; Row 6: Neon Lime (11) with Emerald cap (3)
   ptr, ptr
-  NEG_ROW6, ptr
+  =-(VRAM + 192), ptr
   col_main, col_main
-  NEG_11, col_main
+  =-11, col_main
   col_cap, col_cap
-  NEG_3, col_cap
+  =-3, col_cap
   ret_brick_row + 2, ret_brick_row + 2
-  NEG_RET_R6, ret_brick_row + 2
+  =-after_r6, ret_brick_row + 2
   Z, Z, draw_brick_row
 after_r6:
   wf_cnt, wf_cnt
-  NEG_4, wf_cnt
+  =-4, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_R6_WAIT, ret_wait + 2
+  =-after_r6_wait, ret_wait + 2
   Z, Z, wait_frames
 after_r6_wait:
 
   ; --- 4. Initialize Game State ---
   bricks_left, bricks_left
-  NEG_32, bricks_left        ; 32 bricks
+  =-32, bricks_left        ; 32 bricks
 
   lives, lives
-  NEG_3, lives               ; 3 lives
+  =-3, lives               ; 3 lives
 
   score_x, score_x
   =-4, score_x               ; HUD score bar starts at x = 4 on Row 0
@@ -150,7 +152,7 @@ after_r6_wait:
   ; Draw best-score shadow pips (Slate 5) on Row 0 for x = 4 .. best_x - 1.
   ; best_x lives in RAM, so it survives game restarts until a full CPU reset.
   ptr, ptr
-  NEG_VRAM, ptr
+  =-VRAM, ptr
   =-4, ptr                   ; ptr = VRAM + 4
   count, count
   Z, Z
@@ -163,35 +165,35 @@ best_loop:
   ptr, Z
   Z, bs_op + 1
 bs_op:
-  NEG_BEST_COL, 0            ; mem[ptr] = 1 (cell was cleared above)
-  NEG_ONE, ptr
-  ONE, count, best_done
+  =-5, 0            ; mem[ptr] = 1 (cell was cleared above)
+  =-1, ptr
+  =1, count, best_done
   Z, Z, best_loop
 best_done:
 
   ; Draw 3 Crimson life pips packed at (0,0), (1,0), (2,0)
-  NEG_8, VRAM + 0
-  NEG_8, VRAM + 1
-  NEG_8, VRAM + 2
+  =-8, VRAM + 0
+  =-8, VRAM + 1
+  =-8, VRAM + 2
 
   ; Center paddle at x = 13 (width 6 -> 13..18)
   paddle_x, paddle_x
-  NEG_13, paddle_x
+  =-13, paddle_x
 
   ; Spawn ball moving up-right from above paddle
   ball_x, ball_x
-  NEG_15, ball_x
+  =-15, ball_x
   ball_y, ball_y
-  NEG_27, ball_y
+  =-27, ball_y
   ball_dx, ball_dx
-  NEG_ONE, ball_dx           ; +1
+  =-1, ball_dx           ; +1
   ball_dy, ball_dy
-  ONE, ball_dy               ; -1
+  =1, ball_dy               ; -1
   ball_tick, ball_tick
 
   ; Start: show the paddle; the ball rests on it until Action serves it
   ret_paddle + 2, ret_paddle + 2
-  NEG_RET_AFTER_START_PADDLE, ret_paddle + 2
+  =-after_start_paddle, ret_paddle + 2
   Z, Z, show_paddle
 after_start_paddle:
   stuck, stuck
@@ -204,7 +206,7 @@ after_start_paddle:
 ; ----------------------------------------------------------------------------
 draw_brick_row:
   count, count
-  NEG_8, count               ; 8 bricks per row
+  =-8, count               ; 8 bricks per row
   neg_c_main, neg_c_main
   col_main, neg_c_main       ; neg_c_main = -col_main
   neg_c_cap, neg_c_cap
@@ -218,7 +220,7 @@ brick_row_loop:
   Z, br_p0 + 1
 br_p0:
   neg_c_main, 0
-  NEG_ONE, ptr
+  =-1, ptr
 
   ; Pixel 1
   br_p1 + 1, br_p1 + 1
@@ -227,7 +229,7 @@ br_p0:
   Z, br_p1 + 1
 br_p1:
   neg_c_main, 0
-  NEG_ONE, ptr
+  =-1, ptr
 
   ; Pixel 2
   br_p2 + 1, br_p2 + 1
@@ -236,7 +238,7 @@ br_p1:
   Z, br_p2 + 1
 br_p2:
   neg_c_main, 0
-  NEG_ONE, ptr
+  =-1, ptr
 
   ; Pixel 3 (accent cap)
   br_p3 + 1, br_p3 + 1
@@ -245,9 +247,9 @@ br_p2:
   Z, br_p3 + 1
 br_p3:
   neg_c_cap, 0
-  NEG_ONE, ptr
+  =-1, ptr
 
-  ONE, count, ret_brick_row
+  =1, count, ret_brick_row
   Z, Z, brick_row_loop
 ret_brick_row:
   Z, Z, 0
@@ -257,7 +259,7 @@ ret_brick_row:
 ; ============================================================================
 frame_loop:
   ret_music + 2, ret_music + 2
-  NEG_RET_AFTER_MUSIC_FRAME, ret_music + 2
+  =-after_music_frame, ret_music + 2
   Z, Z, music_tick
 after_music_frame:
   ; --- 1. Erase ball at current (ball_x, ball_y) ---
@@ -271,7 +273,7 @@ after_music_frame:
   Z, plot_y
   plot_c, plot_c             ; color 0 (erase)
   ret_plot + 2, ret_plot + 2
-  NEG_RET_ERASE_BALL, ret_plot + 2
+  =-after_erase_ball, ret_plot + 2
   Z, Z, plot_pixel
 after_erase_ball:
 
@@ -300,7 +302,7 @@ bot_not_right:
 manual_input:
   ; Check IN_LEFT >= 1: (1 - IN_LEFT <= 0 => branches to do_move_left)
   T1, T1
-  NEG_ONE, T1
+  =-1, T1
   IN_LEFT, T1, do_move_left
   Z, Z, check_right_input
 do_move_left:
@@ -309,27 +311,27 @@ do_move_left:
   Z, Z
   paddle_x, Z
   Z, T1, check_right_input   ; if paddle_x <= 0, skip
-  ONE, paddle_x
+  =1, paddle_x
 
 check_right_input:
   T1, T1
-  NEG_ONE, T1
+  =-1, T1
   IN_RIGHT, T1, do_move_right
   Z, Z, draw_paddle_row
 do_move_right:
   ; Move paddle right if paddle_x < 26 (skip if paddle_x >= 26)
   T1, T1
-  NEG_26, T1                 ; T1 = 26
+  =-26, T1                 ; T1 = 26
   paddle_x, T1, draw_paddle_row ; if 26 - paddle_x <= 0 (paddle_x >= 26), skip
-  NEG_ONE, paddle_x          ; paddle_x += 1
+  =-1, paddle_x          ; paddle_x += 1
 
   ; --- 3. Render Paddle on Row 29 ---
 draw_paddle_row:
   ; Clear all 32 cells of Row 29
   ptr, ptr
-  NEG_ROW29, ptr
+  =-(VRAM + 928), ptr
   count, count
-  NEG_32, count
+  =-32, count
 clr_pad_loop:
   cp_op, cp_op
   cp_op + 1, cp_op + 1
@@ -339,14 +341,14 @@ clr_pad_loop:
   Z, cp_op + 1
 cp_op:
   0, 0
-  NEG_ONE, ptr
-  ONE, count, clr_pad_done
+  =-1, ptr
+  =1, count, clr_pad_done
   Z, Z, clr_pad_loop
 clr_pad_done:
 
   ; Draw 6-pixel paddle [7, 12, 12, 12, 12, 7] at VRAM + 928 + paddle_x
   ptr, ptr
-  NEG_ROW29, ptr
+  =-(VRAM + 928), ptr
   Z, Z
   paddle_x, Z
   Z, ptr                     ; ptr = VRAM + 928 + paddle_x
@@ -357,21 +359,21 @@ clr_pad_done:
   ptr, Z
   Z, pd0 + 1
 pd0:
-  NEG_7, 0
-  NEG_ONE, ptr
+  =-7, 0
+  =-1, ptr
 
   ; 4 Cyan body pixels (color 12)
   count, count
-  NEG_4, count
+  =-4, count
 pd_mid_loop:
   pdm + 1, pdm + 1
   Z, Z
   ptr, Z
   Z, pdm + 1
 pdm:
-  NEG_12, 0
-  NEG_ONE, ptr
-  ONE, count, pd_mid_done
+  =-12, 0
+  =-1, ptr
+  =1, count, pd_mid_done
   Z, Z, pd_mid_loop
 pd_mid_done:
 
@@ -381,7 +383,7 @@ pd_mid_done:
   ptr, Z
   Z, pd5 + 1
 pd5:
-  NEG_7, 0
+  =-7, 0
 
   ; --- 4. Serve: the ball rides on the paddle until a fresh Action press ---
   T1, T1
@@ -538,9 +540,9 @@ do_serve:
 
 not_stuck:
   ; --- 5. Ball Speed Divider (moves every 2 frames so paddle is faster!) ---
-  NEG_ONE, ball_tick         ; ball_tick += 1
+  =-1, ball_tick         ; ball_tick += 1
   T1, T1
-  NEG_2, T1                  ; T1 = 2
+  =-2, T1                  ; T1 = 2
   ball_tick, T1, do_ball_step ; if ball_tick >= 2, step ball!
   Z, Z, draw_ball_and_sync
 
@@ -561,22 +563,22 @@ do_ball_step:
   Z, Z
   cand_x, Z
   Z, T1                      ; T1 = cand_x
-  NEG_ONE, T1, bounce_wall_x ; cand_x - (-1) <= 0  =>  cand_x <= -1
+  =-1, T1, bounce_wall_x ; cand_x - (-1) <= 0  =>  cand_x <= -1
 
   ; Check right wall: cand_x >= 32
   T1, T1
-  NEG_32, T1                 ; T1 = 32
+  =-32, T1                 ; T1 = 32
   cand_x, T1, bounce_wall_x  ; 32 - cand_x <= 0  =>  cand_x >= 32
   Z, Z, commit_x
 
 bounce_wall_x:
   ; sound: wall tick (F4)
   SND1_NOTE, SND1_NOTE
-  SN_45, SND1_NOTE
+  =-45, SND1_NOTE
   SND1_VOL, SND1_VOL
-  SN_5, SND1_VOL
+  =-5, SND1_VOL
   SND1_LEN, SND1_LEN
-  SN_2, SND1_LEN
+  =-2, SND1_LEN
   ; Negate ball_dx: ball_dx = -ball_dx
   T1, T1
   ball_dx, T1                ; T1 = -ball_dx
@@ -596,7 +598,7 @@ bounce_wall_x:
 commit_x:
   ; Check side-hit against brick at (cand_x, ball_y) if ball_y in 3..6
   T1, T1
-  NEG_3, T1
+  =-3, T1
   ball_y, T1, check_side_upper ; ball_y >= 3
   Z, Z, apply_cand_x
 check_side_upper:
@@ -604,7 +606,7 @@ check_side_upper:
   Z, Z
   ball_y, Z
   Z, T1
-  SIX, T1, probe_side_brick  ; ball_y <= 6
+  =6, T1, probe_side_brick  ; ball_y <= 6
   Z, Z, apply_cand_x
 
 probe_side_brick:
@@ -617,7 +619,7 @@ probe_side_brick:
   ball_y, Z
   Z, plot_y
   ret_peek + 2, ret_peek + 2
-  NEG_RET_PEEK_SIDE, ret_peek + 2
+  =-after_peek_side, ret_peek + 2
   Z, Z, peek_pixel
 after_peek_side:
   ; If peek_val <= 0, empty space -> apply cand_x
@@ -636,7 +638,7 @@ after_peek_side:
   ball_y, Z
   Z, hit_y
   ret_destroy + 2, ret_destroy + 2
-  NEG_RET_DESTROY_SIDE, ret_destroy + 2
+  =-after_destroy_side, ret_destroy + 2
   Z, Z, destroy_brick_at
 after_destroy_side:
   ; Negate ball_dx
@@ -669,27 +671,27 @@ step_vertical:
   Z, Z
   cand_y, Z
   Z, T1
-  ONE, T1, bounce_ceiling    ; cand_y - 1 <= 0  =>  cand_y <= 1
+  =1, T1, bounce_ceiling    ; cand_y - 1 <= 0  =>  cand_y <= 1
   Z, Z, check_paddle_hit
 
 bounce_ceiling:
   ; sound: ceiling tick (F4)
   SND1_NOTE, SND1_NOTE
-  SN_45, SND1_NOTE
+  =-45, SND1_NOTE
   SND1_VOL, SND1_VOL
-  SN_5, SND1_VOL
+  =-5, SND1_VOL
   SND1_LEN, SND1_LEN
-  SN_2, SND1_LEN
+  =-2, SND1_LEN
   ball_dy, ball_dy
-  NEG_ONE, ball_dy           ; ball_dy = +1 (downward)
+  =-1, ball_dy           ; ball_dy = +1 (downward)
   cand_y, cand_y
-  NEG_2, cand_y              ; cand_y = 2
+  =-2, cand_y              ; cand_y = 2
   Z, Z, apply_cand_y
 
 check_paddle_hit:
   ; Only check paddle when moving down and cand_y == 29
   T1, T1
-  NEG_29, T1
+  =-29, T1
   cand_y, T1, maybe_row_29   ; cand_y >= 29
   Z, Z, check_vert_brick
 maybe_row_29:
@@ -697,7 +699,7 @@ maybe_row_29:
   Z, Z
   cand_y, Z
   Z, T1
-  POS_29, T1, test_paddle_x  ; cand_y <= 29 -> cand_y == 29!
+  =29, T1, test_paddle_x  ; cand_y <= 29 -> cand_y == 29!
   Z, Z, check_bottom_miss
 
 test_paddle_x:
@@ -720,48 +722,48 @@ pad_ge_left:
   Z, Z
   pad_off, Z
   Z, T1
-  FIVE, T1, paddle_bounced   ; pad_off <= 5 -> HIT PADDLE!
+  =5, T1, paddle_bounced   ; pad_off <= 5 -> HIT PADDLE!
   Z, Z, apply_cand_y         ; missed right of paddle
 
 paddle_bounced:
   ; sound: paddle bonk (C5)
   SND0_NOTE, SND0_NOTE
-  SN_52, SND0_NOTE
+  =-52, SND0_NOTE
   SND0_VOL, SND0_VOL
-  SN_10, SND0_VOL
+  =-10, SND0_VOL
   SND0_LEN, SND0_LEN
-  SN_3, SND0_LEN
+  =-3, SND0_LEN
   ball_dy, ball_dy
-  ONE, ball_dy               ; ball_dy = -1 (upward)
+  =1, ball_dy               ; ball_dy = -1 (upward)
   cand_y, cand_y
-  NEG_28, cand_y             ; place ball right above paddle
+  =-28, cand_y             ; place ball right above paddle
 
   ; Angle control: left edge (pad_off <= 1) -> dx = -1; right edge (pad_off >= 4) -> dx = +1
   T1, T1
   Z, Z
   pad_off, Z
   Z, T1
-  ONE, T1, angle_left
+  =1, T1, angle_left
 
   T1, T1
-  NEG_4, T1
+  =-4, T1
   pad_off, T1, angle_right
   Z, Z, apply_cand_y
 
 angle_left:
   ball_dx, ball_dx
-  ONE, ball_dx               ; dx = -1
+  =1, ball_dx               ; dx = -1
   Z, Z, apply_cand_y
 
 angle_right:
   ball_dx, ball_dx
-  NEG_ONE, ball_dx           ; dx = +1
+  =-1, ball_dx           ; dx = +1
   Z, Z, apply_cand_y
 
   ; --- 7. Vertical Brick Collision (cand_y in 3..6) ---
 check_vert_brick:
   T1, T1
-  NEG_3, T1
+  =-3, T1
   cand_y, T1, vert_y_ge_3    ; cand_y >= 3
   Z, Z, apply_cand_y
 vert_y_ge_3:
@@ -769,7 +771,7 @@ vert_y_ge_3:
   Z, Z
   cand_y, Z
   Z, T1
-  SIX, T1, probe_vert_brick  ; cand_y <= 6
+  =6, T1, probe_vert_brick  ; cand_y <= 6
   Z, Z, apply_cand_y
 
 probe_vert_brick:
@@ -782,7 +784,7 @@ probe_vert_brick:
   cand_y, Z
   Z, plot_y
   ret_peek + 2, ret_peek + 2
-  NEG_RET_PEEK_VERT, ret_peek + 2
+  =-after_peek_vert, ret_peek + 2
   Z, Z, peek_pixel
 after_peek_vert:
   T1, T1
@@ -800,7 +802,7 @@ after_peek_vert:
   cand_y, Z
   Z, hit_y
   ret_destroy + 2, ret_destroy + 2
-  NEG_RET_DESTROY_VERT, ret_destroy + 2
+  =-after_destroy_vert, ret_destroy + 2
   Z, Z, destroy_brick_at
 after_destroy_vert:
   ; Negate ball_dy
@@ -821,17 +823,17 @@ after_destroy_vert:
   ; --- 8. Bottom Miss Check (cand_y >= 31) ---
 check_bottom_miss:
   T1, T1
-  NEG_31, T1
+  =-31, T1
   cand_y, T1, ball_missed    ; cand_y >= 31
   Z, Z, apply_cand_y
 
 ball_missed:
   ; Lose one life and erase corresponding HUD life pip
   T1, T1
-  NEG_3, T1
+  =-3, T1
   lives, T1, erase_life_3    ; lives >= 3
   T1, T1
-  NEG_2, T1
+  =-2, T1
   lives, T1, erase_life_2    ; lives >= 2
   VRAM + 0, VRAM + 0
   Z, Z, after_life_pip
@@ -844,52 +846,52 @@ erase_life_2:
 after_life_pip:
   ; sound: life lost: low buzz (C3)
   SND2_NOTE, SND2_NOTE
-  SN_28, SND2_NOTE
+  =-28, SND2_NOTE
   SND2_VOL, SND2_VOL
-  SN_12, SND2_VOL
+  =-12, SND2_VOL
   SND2_LEN, SND2_LEN
-  SN_24, SND2_LEN
+  =-24, SND2_LEN
   ; Death animation: paddle flashes crimson 3 times
   anim_i, anim_i
-  NEG_3, anim_i
+  =-3, anim_i
 death_flash_loop:
   ret_flash_on + 2, ret_flash_on + 2
-  NEG_RET_AFTER_FLASH_ON, ret_flash_on + 2
+  =-after_flash_on, ret_flash_on + 2
   Z, Z, flash_paddle_on
 after_flash_on:
   wf_cnt, wf_cnt
-  NEG_6, wf_cnt
+  =-6, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_FLASH_ON_WAIT, ret_wait + 2
+  =-after_flash_on_wait, ret_wait + 2
   Z, Z, wait_frames
 after_flash_on_wait:
   ret_flash_off + 2, ret_flash_off + 2
-  NEG_RET_AFTER_FLASH_OFF, ret_flash_off + 2
+  =-after_flash_off, ret_flash_off + 2
   Z, Z, flash_paddle_off
 after_flash_off:
   wf_cnt, wf_cnt
-  NEG_6, wf_cnt
+  =-6, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_FLASH_OFF_WAIT, ret_wait + 2
+  =-after_flash_off_wait, ret_wait + 2
   Z, Z, wait_frames
 after_flash_off_wait:
-  ONE, anim_i, death_flash_done
+  =1, anim_i, death_flash_done
   Z, Z, death_flash_loop
 death_flash_done:
-  ONE, lives, game_over_screen ; if lives <= 0 -> game over!
+  =1, lives, game_over_screen ; if lives <= 0 -> game over!
 
   ; Respawn ball above paddle
   ball_x, ball_x
   Z, Z
   paddle_x, Z
   Z, ball_x
-  NEG_2, ball_x              ; ball_x = paddle_x + 2
+  =-2, ball_x              ; ball_x = paddle_x + 2
   ball_y, ball_y
-  NEG_27, ball_y
+  =-27, ball_y
   ball_dy, ball_dy
-  ONE, ball_dy               ; ball_dy = -1
+  =1, ball_dy               ; ball_dy = -1
   ret_paddle + 2, ret_paddle + 2
-  NEG_RET_AFTER_RESPAWN_PADDLE, ret_paddle + 2
+  =-after_respawn_paddle, ret_paddle + 2
   Z, Z, show_paddle
 after_respawn_paddle:
   ; music: start song_ready
@@ -924,9 +926,9 @@ draw_ball_and_sync:
   ball_y, Z
   Z, plot_y
   plot_c, plot_c
-  NEG_10, plot_c             ; Solar Yellow ball
+  =-10, plot_c             ; Solar Yellow ball
   ret_plot + 2, ret_plot + 2
-  NEG_RET_DRAW_BALL, ret_plot + 2
+  =-after_draw_ball, ret_plot + 2
   Z, Z, plot_pixel
 after_draw_ball:
   act_prev, act_prev
@@ -934,7 +936,7 @@ after_draw_ball:
   IN_ACTION, Z
   Z, act_prev
   ; Single SUBLEQ instruction yields until 60Hz VBlank AND jumps to frame_loop!
-  ONE, SYNC_VBLANK, frame_loop
+  =1, SYNC_VBLANK, frame_loop
 
 ; ============================================================================
 ; WIN / GAME OVER STATES (Press Space/Action or Left/Right after pause)
@@ -966,7 +968,7 @@ win_bar_done:
   neg_text_alt, neg_text_alt
   =7, neg_text_alt           ; blinks to white
   neg_curtain, neg_curtain
-  THREE, neg_curtain         ; Emerald curtain
+  =3, neg_curtain         ; Emerald curtain
   Z, Z, end_round
 game_over_screen:
   ; music: start song_gameover
@@ -981,7 +983,7 @@ game_over_screen:
   neg_text_alt, neg_text_alt
   =8, neg_text_alt           ; blinks to crimson
   neg_curtain, neg_curtain
-  TWO, neg_curtain           ; Plum curtain
+  =2, neg_curtain           ; Plum curtain
 
 end_round:
   ; best_x = max(best_x, score_x)
@@ -998,32 +1000,32 @@ end_round:
 curtain_init:
   ; Curtain rises from Row 31 to Row 2, one row per frame (score Row 0 stays visible)
   cur_ptr, cur_ptr
-  NEG_ROW31, cur_ptr
+  =-(VRAM + 992), cur_ptr
   anim_i, anim_i
-  NEG_30, anim_i
+  =-30, anim_i
 curtain_loop:
   fs_ptr, fs_ptr
   Z, Z
   cur_ptr, Z
   Z, fs_ptr
   fs_len, fs_len
-  NEG_32, fs_len
+  =-32, fs_len
   fs_neg_col, fs_neg_col
   Z, Z
   neg_curtain, Z
   Z, fs_neg_col
   ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_CURTAIN_ROW, ret_fill + 2
+  =-after_curtain_row, ret_fill + 2
   Z, Z, fill_span
 after_curtain_row:
   wf_cnt, wf_cnt
-  NEG_ONE, wf_cnt
+  =-1, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_CURTAIN_WAIT, ret_wait + 2
+  =-after_curtain_wait, ret_wait + 2
   Z, Z, wait_frames
 after_curtain_wait:
-  POS_32, cur_ptr            ; next row up
-  ONE, anim_i, curtain_done
+  =32, cur_ptr            ; next row up
+  =1, anim_i, curtain_done
   Z, Z, curtain_loop
 curtain_done:
 
@@ -1036,13 +1038,13 @@ msg_loop:
   neg_banner, Z
   Z, msg_negcol
   ret_message + 2, ret_message + 2
-  NEG_RET_AFTER_MSG_ON, ret_message + 2
+  =-after_msg_on, ret_message + 2
   Z, Z, draw_message
 after_msg_on:
   wf_cnt, wf_cnt
   =-12, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_MSG_ON_WAIT, ret_wait + 2
+  =-after_msg_on_wait, ret_wait + 2
   Z, Z, wait_frames
 after_msg_on_wait:
   msg_negcol, msg_negcol
@@ -1050,13 +1052,13 @@ after_msg_on_wait:
   neg_text_alt, Z
   Z, msg_negcol
   ret_message + 2, ret_message + 2
-  NEG_RET_AFTER_MSG_ALT, ret_message + 2
+  =-after_msg_alt, ret_message + 2
   Z, Z, draw_message
 after_msg_alt:
   wf_cnt, wf_cnt
   =-12, wf_cnt
   ret_wait + 2, ret_wait + 2
-  NEG_RET_AFTER_MSG_ALT_WAIT, ret_wait + 2
+  =-after_msg_alt_wait, ret_wait + 2
   Z, Z, wait_frames
 after_msg_alt_wait:
   =1, anim_i, msg_done
@@ -1067,38 +1069,38 @@ msg_done:
   neg_banner, Z
   Z, msg_negcol
   ret_message + 2, ret_message + 2
-  NEG_RET_AFTER_MSG_FINAL, ret_message + 2
+  =-after_msg_final, ret_message + 2
   Z, Z, draw_message
 after_msg_final:
   Z, Z, wait_restart_init
 
 wait_restart_init:
   count, count
-  NEG_30, count              ; 0.5s cooldown before input restarts
+  =-30, count              ; 0.5s cooldown before input restarts
 
 cooldown_loop:
-  ONE, count, wait_for_key
+  =1, count, wait_for_key
   ret_music + 2, ret_music + 2
-  NEG_RET_AFTER_MUSIC_COOL, ret_music + 2
+  =-after_music_cool, ret_music + 2
   Z, Z, music_tick
 after_music_cool:
-  ONE, SYNC_VBLANK, cooldown_loop
+  =1, SYNC_VBLANK, cooldown_loop
 
 wait_for_key:
   T1, T1
-  NEG_ONE, T1
+  =-1, T1
   IN_ACTION, T1, init_game
   T1, T1
-  NEG_ONE, T1
+  =-1, T1
   IN_LEFT, T1, init_game
   T1, T1
-  NEG_ONE, T1
+  =-1, T1
   IN_RIGHT, T1, init_game
   ret_music + 2, ret_music + 2
-  NEG_RET_AFTER_MUSIC_KEY, ret_music + 2
+  =-after_music_key, ret_music + 2
   Z, Z, music_tick
 after_music_key:
-  ONE, SYNC_VBLANK, wait_for_key
+  =1, SYNC_VBLANK, wait_for_key
 
 ; ============================================================================
 ; SUBROUTINE: destroy_brick_at (aligns hit_x to 4-pixel boundary & clears 4px)
@@ -1106,11 +1108,11 @@ after_music_key:
 destroy_brick_at:
   ; sound: brick break blip (E6)
   SND0_NOTE, SND0_NOTE
-  SN_64, SND0_NOTE
+  =-64, SND0_NOTE
   SND0_VOL, SND0_VOL
-  SN_10, SND0_VOL
+  =-10, SND0_VOL
   SND0_LEN, SND0_LEN
-  SN_4, SND0_LEN
+  =-4, SND0_LEN
   ; Align hit_x down to multiple of 4: aligned_x = (hit_x / 4) * 4
   aligned_x, aligned_x
   rem_x, rem_x
@@ -1120,12 +1122,12 @@ destroy_brick_at:
 
 align4_loop:
   T1, T1
-  NEG_4, T1                  ; T1 = 4
+  =-4, T1                  ; T1 = 4
   rem_x, T1, align4_step     ; if rem_x >= 4, subtract 4
   Z, Z, align4_done
 align4_step:
-  FOUR, rem_x
-  NEG_4, aligned_x
+  =4, rem_x
+  =-4, aligned_x
   Z, Z, align4_loop
 align4_done:
 
@@ -1154,11 +1156,11 @@ align4_done:
   Z, Z
   aligned_x, Z
   Z, ptr
-  NEG_VRAM, ptr
+  =-VRAM, ptr
 
   ; Clear 4 pixels of brick
   count, count
-  NEG_4, count
+  =-4, count
 clr_brick_loop:
   cb_op, cb_op
   cb_op + 1, cb_op + 1
@@ -1168,15 +1170,15 @@ clr_brick_loop:
   Z, cb_op + 1
 cb_op:
   0, 0
-  NEG_ONE, ptr
-  ONE, count, clr_brick_done
+  =-1, ptr
+  =1, count, clr_brick_done
   Z, Z, clr_brick_loop
 clr_brick_done:
 
   ; Decrement bricks_left and draw a Cyan score pip on Row 0
-  ONE, bricks_left
+  =1, bricks_left
   T1, T1
-  NEG_32, T1
+  =-32, T1
   score_x, T1, skip_score_pip ; 32 - score_x <= 0 -> past the last cell (x = 31)
   sp_clr, sp_clr
   sp_clr + 1, sp_clr + 1
@@ -1184,18 +1186,18 @@ clr_brick_done:
   score_x, Z
   Z, sp_clr
   Z, sp_clr + 1
-  NEG_VRAM, sp_clr
-  NEG_VRAM, sp_clr + 1
+  =-VRAM, sp_clr
+  =-VRAM, sp_clr + 1
 sp_clr:
   0, 0                       ; clear cell (may hold a best-score shadow pip)
   sp_op + 1, sp_op + 1
   Z, Z
   score_x, Z
   Z, sp_op + 1
-  NEG_VRAM, sp_op + 1
+  =-VRAM, sp_op + 1
 sp_op:
-  NEG_12, 0
-  NEG_ONE, score_x
+  =-12, 0
+  =-1, score_x
 skip_score_pip:
 ret_destroy:
   Z, Z, 0
@@ -1228,7 +1230,7 @@ plot_pixel:
   Z, Z
   plot_x, Z
   Z, v_addr
-  NEG_VRAM, v_addr
+  =-VRAM, v_addr
 
   ; Clear target cell first
   pp_clr, pp_clr
@@ -1280,7 +1282,7 @@ peek_pixel:
   Z, Z
   plot_x, Z
   Z, v_addr
-  NEG_VRAM, v_addr
+  =-VRAM, v_addr
 
   peek_val, peek_val
   pk_rd, pk_rd
@@ -1302,12 +1304,12 @@ ret_peek:
 ; wait_frames: yields wf_cnt (>= 1) VBlank frames
 wait_frames:
   ret_music + 2, ret_music + 2
-  NEG_RET_AFTER_MUSIC_WAIT, ret_music + 2
+  =-after_music_wait, ret_music + 2
   Z, Z, music_tick
 after_music_wait:
-  ONE, SYNC_VBLANK, wf_next
+  =1, SYNC_VBLANK, wf_next
 wf_next:
-  ONE, wf_cnt, ret_wait
+  =1, wf_cnt, ret_wait
   Z, Z, wait_frames
 ret_wait:
   Z, Z, 0
@@ -1328,8 +1330,8 @@ fs_clr:
   Z, fs_wr + 1
 fs_wr:
   fs_neg_col, 0
-  NEG_ONE, fs_ptr
-  ONE, fs_len, ret_fill
+  =-1, fs_ptr
+  =1, fs_len, ret_fill
   Z, Z, fill_span
 ret_fill:
   Z, Z, 0
@@ -1337,30 +1339,30 @@ ret_fill:
 ; show_paddle: draws the paddle [7, 12, 12, 12, 12, 7] at paddle_x on Row 29
 show_paddle:
   fs_ptr, fs_ptr
-  NEG_ROW29, fs_ptr
+  =-(VRAM + 928), fs_ptr
   Z, Z
   paddle_x, Z
   Z, fs_ptr
   fs_len, fs_len
-  NEG_6, fs_len
+  =-6, fs_len
   fs_neg_col, fs_neg_col
-  SEVEN, fs_neg_col
+  =7, fs_neg_col
   ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_SP_TIPS, ret_fill + 2
+  =-after_sp_tips, ret_fill + 2
   Z, Z, fill_span
 after_sp_tips:
   fs_ptr, fs_ptr
-  NEG_ROW29, fs_ptr
+  =-(VRAM + 928), fs_ptr
   Z, Z
   paddle_x, Z
   Z, fs_ptr
-  NEG_ONE, fs_ptr
+  =-1, fs_ptr
   fs_len, fs_len
-  NEG_4, fs_len
+  =-4, fs_len
   fs_neg_col, fs_neg_col
-  TWELVE, fs_neg_col
+  =12, fs_neg_col
   ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_SP_BODY, ret_fill + 2
+  =-after_sp_body, ret_fill + 2
   Z, Z, fill_span
 after_sp_body:
 ret_paddle:
@@ -1369,16 +1371,16 @@ ret_paddle:
 ; flash_paddle_on / flash_paddle_off: paddle span in Crimson / erased
 flash_paddle_on:
   fs_ptr, fs_ptr
-  NEG_ROW29, fs_ptr
+  =-(VRAM + 928), fs_ptr
   Z, Z
   paddle_x, Z
   Z, fs_ptr
   fs_len, fs_len
-  NEG_6, fs_len
+  =-6, fs_len
   fs_neg_col, fs_neg_col
-  EIGHT, fs_neg_col
+  =8, fs_neg_col
   ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_FP_ON, ret_fill + 2
+  =-after_fp_on, ret_fill + 2
   Z, Z, fill_span
 after_fp_on:
 ret_flash_on:
@@ -1386,15 +1388,15 @@ ret_flash_on:
 
 flash_paddle_off:
   fs_ptr, fs_ptr
-  NEG_ROW29, fs_ptr
+  =-(VRAM + 928), fs_ptr
   Z, Z
   paddle_x, Z
   Z, fs_ptr
   fs_len, fs_len
-  NEG_6, fs_len
+  =-6, fs_len
   fs_neg_col, fs_neg_col
   ret_fill + 2, ret_fill + 2
-  NEG_RET_AFTER_FP_OFF, ret_fill + 2
+  =-after_fp_off, ret_fill + 2
   Z, Z, fill_span
 after_fp_off:
 ret_flash_off:
@@ -1564,110 +1566,10 @@ ret_message:
   Z, Z, 0
 
 ; ============================================================================
-; CONSTANTS & VARIABLES
+; SCRATCH & GAME DATA
 ; ============================================================================
 Z:          .word 0
-SN_2:      .word -2
-SN_3:      .word -3
-SN_4:      .word -4
-SN_5:      .word -5
-SN_7:      .word -7
-SN_10:     .word -10
-SN_12:     .word -12
-SN_20:     .word -20
-SN_24:     .word -24
-SN_28:     .word -28
-SN_40:     .word -40
-SN_45:     .word -45
-SN_50:     .word -50
-SN_52:     .word -52
-SN_57:     .word -57
-SN_61:     .word -61
-SN_64:     .word -64
 T1:         .word 0
-ONE:        .word 1
-FOUR:       .word 4
-FIVE:       .word 5
-SIX:        .word 6
-EIGHT:      .word 8
-TWO:        .word 2
-THREE:      .word 3
-SEVEN:      .word 7
-ELEVEN:     .word 11
-TWELVE:     .word 12
-POS_32:     .word 32
-NEG_6:      .word -6
-NEG_64:     .word -64
-POS_29:     .word 29
-
-NEG_ONE:    .word -1
-NEG_2:      .word -2
-NEG_3:      .word -3
-NEG_4:      .word -4
-NEG_7:      .word -7
-NEG_8:      .word -8
-NEG_9:      .word -9
-NEG_10:     .word -10
-NEG_11:     .word -11
-NEG_12:     .word -12
-NEG_13:     .word -13
-NEG_15:     .word -15
-NEG_26:     .word -26
-NEG_27:     .word -27
-NEG_28:     .word -28
-NEG_29:     .word -29
-NEG_30:     .word -30
-NEG_31:     .word -31
-NEG_32:     .word -32
-NEG_1024:   .word -1024
-NEG_COL_WALL: .word -6
-NEG_BEST_COL: .word -5
-
-NEG_VRAM:   .word -VRAM
-NEG_ROW1:   .word -(VRAM + 32)
-NEG_ROW3:   .word -(VRAM + 96)
-NEG_ROW4:   .word -(VRAM + 128)
-NEG_ROW5:   .word -(VRAM + 160)
-NEG_ROW6:   .word -(VRAM + 192)
-NEG_ROW29:  .word -(VRAM + 928)
-NEG_ROW31:  .word -(VRAM + 992)
-NEG_ROW15:  .word -(VRAM + 480)
-
-NEG_RET_R3:           .word -after_r3
-NEG_RET_R4:           .word -after_r4
-NEG_RET_R5:           .word -after_r5
-NEG_RET_R6:           .word -after_r6
-NEG_RET_ERASE_BALL:   .word -after_erase_ball
-NEG_RET_DRAW_BALL:    .word -after_draw_ball
-NEG_RET_PEEK_SIDE:    .word -after_peek_side
-NEG_RET_PEEK_VERT:    .word -after_peek_vert
-NEG_RET_DESTROY_SIDE: .word -after_destroy_side
-NEG_RET_DESTROY_VERT: .word -after_destroy_vert
-NEG_RET_AFTER_MUSIC_FRAME: .word -after_music_frame
-NEG_RET_AFTER_MUSIC_WAIT: .word -after_music_wait
-NEG_RET_AFTER_MUSIC_COOL: .word -after_music_cool
-NEG_RET_AFTER_MUSIC_KEY: .word -after_music_key
-NEG_RET_AFTER_MSG_ON: .word -after_msg_on
-NEG_RET_AFTER_MSG_ON_WAIT: .word -after_msg_on_wait
-NEG_RET_AFTER_MSG_ALT: .word -after_msg_alt
-NEG_RET_AFTER_MSG_ALT_WAIT: .word -after_msg_alt_wait
-NEG_RET_AFTER_MSG_FINAL: .word -after_msg_final
-NEG_RET_AFTER_R3_WAIT: .word -after_r3_wait
-NEG_RET_AFTER_R4_WAIT: .word -after_r4_wait
-NEG_RET_AFTER_R5_WAIT: .word -after_r5_wait
-NEG_RET_AFTER_R6_WAIT: .word -after_r6_wait
-NEG_RET_AFTER_START_PADDLE: .word -after_start_paddle
-NEG_RET_AFTER_FLASH_ON: .word -after_flash_on
-NEG_RET_AFTER_FLASH_ON_WAIT: .word -after_flash_on_wait
-NEG_RET_AFTER_FLASH_OFF: .word -after_flash_off
-NEG_RET_AFTER_FLASH_OFF_WAIT: .word -after_flash_off_wait
-NEG_RET_AFTER_RESPAWN_PADDLE: .word -after_respawn_paddle
-NEG_RET_AFTER_CURTAIN_ROW: .word -after_curtain_row
-NEG_RET_AFTER_CURTAIN_WAIT: .word -after_curtain_wait
-NEG_RET_AFTER_SP_TIPS: .word -after_sp_tips
-NEG_RET_AFTER_SP_BODY: .word -after_sp_body
-NEG_RET_AFTER_FP_ON: .word -after_fp_on
-NEG_RET_AFTER_FP_OFF: .word -after_fp_off
 
 ; Mutable game state
 ptr:        .word 0
