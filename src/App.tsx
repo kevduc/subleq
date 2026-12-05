@@ -3,7 +3,6 @@ import {
   Play,
   Pause,
   SkipForward,
-  FastForward,
   RotateCcw,
   FolderOpen,
   Save,
@@ -1017,7 +1016,20 @@ ${formatRawWords(compiled.words)}`,
             onClick={handleStepFrame}
             title="Run until next VBlank frame sync"
           >
-            <FastForward size={15} /> Step Frame
+            <svg
+              aria-hidden="true"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m3 6 6 6-6 6m8-12 6 6-6 6M21 5v14" />
+            </svg>
+            {' '}Step Frame
           </button>
 
           <button
