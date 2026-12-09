@@ -3,7 +3,7 @@
 ; @desc: A clockwork puzzle-platformer. Find a key in each room and race through timed gates before they close.
 ;
 ; Left/Right steer the courier. Space or Up jumps. Down restarts the room.
-; Pick up the yellow key, then reach the blue exit. Pink plates open pink
+; Pick up the yellow key to turn the purple exit green. Pink plates open pink
 ; barriers for a limited time. Avoid red spikes and the patrolling drones.
 ; The top lights show the current room, your key, and the gate timer.
 ; Space retries after a crash or starts again after the final room.
@@ -443,6 +443,7 @@ ground_read:
   =1, T, ground_exit
   =2, T, gate_art
   =10, T, ground_spark
+  =2, T, door_lintel
   Z, Z, select_pattern
 key_art:
   =-1, T, select_pattern
@@ -466,6 +467,12 @@ ground_spark:
   =0, win_phase, select_pattern
   tile_id, tile_id
   =-17, tile_id
+  Z, Z, select_pattern
+door_lintel:
+  =-1, T, select_pattern
+  =0, key_held, select_pattern
+  tile_id, tile_id
+  =-19, tile_id
   Z, Z, select_pattern
 
 select_pattern:
@@ -616,7 +623,7 @@ patterns:
   .word 5, 6, 5, 1     ; riveted steel
   .word 0, 8, 8, 9     ; spikes
   .word 10, 7, 0, 10   ; key
-  .word 12, 7, 12, 1   ; locked exit
+  .word 13, 2, 13, 14  ; locked doorway and lock
   .word 0, 0, 14, 13   ; switch
   .word 14, 2, 14, 2   ; closed barrier
   .word 0, 1, 1, 0     ; background support
@@ -624,22 +631,24 @@ patterns:
   .word 8, 7, 8, 4     ; crashed courier
   .word 0, 0, 0, 0     ; collected key
   .word 2, 0, 2, 0     ; open barrier
-  .word 12, 7, 12, 11  ; unlocked exit
+  .word 11, 0, 11, 0   ; open doorway
   .word 7, 9, 8, 9     ; drone facing left
   .word 9, 7, 9, 8     ; drone facing right
   .word 12, 12, 12, 12 ; victory lettering
   .word 0, 7, 10, 0    ; victory spark
   .word 14, 0, 0, 7    ; victory spark alternate
+  .word 13, 13, 13, 2  ; locked doorway lintel
+  .word 11, 11, 11, 0  ; open doorway lintel
 pixel_steps: .word -1, -31, -1
 
 ; Each record contains a map, spawn offset, drone endpoints and timer ticks.
 rooms:
   .word room_1, 194, 0, 0, 18  ; Loading bay
   .word room_2, 194, 0, 0, 18  ; Relay bridge
-  .word room_3, 194, 199, 202, 16  ; Sorting tower
-  .word room_4, 194, 135, 136, 14  ; Dispatch vault
+  .word room_3, 194, 195, 202, 16  ; Sorting tower
+  .word room_4, 194, 135, 139, 14  ; Dispatch vault
 
-; Tile map: # steel, ^ spikes, K key, E exit, S switch, | barrier, : backdrop.
+; Tile map: # steel, ^ spikes, K key, E exit, D lintel, S switch, | barrier, : backdrop.
 
 room_1: ; Loading bay
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
@@ -653,7 +662,7 @@ room_1: ; Loading bay
   .word 1, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1  ; #.:............#
   .word 1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 1  ; #......K.......#
   .word 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1  ; #....#####.....#
-  .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1  ; #..............#
+  .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 0, 1 ; #............D.#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 4, 0, 1  ; #.........^^.E.#
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
 
@@ -669,7 +678,7 @@ room_2: ; Relay bridge
   .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 3, 0, 0, 0, 1  ; #.......|..K...#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 1, 1, 1, 0, 0, 1  ; #.......|.###..#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 1  ; #.......|......#
-  .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 1  ; #.......|......#
+  .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 18, 0, 1 ; #.......|....D.#
   .word 1, 0, 0, 5, 0, 2, 2, 0, 6, 0, 0, 0, 0, 4, 0, 1  ; #..S.^^.|....E.#
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
 
@@ -678,7 +687,7 @@ room_3: ; Sorting tower
   .word 1, 0, 7, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 7, 0, 1  ; #.:....:...|.:.#
   .word 1, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 7, 0, 1  ; #......:...|.:.#
   .word 1, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1  ; #.:........|...#
-  .word 1, 0, 7, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 7, 0, 1  ; #.:....:...|.:.#
+  .word 1, 0, 7, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 18, 0, 1 ; #.:....:...|.D.#
   .word 1, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 4, 0, 1  ; #......:...|.E.#
   .word 1, 0, 7, 0, 0, 0, 0, 0, 5, 0, 0, 6, 1, 1, 1, 1  ; #.:.....S..|####
   .word 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 6, 0, 0, 0, 1  ; #.....#####|...#
@@ -695,11 +704,11 @@ room_4: ; Dispatch vault
   .word 1, 0, 7, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6, 0, 0, 1  ; #.:...|.....|..#
   .word 1, 0, 7, 0, 0, 0, 6, 7, 0, 0, 0, 0, 6, 7, 0, 1  ; #.:...|:....|:.#
   .word 1, 0, 0, 0, 0, 0, 6, 7, 0, 0, 0, 0, 6, 7, 0, 1  ; #.....|:....|:.#
-  .word 1, 0, 7, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6, 0, 0, 1  ; #.:...|.....|..#
+  .word 1, 0, 7, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6, 0, 18, 1 ; #.:...|.....|.D#
   .word 1, 0, 7, 0, 0, 0, 6, 7, 0, 0, 5, 0, 6, 7, 4, 1  ; #.:...|:..S.|:E#
   .word 1, 0, 0, 0, 0, 0, 6, 7, 0, 1, 1, 1, 6, 1, 1, 1  ; #.....|:.###|###
   .word 1, 0, 0, 0, 0, 0, 6, 0, 3, 0, 0, 0, 6, 0, 0, 1  ; #.....|.K...|..#
-  .word 1, 0, 0, 0, 0, 0, 6, 1, 1, 1, 1, 0, 6, 0, 0, 1  ; #.....|####.|..#
+  .word 1, 0, 0, 0, 0, 0, 6, 1, 1, 1, 1, 1, 6, 0, 0, 1  ; #.....|#####|..#
   .word 1, 0, 0, 0, 5, 0, 6, 0, 0, 0, 0, 0, 6, 0, 0, 1  ; #...S.|.....|..#
   .word 1, 0, 0, 1, 1, 1, 6, 0, 0, 0, 0, 0, 6, 0, 0, 1  ; #..###|.....|..#
   .word 1, 0, 0, 2, 2, 2, 6, 0, 0, 2, 2, 2, 6, 0, 0, 1  ; #..^^^|..^^^|..#

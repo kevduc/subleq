@@ -8,7 +8,7 @@ const routes = [
   'RJ R R R R R R R R R RJ',
   'R WJ W W R R R R W WJ R R R R R R W W W WJ',
   'W WJ L W R R R WJ W R R R R WJ W R R R R RJ',
-  'W WJ W W W R R WJ R R R R W WJ R R R R R R',
+  'W WJ W W W R R WJ W R R R R WJ R R R R R R',
 ];
 
 function boot() {
@@ -70,6 +70,30 @@ describe('Switchyard Sprint ROM', () => {
     expect(value('gate_time')).toBe(0);
     expect(pixel(16, 27)).toBe(14);
     expect(pixel(19, 0)).toBe(5);
+  });
+
+  it('draws a tall purple doorway that turns green when the key is collected', () => {
+    const { pixel, play, value } = boot();
+    expect([pixel(26, 25), pixel(27, 25), pixel(26, 28), pixel(27, 28)]).toEqual([13, 13, 13, 14]);
+    play('RJ R R R R');
+    expect(value('key_held')).toBe(1);
+    expect([pixel(26, 25), pixel(27, 25), pixel(26, 28), pixel(27, 28)]).toEqual([11, 11, 11, 0]);
+  });
+
+  it.each([
+    { room: 3, start: 195, end: 202 },
+    { room: 4, start: 135, end: 139 },
+  ])('patrols the full lane and turns around in room $room', ({ room, start, end }) => {
+    const { play, tick, value } = boot();
+    routes.slice(0, room - 1).forEach(play);
+    expect(value('room_number')).toBe(room);
+    expect(value('drone')).toBe(start);
+    for (let i = 0; i < 3 * (end - start); i++) tick('W');
+    expect(value('drone')).toBe(end);
+    expect(value('drone_step')).toBe(1);
+    for (let i = 0; i < 3 * (end - start); i++) tick('W');
+    expect(value('drone')).toBe(start);
+    expect(value('drone_step')).toBe(-1);
   });
 
   it('has a playable route through all four rooms and animates the win screen', () => {
