@@ -12,6 +12,7 @@ import droneSiegeAsm from './droneSiege.asm?raw';
 import riftRelayAsm from './riftRelay.asm?raw';
 import lanternLodeAsm from './lanternLode.asm?raw';
 import switchyardSprintAsm from './switchyardSprint.asm?raw';
+import stormlightRelayAsm from './stormlightRelay.asm?raw';
 import gravityLabAsm from './gravityLab.asm?raw';
 import lifeLabAsm from './lifeLab.asm?raw';
 import { romDescription, romTitle } from '../core/romMeta';
@@ -129,6 +130,17 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     minMemSize: 8192,
     description: romDescription(switchyardSprintAsm),
     source: switchyardSprintAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:stormlight-relay',
+    name: romTitle(stormlightRelayAsm),
+    category: 'Games',
+    minMemSize: 8192,
+    description: romDescription(stormlightRelayAsm),
+    source: stormlightRelayAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
