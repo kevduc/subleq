@@ -1,4 +1,4 @@
-; @title: Stormlight Relay
+; @title: Stormlight Ascent
 ; @icon: 0C0-ACA-1C1
 ; @desc: Climb three storm towers, jump over sparks, and carry both fuses to each rooftop beacon.
 ;

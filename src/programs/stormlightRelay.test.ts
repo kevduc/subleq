@@ -37,7 +37,7 @@ function boot() {
   return { value, pixel, frame, tick, play };
 }
 
-describe('Stormlight Relay ROM', () => {
+describe('Stormlight Ascent ROM', () => {
   it('draws and climbs ladders, and moves its sparks along a deck', () => {
     const { value, pixel, play } = boot();
     expect(value('player')).toBe(194);
