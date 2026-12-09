@@ -11,6 +11,7 @@ import snakeAsm from './snake.asm?raw';
 import droneSiegeAsm from './droneSiege.asm?raw';
 import riftRelayAsm from './riftRelay.asm?raw';
 import lanternLodeAsm from './lanternLode.asm?raw';
+import switchyardSprintAsm from './switchyardSprint.asm?raw';
 import gravityLabAsm from './gravityLab.asm?raw';
 import lifeLabAsm from './lifeLab.asm?raw';
 import { romDescription, romTitle } from '../core/romMeta';
@@ -117,6 +118,17 @@ export const BUILTIN_PROGRAMS: readonly ProgramEntry[] = [
     minMemSize: 16384, // the scrolling world uses a 96x64 scratch buffer
     description: romDescription(riftRelayAsm),
     source: riftRelayAsm,
+    builtIn: true,
+    autoRun: true,
+    updatedAt: 0,
+  },
+  {
+    id: 'preset:switchyard-sprint',
+    name: romTitle(switchyardSprintAsm),
+    category: 'Games',
+    minMemSize: 8192,
+    description: romDescription(switchyardSprintAsm),
+    source: switchyardSprintAsm,
     builtIn: true,
     autoRun: true,
     updatedAt: 0,
