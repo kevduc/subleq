@@ -7,6 +7,7 @@
 ; barriers for a limited time. Avoid red spikes and the patrolling drones.
 ; The top lights show the current room, your key, and the gate timer.
 ; Space retries after a crash or starts again after the final room.
+; The shared autoplay combo is documented in CHEAT MODE at the end.
 
 .const WIDTH = 16
 .const ROOM_TILES = 224
@@ -16,6 +17,10 @@
 
 ; A room record contains the map, spawn, drone limits and gate duration.
 start:
+  music_read, music_read
+  =-yard_theme, music_read
+  music_wait, music_wait
+  =-1, music_wait
   room_number, room_number
   =-1, room_number
   room_record, room_record
@@ -67,9 +72,12 @@ room_ready:
   drone, drone
   drone_min, T
   T, drone
-  Z, Z, draw
+  Z, Z, cheat_load_route
 ; Capture a fresh jump press every frame, even between movement ticks.
 frame:
+  =0, mode, music_tick
+  Z, Z, cheat_frame
+manual_frame:
   T, T
   =-1, T
   IN_ACTION, T, action_down
@@ -117,11 +125,26 @@ active_frame:
 tick:
   tick_wait, tick_wait
   =-(STEP_FRAMES), tick_wait
+  =0, AUTOPLAY_STATE, manual_tick
+  Z, Z, auto_tick
+manual_tick:
+  =0, cheat_block_down, check_down
+  Z, Z, tick_motion
+check_down:
   T, T
   =-1, T
   IN_DOWN, T, load_room
+tick_motion:
   =0, gate_time, try_jump
-  =1, gate_time
+  =1, gate_time, gate_closed
+  Z, Z, try_jump
+gate_closed:
+  SND1_NOTE, SND1_NOTE
+  =-32, SND1_NOTE
+  SND1_VOL, SND1_VOL
+  =-6, SND1_VOL
+  SND1_LEN, SND1_LEN
+  =-5, SND1_LEN
 try_jump:
   =0, buffered_jump, vertical
   buffered_jump, buffered_jump
@@ -175,6 +198,9 @@ vertical_move:
   =-(horizontal), inspect_back + 2
   Z, Z, inspect_tile
 horizontal:
+  =0, AUTOPLAY_STATE, manual_horizontal
+  Z, Z, auto_horizontal
+manual_horizontal:
   T, T
   =-1, T
   IN_LEFT, T, move_left
@@ -329,6 +355,8 @@ drone_match:
 inspect_back:
   Z, Z, draw
 crash:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
+  SND2_VOL, SND2_VOL
   mode, mode
   =-1, mode
   win_wait, win_wait
@@ -354,6 +382,7 @@ finish_room:
   =-12, SND0_LEN
   Z, Z, load_room
 victory:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
   mode, mode
   =-2, mode
   win_wait, win_wait
@@ -443,7 +472,6 @@ ground_read:
   =1, T, ground_exit
   =2, T, gate_art
   =10, T, ground_spark
-  =2, T, door_lintel
   Z, Z, select_pattern
 key_art:
   =-1, T, select_pattern
@@ -467,12 +495,6 @@ ground_spark:
   =0, win_phase, select_pattern
   tile_id, tile_id
   =-17, tile_id
-  Z, Z, select_pattern
-door_lintel:
-  =-1, T, select_pattern
-  =0, key_held, select_pattern
-  tile_id, tile_id
-  =-19, tile_id
   Z, Z, select_pattern
 
 select_pattern:
@@ -528,6 +550,9 @@ next_screen_row:
 
 ; HUD: one cyan pip per room, a key lamp, and pink gate-time pips.
 hud:
+  T, T
+  =-2, T
+  mode, T, victory_hud
   T, T
   room_number, T
 room_pip_0:
@@ -602,6 +627,11 @@ write_gate_pip:
   =1, timer_pixels, status_hud
   Z, Z, gate_pip
 status_hud:
+  =0, AUTOPLAY_STATE, manual_status_hud
+  VRAM + 30, VRAM + 30
+  =-12, VRAM + 30
+  Z, Z, end_frame
+manual_status_hud:
   VRAM + 30, VRAM + 30
   =-11, VRAM + 30
   =0, mode, end_frame
@@ -614,6 +644,23 @@ status_hud:
 failed_hud:
   VRAM + 30, VRAM + 30
   =-8, VRAM + 30
+  Z, Z, end_frame
+victory_hud:
+  VRAM + 2, VRAM + 2
+  VRAM + 3, VRAM + 3
+  VRAM + 4, VRAM + 4
+  VRAM + 5, VRAM + 5
+  VRAM + 11, VRAM + 11
+  VRAM + 19, VRAM + 19
+  VRAM + 20, VRAM + 20
+  VRAM + 21, VRAM + 21
+  VRAM + 22, VRAM + 22
+  VRAM + 23, VRAM + 23
+  VRAM + 24, VRAM + 24
+  VRAM + 25, VRAM + 25
+  VRAM + 26, VRAM + 26
+  VRAM + 27, VRAM + 27
+  VRAM + 30, VRAM + 30
 end_frame:
   =1, SYNC_VBLANK, frame
 
@@ -623,7 +670,7 @@ patterns:
   .word 5, 6, 5, 1     ; riveted steel
   .word 0, 8, 8, 9     ; spikes
   .word 10, 7, 0, 10   ; key
-  .word 13, 2, 13, 14  ; locked doorway and lock
+  .word 13, 13, 2, 14  ; closed door and pink lock
   .word 0, 0, 14, 13   ; switch
   .word 14, 2, 14, 2   ; closed barrier
   .word 0, 1, 1, 0     ; background support
@@ -631,14 +678,12 @@ patterns:
   .word 8, 7, 8, 4     ; crashed courier
   .word 0, 0, 0, 0     ; collected key
   .word 2, 0, 2, 0     ; open barrier
-  .word 11, 0, 11, 0   ; open doorway
+  .word 11, 11, 11, 0  ; open doorway
   .word 7, 9, 8, 9     ; drone facing left
   .word 9, 7, 9, 8     ; drone facing right
   .word 12, 12, 12, 12 ; victory lettering
   .word 0, 7, 10, 0    ; victory spark
   .word 14, 0, 0, 7    ; victory spark alternate
-  .word 13, 13, 13, 2  ; locked doorway lintel
-  .word 11, 11, 11, 0  ; open doorway lintel
 pixel_steps: .word -1, -31, -1
 
 ; Each record contains a map, spawn offset, drone endpoints and timer ticks.
@@ -648,7 +693,7 @@ rooms:
   .word room_3, 194, 195, 202, 16  ; Sorting tower
   .word room_4, 194, 135, 139, 14  ; Dispatch vault
 
-; Tile map: # steel, ^ spikes, K key, E exit, D lintel, S switch, | barrier, : backdrop.
+; Tile map: # steel, ^ spikes, K key, E exit, S switch, | barrier, : backdrop.
 
 room_1: ; Loading bay
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
@@ -662,7 +707,7 @@ room_1: ; Loading bay
   .word 1, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1  ; #.:............#
   .word 1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 1  ; #......K.......#
   .word 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1  ; #....#####.....#
-  .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 0, 1 ; #............D.#
+  .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1  ; #..............#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 4, 0, 1  ; #.........^^.E.#
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
 
@@ -678,7 +723,7 @@ room_2: ; Relay bridge
   .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 3, 0, 0, 0, 1  ; #.......|..K...#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 1, 1, 1, 0, 0, 1  ; #.......|.###..#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 1  ; #.......|......#
-  .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 18, 0, 1 ; #.......|....D.#
+  .word 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 1  ; #.......|......#
   .word 1, 0, 0, 5, 0, 2, 2, 0, 6, 0, 0, 0, 0, 4, 0, 1  ; #..S.^^.|....E.#
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
 
@@ -687,7 +732,7 @@ room_3: ; Sorting tower
   .word 1, 0, 7, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 7, 0, 1  ; #.:....:...|.:.#
   .word 1, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 7, 0, 1  ; #......:...|.:.#
   .word 1, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1  ; #.:........|...#
-  .word 1, 0, 7, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 18, 0, 1 ; #.:....:...|.D.#
+  .word 1, 0, 7, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 7, 0, 1  ; #.:....:...|.:.#
   .word 1, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 6, 0, 4, 0, 1  ; #......:...|.E.#
   .word 1, 0, 7, 0, 0, 0, 0, 0, 5, 0, 0, 6, 1, 1, 1, 1  ; #.:.....S..|####
   .word 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 6, 0, 0, 0, 1  ; #.....#####|...#
@@ -704,7 +749,7 @@ room_4: ; Dispatch vault
   .word 1, 0, 7, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6, 0, 0, 1  ; #.:...|.....|..#
   .word 1, 0, 7, 0, 0, 0, 6, 7, 0, 0, 0, 0, 6, 7, 0, 1  ; #.:...|:....|:.#
   .word 1, 0, 0, 0, 0, 0, 6, 7, 0, 0, 0, 0, 6, 7, 0, 1  ; #.....|:....|:.#
-  .word 1, 0, 7, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6, 0, 18, 1 ; #.:...|.....|.D#
+  .word 1, 0, 7, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6, 0, 0, 1  ; #.:...|.....|..#
   .word 1, 0, 7, 0, 0, 0, 6, 7, 0, 0, 5, 0, 6, 7, 4, 1  ; #.:...|:..S.|:E#
   .word 1, 0, 0, 0, 0, 0, 6, 7, 0, 1, 1, 1, 6, 1, 1, 1  ; #.....|:.###|###
   .word 1, 0, 0, 0, 0, 0, 6, 0, 3, 0, 0, 0, 6, 0, 0, 1  ; #.....|.K...|..#
@@ -718,14 +763,14 @@ victory_map:
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
   .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1  ; #..............#
   .word 1, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 1  ; #..*........*..#
-  .word 1, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 1  ; #.......*......#
-  .word 1, 0, 15, 0, 0, 0, 15, 0, 15, 15, 15, 0, 15, 0, 15, 1  ; #.w...w.iii.n.n#
-  .word 1, 0, 15, 0, 0, 0, 15, 0, 0, 15, 0, 0, 15, 15, 15, 1  ; #.w...w..i..nnn#
-  .word 1, 0, 15, 0, 15, 0, 15, 0, 0, 15, 0, 0, 15, 15, 15, 1  ; #.w.w.w..i..nnn#
-  .word 1, 0, 15, 0, 15, 0, 15, 0, 0, 15, 0, 0, 15, 0, 15, 1  ; #.w.w.w..i..n.n#
-  .word 1, 0, 0, 15, 0, 15, 0, 0, 15, 15, 15, 0, 15, 0, 15, 1  ; #..w.w..iii.n.n#
-  .word 1, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 16, 0, 0, 1  ; #....*......*..#
-  .word 1, 0, 0, 16, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 1  ; #..*.....*.....#
+  .word 1, 0, 0, 0, 0, 0, 16, 0, 0, 16, 0, 0, 0, 0, 0, 1  ; #.....*..*.....#
+  .word 1, 15, 0, 0, 0, 15, 0, 15, 15, 15, 0, 15, 0, 0, 15, 1  ; #w...w.iii.n..n#
+  .word 1, 15, 0, 0, 0, 15, 0, 0, 15, 0, 0, 15, 15, 0, 15, 1  ; #w...w..i..nn.n#
+  .word 1, 15, 0, 15, 0, 15, 0, 0, 15, 0, 0, 15, 0, 15, 15, 1  ; #w.w.w..i..n.nn#
+  .word 1, 15, 0, 15, 0, 15, 0, 0, 15, 0, 0, 15, 0, 0, 15, 1  ; #w.w.w..i..n..n#
+  .word 1, 0, 15, 0, 15, 0, 0, 15, 15, 15, 0, 15, 0, 0, 15, 1  ; #.w.w..iii.n..n#
+  .word 1, 0, 0, 0, 0, 0, 16, 0, 0, 16, 0, 0, 0, 0, 0, 1  ; #.....*..*.....#
+  .word 1, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 1  ; #..*........*..#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1  ; #..............#
   .word 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1  ; #..............#
   .word 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  ; ################
@@ -768,3 +813,230 @@ pixel: .word 0
 pixel_count: .word 0
 timer_pixels: .word 0
 timer_remaining: .word 0
+
+; The soundtrack owns channel 2 during play. Effects use channels 0 and 1.
+music_tick:
+  =1, music_wait, music_step
+  Z, Z, cheat_frame
+music_step:
+  T, T
+music_read:
+  0, T
+  Z, T, play_yard_note
+  music_read, music_read
+  =-yard_theme, music_read
+  Z, Z, music_step
+play_yard_note:
+  SND2_NOTE, SND2_NOTE
+  T, SND2_NOTE
+  SND2_VOL, SND2_VOL
+  =-4, SND2_VOL
+  SND2_LEN, SND2_LEN
+  =-8, SND2_LEN
+  music_wait, music_wait
+  =-11, music_wait
+  =-1, music_read
+  Z, Z, cheat_frame
+
+music_wait: .word 0
+yard_theme:
+  .word 47, 54, 49, 54, 50, 57, 54, 0
+  .word 45, 52, 47, 52, 49, 56, 52, 0
+  .word 47, 54, 59, 57, 54, 50, 54, 0
+  .word 45, 52, 56, 54, 52, 49, 47, 0, -1
+
+; ============================================================================
+; CHEAT MODE: Left, Right, Left, Right, Up, Up, then Space.
+; Restarts the current room and plays through the remaining rooms. A key
+; or arcade input hands control back without restarting or losing the key.
+; ============================================================================
+
+cheat_frame:
+  =0, AUTOPLAY_STATE, cheat_input
+  T, T
+  =-1, T
+  AUTOPLAY_STATE, T, cheat_active
+  Z, Z, frame_tick
+cheat_active:
+  =-1, T, cheat_takeover
+  T, T
+  =-1, T
+  IN_LEFT, T, cheat_takeover
+  IN_RIGHT, T, cheat_takeover
+  IN_UP, T, cheat_takeover
+  IN_DOWN, T, cheat_takeover
+  T, T
+  =-1, T
+  IN_ACTION, T, cheat_space_down
+  cheat_wait_release, cheat_wait_release
+  Z, Z, frame_tick
+cheat_space_down:
+  =0, cheat_wait_release, cheat_takeover
+  Z, Z, frame_tick
+
+cheat_takeover:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
+  cheat_idx, cheat_idx
+  cheat_prev_dir, cheat_prev_dir
+  buffered_jump, buffered_jump
+  action_held, action_held
+  =-1, action_held
+  cheat_prev_action, cheat_prev_action
+  =-1, cheat_prev_action
+  cheat_block_down, cheat_block_down
+  =-1, cheat_block_down
+  VRAM + 30, VRAM + 30
+  =-11, VRAM + 30
+  Z, Z, end_frame
+
+
+cheat_input:
+  T, T
+  =-1, T
+  IN_DOWN, T, cheat_scan
+  cheat_block_down, cheat_block_down
+cheat_scan:
+  cheat_dir, cheat_dir
+  T, T
+  =-1, T
+  IN_LEFT, T, cheat_left
+  IN_RIGHT, T, cheat_right
+  IN_UP, T, cheat_up
+  IN_DOWN, T, cheat_down
+  cheat_prev_dir, cheat_prev_dir
+  Z, Z, cheat_action
+cheat_left:
+  =-1, cheat_dir
+  Z, Z, cheat_direction
+cheat_right:
+  =-2, cheat_dir
+  Z, Z, cheat_direction
+cheat_up:
+  =-3, cheat_dir
+  Z, Z, cheat_direction
+cheat_down:
+  =-4, cheat_dir
+cheat_direction:
+  T, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  cheat_prev_dir, T
+  cheat_prev_dir, cheat_prev_dir
+  Z, cheat_prev_dir
+  =0, T, cheat_maybe_held
+  Z, Z, cheat_fresh
+cheat_maybe_held:
+  =-1, T, cheat_fresh
+  Z, Z, cheat_action
+cheat_fresh:
+  cheat_expected, cheat_expected
+  =-cheat_sequence, cheat_expected
+  Z, Z
+  cheat_idx, Z
+  Z, cheat_expected
+  T, T
+cheat_expected:
+  0, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  =0, T, cheat_maybe_equal
+  Z, Z, cheat_miss
+cheat_maybe_equal:
+  =-1, T, cheat_miss
+  =-1, cheat_idx
+  Z, Z, cheat_action
+cheat_miss:
+  cheat_idx, cheat_idx
+  T, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  =1, T, cheat_prefix
+  Z, Z, cheat_action
+cheat_prefix:
+  =-1, cheat_idx
+cheat_action:
+  T, T
+  =-1, T
+  IN_ACTION, T, cheat_action_held
+  cheat_prev_action, cheat_prev_action
+  Z, Z, manual_frame
+cheat_action_held:
+  =0, cheat_prev_action, cheat_confirm
+  Z, Z, manual_frame
+cheat_confirm:
+  =-1, cheat_prev_action
+  T, T
+  =-6, T
+  cheat_idx, T, cheat_start
+  cheat_idx, cheat_idx
+  Z, Z, manual_frame
+cheat_start:
+  =-1, AUTOPLAY_STATE
+  action_held, action_held
+  cheat_wait_release, cheat_wait_release
+  =-1, cheat_wait_release
+  cheat_idx, cheat_idx
+  cheat_prev_dir, cheat_prev_dir
+  Z, Z, load_room
+
+cheat_load_route:
+  route_lookup, route_lookup
+  =-(route_table - 1), route_lookup
+  T, T
+  room_number, T
+  T, route_lookup
+  T, T
+route_lookup:
+  0, T
+  route_read, route_read
+  T, route_read
+  Z, Z, draw
+
+; One command per movement tick. -1 = left, 0 = wait, 1 = right.
+; Add ten to jump. 99 ends a route if it does not reach the exit.
+auto_tick:
+  T, T
+route_read:
+  0, T
+  =-1, route_read
+  auto_command, auto_command
+  T, auto_command
+  =-2, T, auto_jump
+  Z, Z, tick_motion
+auto_jump:
+  =-97, T, route_ended
+  =10, auto_command
+  buffered_jump, buffered_jump
+  =-1, buffered_jump
+  Z, Z, tick_motion
+auto_horizontal:
+  =0, auto_command, auto_left_or_wait
+  Z, Z, move_right
+auto_left_or_wait:
+  =-1, auto_command, move_left
+  Z, Z, drone_tick
+route_ended:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
+  Z, Z, tick_motion
+
+AUTOPLAY_STATE: .word 0 ; Host interface: 0 manual, 1 autoplay, 2 takeover requested.
+cheat_idx: .word 0
+cheat_dir: .word 0
+cheat_prev_dir: .word 0
+cheat_prev_action: .word 0
+cheat_wait_release: .word 0
+cheat_block_down: .word 0
+auto_command: .word 0
+cheat_sequence: .word 1, 2, 1, 2, 3, 3, 0
+route_table: .word route_loading, route_relay, route_sorting, route_dispatch
+route_loading:
+  .word 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 99
+route_relay:
+  .word 1, 10, 0, 0, 1, 1, 1, 1, 0, 10, 1, 1, 1, 1, 1, 1, 0, 0, 0, 10, 99
+route_sorting:
+  .word 0, 10, -1, 0, 1, 1, 1, 10, 0, 1, 1, 1, 1, 10, 0, 1, 1, 1, 1, 11, 99
+route_dispatch:
+  .word 0, 10, 0, 0, 0, 1, 1, 10, 0, 1, 1, 1, 1, 10, 1, 1, 1, 1, 1, 1, 99

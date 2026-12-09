@@ -10,6 +10,7 @@ const routes = [
   'W WJ L W R R R WJ W R R R R WJ W R R R R RJ',
   'W WJ W W W R R WJ W R R R R WJ R R R R R R',
 ];
+const cheatCombo: Array<keyof InputState> = ['left', 'right', 'left', 'right', 'up', 'up', 'action'];
 
 function boot() {
   const preset = BUILTIN_PROGRAMS.find(({ id }) => id === 'preset:switchyard-sprint')!;
@@ -18,7 +19,8 @@ function boot() {
   expect(asm.errors).toEqual([]);
   const cpu = new SubleqCPU({ memSize });
   cpu.loadProgram(asm.words, true);
-  const value = (name: string) => cpu.mem[asm.symbols.get(name)!];
+  const address = (name: string) => asm.symbols.get(name)!;
+  const value = (name: string) => cpu.mem[address(name)];
   const pixel = (x: number, y: number) => cpu.mem[cpu.layout.vramBase + y * 32 + x];
   const frame = (input: Partial<InputState> = {}) => {
     cpu.setInputs({ left: false, right: false, up: false, down: false, action: false, ...input });
@@ -30,8 +32,14 @@ function boot() {
     }
   };
   const play = (route: string) => route.split(' ').forEach(tick);
+  const enterCheat = (combo = cheatCombo) => {
+    for (const key of combo) {
+      frame({ [key]: true });
+      frame();
+    }
+  };
   frame();
-  return { value, pixel, frame, tick, play };
+  return { cpu, address, value, pixel, frame, tick, play, enterCheat };
 }
 
 describe('Switchyard Sprint ROM', () => {
@@ -68,16 +76,17 @@ describe('Switchyard Sprint ROM', () => {
     expect(pixel(19, 0)).toBe(14);
     for (let i = 0; i < 18; i++) tick('W');
     expect(value('gate_time')).toBe(0);
+    expect(value('SND1_NOTE')).toBe(32);
     expect(pixel(16, 27)).toBe(14);
     expect(pixel(19, 0)).toBe(5);
   });
 
-  it('draws a tall purple doorway that turns green when the key is collected', () => {
+  it('draws a player-height purple doorway that turns green when the key is collected', () => {
     const { pixel, play, value } = boot();
-    expect([pixel(26, 25), pixel(27, 25), pixel(26, 28), pixel(27, 28)]).toEqual([13, 13, 13, 14]);
+    expect([pixel(26, 25), pixel(27, 25), pixel(26, 27), pixel(27, 28)]).toEqual([0, 0, 13, 14]);
     play('RJ R R R R');
     expect(value('key_held')).toBe(1);
-    expect([pixel(26, 25), pixel(27, 25), pixel(26, 28), pixel(27, 28)]).toEqual([11, 11, 11, 0]);
+    expect([pixel(26, 25), pixel(27, 25), pixel(26, 27), pixel(27, 28)]).toEqual([0, 0, 11, 0]);
   });
 
   it.each([
@@ -105,12 +114,66 @@ describe('Switchyard Sprint ROM', () => {
     }
     expect(value('mode')).toBe(2);
     expect(value('SND2_NOTE')).toBe(84);
-    expect(pixel(4, 11)).toBe(12);
+    expect(pixel(2, 11)).toBe(12);
+    expect(pixel(29, 11)).toBe(12);
+    expect(pixel(2, 0)).toBe(0);
+    expect(pixel(11, 0)).toBe(0);
+    expect(pixel(30, 0)).toBe(0);
     expect(pixel(6, 7)).toBe(0);
     for (let i = 0; i < 16; i++) frame();
     expect(pixel(6, 7)).toBe(14);
     frame({ action: true });
     expect(value('room_number')).toBe(1);
     expect(value('mode')).toBe(0);
+  });
+
+  it('loops the yard theme on its own audio channel', () => {
+    const { frame, value } = boot();
+    const notes = [];
+    for (let i = 0; i <= 32 * 11; i++) {
+      frame();
+      if (i % 11 === 0) notes.push(value('SND2_NOTE'));
+    }
+    expect(notes.slice(0, 4)).toEqual([47, 54, 49, 54]);
+    expect(notes[31]).toBe(0);
+    expect(notes[32]).toBe(47);
+  });
+
+  it('requires fresh direction presses and autoplays the remaining rooms', () => {
+    const { play, frame, value, enterCheat } = boot();
+    play(routes[0]);
+    enterCheat(cheatCombo.slice(0, 4));
+    for (let i = 0; i < 8; i++) frame({ up: true });
+    frame();
+    frame({ action: true });
+    expect(value('AUTOPLAY_STATE')).toBe(0);
+    frame();
+    enterCheat();
+    expect(value('AUTOPLAY_STATE')).toBe(1);
+    expect(value('room_number')).toBe(2);
+    expect(value('player')).toBe(value('spawn'));
+    expect(value('key_held')).toBe(0);
+    for (let i = 0; i < 500 && value('mode') === 0; i++) frame();
+    expect(value('mode')).toBe(2);
+    expect(value('room_number')).toBe(4);
+    expect(value('AUTOPLAY_STATE')).toBe(0);
+  });
+
+  it.each(['host', 'down'])('hands back the same position and key on %s takeover', (kind) => {
+    const { cpu, address, value, frame, enterCheat } = boot();
+    enterCheat();
+    for (let i = 0; i < 80 && value('key_held') === 0; i++) frame();
+    expect(value('key_held')).toBe(1);
+    const position = value('player');
+    if (kind === 'host') cpu.mem[address('AUTOPLAY_STATE')] = 2;
+    frame({ down: kind === 'down' });
+    expect(value('AUTOPLAY_STATE')).toBe(0);
+    expect(value('player')).toBe(position);
+    expect(value('key_held')).toBe(1);
+    for (let i = 0; i < 10; i++) frame({ down: kind === 'down' });
+    expect(value('key_held')).toBe(1);
+    frame();
+    for (let i = 0; i < 5; i++) frame({ right: true });
+    expect(value('player')).not.toBe(position);
   });
 });
