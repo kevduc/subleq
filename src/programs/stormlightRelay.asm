@@ -6,6 +6,7 @@
 ; press after a shock retries the tower. Lose three lives and the relay resets.
 ; Carry both gold fuses to energize the violet rooftop beacon.
 ; HUD: towers on the left, fuses in the middle, and lives on the right.
+; The shared autoplay combo is documented in CHEAT MODE at the end.
 
 .const WIDTH = 16
 .const TILE_COUNT = 224
@@ -27,6 +28,8 @@ start:
   =-1, music_wait
 load_tower:
   mode, mode
+  facing, facing
+  =-8, facing
   fuse_a, fuse_a
   fuse_b, fuse_b
   rise, rise
@@ -80,13 +83,13 @@ stage_ready:
   spark_wait, spark_wait
   spark_speed, T
   T, spark_wait
-  Z, Z, draw
+  Z, Z, cheat_load_route
 frame:
   =0, mode, music_tick
-  Z, Z, read_jump
+  Z, Z, cheat_frame
 music_tick:
   =1, music_wait, next_note
-  Z, Z, read_jump
+  Z, Z, cheat_frame
 next_note:
   T, T
 music_read:
@@ -105,6 +108,7 @@ play_note:
   music_wait, music_wait
   =-13, music_wait
   =-1, music_read
+  Z, Z, cheat_frame
 read_jump:
   T, T
   =-1, T
@@ -152,6 +156,9 @@ running:
 tick:
   tick_wait, tick_wait
   =-STEP_FRAMES, tick_wait
+  =0, AUTOPLAY_STATE, jump_tick
+  Z, Z, auto_tick
+jump_tick:
   =0, jump_buffer, vertical
   jump_buffer, jump_buffer
   T, T
@@ -202,15 +209,22 @@ ladder_probed:
   Z, Z, fall
 maybe_ladder:
   =-1, T, fall
+  =0, AUTOPLAY_STATE, manual_ladder
+  Z, Z, auto_ladder
+manual_ladder:
   T, T
   =-1, T
   IN_UP, T, climb_up
   IN_DOWN, T, climb_down
   Z, Z, horizontal
 climb_up:
+  next_face, next_face
+  =-15, next_face
   =WIDTH, candidate
   Z, Z, climb_check
 climb_down:
+  next_face, next_face
+  =-16, next_face
   =-WIDTH, candidate
 climb_check:
   probe_back + 2, probe_back + 2
@@ -223,6 +237,10 @@ climb_probed:
   Z, Z, horizontal
 climb_match:
   =-1, T, horizontal
+  T, T
+  facing, facing
+  next_face, T
+  T, facing
   Z, Z, move_vertical
 fall:
   T, T
@@ -245,12 +263,17 @@ move_vertical:
   =-horizontal, inspect_back + 2
   Z, Z, inspect
 horizontal:
+  =0, AUTOPLAY_STATE, manual_horizontal
+  Z, Z, auto_horizontal
+manual_horizontal:
   T, T
   =-1, T
   IN_LEFT, T, move_left
   IN_RIGHT, T, move_right
   Z, Z, spark_tick
 move_left:
+  next_face, next_face
+  =-14, next_face
   T, T
   candidate, candidate
   player, T
@@ -258,6 +281,8 @@ move_left:
   =1, candidate
   Z, Z, horizontal_probe
 move_right:
+  next_face, next_face
+  =-8, next_face
   T, T
   candidate, candidate
   player, T
@@ -271,6 +296,10 @@ horizontal_probed:
   =0, blocked, move_horizontal
   Z, Z, spark_tick
 move_horizontal:
+  T, T
+  facing, facing
+  next_face, T
+  T, facing
   T, T
   player, player
   candidate, T
@@ -426,6 +455,7 @@ hit_spark_b:
 collision_back:
   Z, Z, draw
 zap:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
   SND2_VOL, SND2_VOL
   SND1_NOTE, SND1_NOTE
   =-26, SND1_NOTE
@@ -455,6 +485,7 @@ tower_clear:
   =-16, SND1_LEN
   Z, Z, load_tower
 victory:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
   mode, mode
   =-3, mode
   tower_map, tower_map
@@ -515,8 +546,10 @@ draw_player_sprite:
   =-9, tile_id
   Z, Z, select_pattern
 courier_alive:
+  T, T
   tile_id, tile_id
-  =-8, tile_id
+  facing, T
+  T, tile_id
   Z, Z, select_pattern
 draw_spark_a:
   T, T
@@ -628,6 +661,10 @@ next_screen_row:
 
 ; Top strip: tower, fuses, and lives.
 hud:
+  VRAM + 31, VRAM + 31
+  =0, AUTOPLAY_STATE, tower_hud
+  =-12, VRAM + 31
+tower_hud:
   T, T
   =-3, T
   mode, T, clear_hud
@@ -718,12 +755,15 @@ patterns:
   .word 13, 13, 2, 13   ; unpowered beacon
   .word 12, 7, 12, 12   ; powered beacon
   .word 0, 1, 0, 0      ; distant rain
-  .word 12, 7, 3, 12    ; courier
+  .word 12, 7, 3, 12    ; courier facing right
   .word 8, 7, 4, 8      ; shocked courier
   .word 9, 10, 8, 9     ; amber spark
   .word 8, 7, 9, 8      ; hot spark
   .word 12, 12, 6, 12   ; victory signal
   .word 10, 7, 10, 10   ; victory signal lit
+  .word 7, 12, 12, 3    ; courier facing left
+  .word 12, 12, 3, 12   ; courier climbing up, back turned
+  .word 7, 7, 12, 3     ; courier climbing down, visor showing
 pixel_steps: .word -1, -31, -1
 
 ; A quiet storm motif. Zero is a rest. The negative sentinel loops the phrase.
@@ -819,6 +859,8 @@ tower_record: .word 0
 fields: .word 0
 mode: .word 0
 player: .word 0
+facing: .word 0
+next_face: .word 0
 spark_a: .word 0
 spark_b: .word 0
 spark_a_step: .word 0
@@ -844,3 +886,222 @@ ink: .word 0
 tile_id: .word 0
 pixel: .word 0
 pixel_count: .word 0
+
+; ============================================================================
+; CHEAT MODE: Left, Right, Left, Right, Up, Up, then Space.
+; Restarts the current tower and climbs the remaining towers. A key
+; or arcade input hands control back at the current position.
+; ============================================================================
+
+cheat_frame:
+  =0, AUTOPLAY_STATE, cheat_input
+  T, T
+  =-1, T
+  AUTOPLAY_STATE, T, cheat_active
+  Z, Z, frame_tick
+cheat_active:
+  =-1, T, cheat_takeover
+  T, T
+  =-1, T
+  IN_LEFT, T, cheat_takeover
+  IN_RIGHT, T, cheat_takeover
+  IN_UP, T, cheat_takeover
+  IN_DOWN, T, cheat_takeover
+  T, T
+  =-1, T
+  IN_ACTION, T, cheat_space_down
+  cheat_wait_release, cheat_wait_release
+  Z, Z, frame_tick
+cheat_space_down:
+  =0, cheat_wait_release, cheat_takeover
+  Z, Z, frame_tick
+
+cheat_takeover:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
+  cheat_idx, cheat_idx
+  cheat_prev_dir, cheat_prev_dir
+  jump_buffer, jump_buffer
+  action_held, action_held
+  =-1, action_held
+  cheat_prev_action, cheat_prev_action
+  =-1, cheat_prev_action
+  VRAM + 31, VRAM + 31
+  Z, Z, end_frame
+
+
+cheat_input:
+  cheat_dir, cheat_dir
+  T, T
+  =-1, T
+  IN_LEFT, T, cheat_left
+  IN_RIGHT, T, cheat_right
+  IN_UP, T, cheat_up
+  IN_DOWN, T, cheat_down
+  cheat_prev_dir, cheat_prev_dir
+  Z, Z, cheat_action
+cheat_left:
+  =-1, cheat_dir
+  Z, Z, cheat_direction
+cheat_right:
+  =-2, cheat_dir
+  Z, Z, cheat_direction
+cheat_up:
+  =-3, cheat_dir
+  Z, Z, cheat_direction
+cheat_down:
+  =-4, cheat_dir
+cheat_direction:
+  T, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  cheat_prev_dir, T
+  cheat_prev_dir, cheat_prev_dir
+  Z, cheat_prev_dir
+  =0, T, cheat_maybe_held
+  Z, Z, cheat_fresh
+cheat_maybe_held:
+  =-1, T, cheat_fresh
+  Z, Z, cheat_action
+cheat_fresh:
+  cheat_expected, cheat_expected
+  =-cheat_sequence, cheat_expected
+  Z, Z
+  cheat_idx, Z
+  Z, cheat_expected
+  T, T
+cheat_expected:
+  0, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  =0, T, cheat_maybe_equal
+  Z, Z, cheat_miss
+cheat_maybe_equal:
+  =-1, T, cheat_miss
+  =-1, cheat_idx
+  Z, Z, cheat_action
+cheat_miss:
+  cheat_idx, cheat_idx
+  T, T
+  Z, Z
+  cheat_dir, Z
+  Z, T
+  =1, T, cheat_prefix
+  Z, Z, cheat_action
+cheat_prefix:
+  =-1, cheat_idx
+cheat_action:
+  T, T
+  =-1, T
+  IN_ACTION, T, cheat_action_held
+  cheat_prev_action, cheat_prev_action
+  Z, Z, read_jump
+cheat_action_held:
+  =0, cheat_prev_action, cheat_confirm
+  Z, Z, read_jump
+cheat_confirm:
+  =-1, cheat_prev_action
+  T, T
+  =-6, T
+  cheat_idx, T, cheat_start
+  cheat_idx, cheat_idx
+  Z, Z, read_jump
+cheat_start:
+  =-1, AUTOPLAY_STATE
+  action_held, action_held
+  cheat_wait_release, cheat_wait_release
+  =-1, cheat_wait_release
+  cheat_idx, cheat_idx
+  cheat_prev_dir, cheat_prev_dir
+  Z, Z, load_tower
+
+cheat_load_route:
+  route_lookup, route_lookup
+  =-(route_table - 1), route_lookup
+  T, T
+  tower, T
+  T, route_lookup
+  T, T
+route_lookup:
+  0, T
+  route_read, route_read
+  route_climb, route_climb
+  route_jump, route_jump
+  T, route_read
+  T, route_climb
+  T, route_jump
+  =-1, route_climb
+  =-2, route_jump
+  Z, Z, draw
+
+; A movement tick reads horizontal step, ladder step, and jump flag.
+; Steps are -1 for left/up, 0 for idle, or 1 for right/down. 99 stops playback.
+auto_tick:
+  T, T
+route_read:
+  0, T
+  auto_dx, auto_dx
+  T, auto_dx
+  =-98, T, route_ended
+  T, T
+route_climb:
+  0, T
+  auto_dy, auto_dy
+  T, auto_dy
+  T, T
+route_jump:
+  0, T
+  jump_buffer, jump_buffer
+  T, jump_buffer
+  =-3, route_read
+  =-3, route_climb
+  =-3, route_jump
+  Z, Z, jump_tick
+auto_ladder:
+  =0, auto_dy, auto_up_or_idle
+  Z, Z, climb_down
+auto_up_or_idle:
+  =-1, auto_dy, climb_up
+  Z, Z, horizontal
+auto_horizontal:
+  =0, auto_dx, auto_left_or_idle
+  Z, Z, move_right
+auto_left_or_idle:
+  =-1, auto_dx, move_left
+  Z, Z, spark_tick
+route_ended:
+  AUTOPLAY_STATE, AUTOPLAY_STATE
+  Z, Z, jump_tick
+
+AUTOPLAY_STATE: .word 0 ; 0 manual, 1 autoplay, 2 host requests takeover.
+cheat_idx: .word 0
+cheat_dir: .word 0
+cheat_prev_dir: .word 0
+cheat_prev_action: .word 0
+cheat_wait_release: .word 0
+auto_dx: .word 0
+auto_dy: .word 0
+cheat_sequence: .word 1, 2, 1, 2, 3, 3, 0
+route_table: .word route_intake, route_gallery, route_mast
+route_intake:
+  .word 0, -1, 0, 0, -1, 0, 1, 0, 0, 1, 0, 1, 0, -1, 0, -1, 0, 0
+  .word -1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0
+  .word 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, -1, 0, 0, -1, 0
+  .word 1, -1, 0, 1, 0, 1, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0
+  .word -1, 0, 0, -1, 0, 1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 1
+  .word 0, -1, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 99, 0, 0
+route_gallery:
+  .word -1, 0, 1, 0, -1, 0, 1, 0, 0, 0, -1, 0, 0, -1, 0, -1, 0, 1
+  .word 0, -1, 0, -1, 0, 0, -1, 0, 0, -1, 0, 1, -1, 0, 0, -1, 0, 0
+  .word -1, 0, 0, -1, 0, 0, -1, 0, 1, 0, -1, 0, -1, 0, 0, -1, 0, 0
+  .word 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0
+  .word 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, -1, 0, 1, 0, 0, 1, 0, 0
+  .word 99, 0, 0
+route_mast:
+  .word 1, 0, 1, -1, 0, 0, -1, 0, 0, -1, 0, 1, -1, 0, 0, 0, -1, 0
+  .word -1, -1, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1
+  .word 0, -1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0
+  .word 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0
+  .word -1, 0, 1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0
+  .word 99, 0, 0
